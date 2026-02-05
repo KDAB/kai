@@ -9,11 +9,12 @@
 ****************************************************************************/
 
 use ansi_term::Colour::{Green, Red};
-use cliclack::input;
-use std::env;
+use cliclack::{input, select};
+use std::{env, path::Path};
 mod commandlineoptions;
+mod modeltype;
 use crate::commandlineoptions::Cli;
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 
 fn main() {
     let banner = format!(
@@ -38,18 +39,53 @@ fn main() {
     );
 
     let args = Cli::parse();
-    match args.command {
-        Some(_) => todo!(),
+    match &args.command {
+        Some(commandlineoptions::Commands::Convert {}) => {
+            let current_path = extract_current_project_path(&args);
+            if !Path::new(&current_path).exists() {
+                println!(
+                    "{} {}",
+                    Red.paint("Path doesn't exist. Please provide a valid path."),
+                    current_path
+                );
+                return;
+            }
+
+            println!("{} {}", Green.paint("✓ current path:"), current_path);
+            let mut selector = select("Pick a model type:");
+            for model in modeltype::ModelType::all() {
+                selector = selector.item(*model, model.description(), "");
+            }
+            match selector.interact() {
+                Ok(selected) => {
+                    println!("{} {}", Green.paint("✓ model selected:"), selected.as_str())
+                }
+                Err(_) => {
+                    println!("{}", Red.paint("Failed to read input"));
+                }
+            };
+        }
         None => {
-            let current_dir = env::current_dir().ok();
-            let default_path = current_dir.as_ref().and_then(|p| p.to_str()).unwrap_or(".");
-
-            let path: String = input("What is your current path?")
-                .default_input(default_path)
-                .interact()
-                .expect("Failed to read input");
-
-            println!("{} {}", Green.paint("✓ Path:"), path);
+            Cli::command().print_help().unwrap();
         }
     }
+}
+
+fn extract_current_project_path(args: &Cli) -> String {
+    // Use by default current path.
+    let current_dir = env::current_dir().ok();
+    let current_dir_str = current_dir.as_ref().and_then(|p| p.to_str()).unwrap_or(".");
+    let mut default_path: String = current_dir_str.to_string();
+    if args.path.is_none() {
+        let project_path: String = input("What is your project path?")
+            .default_input(&default_path)
+            .interact()
+            .expect("Failed to read input");
+
+        default_path = project_path;
+    } else {
+        // Get value from command line.
+        default_path = args.path.clone().unwrap().to_string();
+    }
+    default_path.to_string()
 }
