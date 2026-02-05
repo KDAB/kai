@@ -1,0 +1,5 @@
+description = "Submit the current branch for review"
+prompt = """
+I want to push the current branch to Gerrit.
+Please execute: git push origin HEAD:refs/for/!{git remote show origin | grep 'HEAD branch' | cut -d' ' -f5}
+"""
