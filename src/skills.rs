@@ -30,6 +30,10 @@ struct HeaderInfo {
 }
 
 impl Skills {
+    pub fn default_skill_file_name(&self) -> &'static str {
+        "SKILL.md"
+    }
+
     pub fn new() -> Self {
         Skills {
             list_skills: Vec::<Skill>::default(),
@@ -56,7 +60,7 @@ impl Skills {
         name: std::ffi::OsString,
     ) -> std::io::Result<Skill> {
         let mut skill_path = skill_path.to_path_buf();
-        skill_path.push("SKILL.md");
+        skill_path.push(self.default_skill_file_name());
 
         let description = self.parse_description(skill_path.to_string_lossy().as_ref())?;
         Ok(Skill {
@@ -107,6 +111,12 @@ mod tests {
         assert!(skill.name.is_empty());
         assert!(skill.description.is_empty());
         assert!(skill.path.as_os_str().is_empty());
+    }
+
+    #[test]
+    fn test_default_skills_file_name() {
+        let skills = Skills::new();
+        assert_eq!(skills.default_skill_file_name(), "SKILL.md");
     }
 
     #[test]
