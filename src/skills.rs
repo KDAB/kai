@@ -1,6 +1,3 @@
-use log::debug;
-use yaml_front_matter::YamlFrontMatter;
-
 /****************************************************************************
 **
 ** This file is part of the KAI project.
@@ -11,9 +8,11 @@ use yaml_front_matter::YamlFrontMatter;
 **
 ****************************************************************************/
 use crate::importtype::ImportType;
+use log::debug;
 use serde::Deserialize;
 use std::fs;
-#[derive(Debug, Clone)]
+use yaml_front_matter::YamlFrontMatter;
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Skills {
     pub list_skills: Vec<Skill>,
 }
@@ -40,22 +39,29 @@ impl Skills {
             list_skills: Vec::<Skill>::default(),
         }
     }
-    pub fn load_skills(&mut self, path: &str) -> std::io::Result<()> {
-        let mut skills_path = std::path::PathBuf::from(path.to_string());
+    pub fn load_skills(
+        &mut self,
+        source_path: &std::path::Path,
+    ) -> std::io::Result<()> {
+        let mut skills_path = std::path::PathBuf::from(source_path);
         skills_path.push(ImportType::Skill.path_str());
         for entry in fs::read_dir(&skills_path)? {
             let entry = entry?;
-            let name = entry.file_name();
+            let sub_folder_name = entry.file_name();
             let mut skill_path = skills_path.to_path_buf();
-            skill_path.push(name.to_str().unwrap());
+            skill_path.push(sub_folder_name.to_str().unwrap());
 
-            let skill = self.load_skill(skill_path.as_path())?;
+            let skill = self.load_skill(skill_path.as_path(), sub_folder_name)?;
             self.list_skills.push(skill);
         }
         Ok(())
     }
 
-    pub fn load_skill(&mut self, skill_path: &std::path::Path) -> std::io::Result<Skill> {
+    pub fn load_skill(
+        &mut self,
+        skill_path: &std::path::Path,
+        sub_folder_name: std::ffi::OsString,
+    ) -> std::io::Result<Skill> {
         let mut skill_path = skill_path.to_path_buf();
         skill_path.push(self.default_skill_file_name());
 
@@ -63,6 +69,7 @@ impl Skills {
             self.parse_file_header_information(skill_path.to_string_lossy().as_ref())?;
         Ok(Skill {
             name,
+            sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             description,
             path: skill_path.to_path_buf(),
         })
@@ -80,11 +87,11 @@ impl Skills {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Skill {
     pub name: String,
+    pub sub_folder_name: String,
     pub description: String,
-    #[allow(dead_code)]
     pub path: std::path::PathBuf,
 }
 
@@ -95,6 +102,7 @@ impl Skill {
             name: String::default(),
             description: String::default(),
             path: std::path::PathBuf::new(),
+            sub_folder_name: String::default(),
         }
     }
 }
@@ -109,6 +117,7 @@ mod tests {
         assert!(skill.name.is_empty());
         assert!(skill.description.is_empty());
         assert!(skill.path.as_os_str().is_empty());
+        assert!(skill.sub_folder_name.is_empty());
     }
 
     #[test]
@@ -131,7 +140,7 @@ mod tests {
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());
         let result = skills
-            .load_skill(skills_path.as_path())
+            .load_skill(skills_path.as_path(), "review-critical".into())
             .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");

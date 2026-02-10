@@ -12,7 +12,7 @@ use crate::importtype::ImportType;
 use log::debug;
 use std::fs;
 use toml::Table;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Commands {
     pub list_commands: Vec<Command>,
 }
@@ -29,8 +29,11 @@ impl Commands {
             list_commands: Vec::<Command>::default(),
         }
     }
-    pub fn load_commands(&mut self, path: &str) -> std::io::Result<()> {
-        let mut commands_path = std::path::PathBuf::from(path.to_string());
+    pub fn load_commands(
+        &mut self,
+        source_path: &std::path::Path,
+    ) -> std::io::Result<()> {
+        let mut commands_path = std::path::PathBuf::from(source_path);
         commands_path.push(ImportType::Command.path_str());
 
         for entry in fs::read_dir(&commands_path)? {
@@ -84,7 +87,7 @@ impl Commands {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Command {
     pub name: String,
     pub description: String,
@@ -127,10 +130,12 @@ mod tests {
         let mut commands_path = std::path::PathBuf::from("src/data/");
         commands_path.push(ImportType::Command.path_str());
         commands_path.push("gerrit-push.toml");
+        /*
         println!(
             "Testing loading command from file: {}",
             commands_path.display()
         );
+        */
         let result = commands
             .load_toml_command(commands_path.as_path(), "gerrit-push.toml".into())
             .expect("Failed to load commands");

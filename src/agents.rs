@@ -7,13 +7,13 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::importtype::ImportType;
+use crate::{importtype::ImportType, skills::Skills};
 use log::debug;
 use serde::Deserialize;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agents {
     pub list_agents: Vec<Agent>,
 }
@@ -32,8 +32,11 @@ impl Agents {
             list_agents: Vec::new(),
         }
     }
-    pub fn load_agents(&mut self, path: &str) -> std::io::Result<()> {
-        let mut agents_path = std::path::PathBuf::from(path.to_string());
+    pub fn load_agents(
+        &mut self,
+        source_path: &std::path::Path,
+    ) -> std::io::Result<()> {
+        let mut agents_path = std::path::PathBuf::from(source_path);
         agents_path.push(ImportType::Agent.path_str());
 
         for entry in fs::read_dir(&agents_path)? {
@@ -42,15 +45,26 @@ impl Agents {
             let mut agent_path = agents_path.to_path_buf();
             agent_path.push(name.to_str().unwrap());
 
-            let agent = self.load_agent(&agent_path)?;
+            let agent = self.load_agent(&agent_path, source_path)?;
             self.list_agents.push(agent);
         }
         Ok(())
     }
 
-    pub fn load_agent(&mut self, agent_path: &std::path::Path) -> std::io::Result<Agent> {
+    pub fn load_agent(
+        &mut self,
+        agent_path: &std::path::Path,
+        source_path: &std::path::Path,
+    ) -> std::io::Result<Agent> {
         let (description, skills, name) =
-            self.parse_description(agent_path.to_string_lossy().as_ref())?;
+            self.parse_header_information(agent_path.to_string_lossy().as_ref())?;
+        let skills = skills.map(|s| {
+            self.load_skills(
+                s,
+                source_path.to_string_lossy().as_ref(),
+                &name,
+            )
+        });
         Ok(Agent {
             name,
             description,
@@ -59,7 +73,37 @@ impl Agents {
         })
     }
 
-    fn parse_description(
+    fn load_skills(
+        &self,
+        skill_names: Vec<String>,
+        source_path: &str,
+        agent_name: &str,
+    ) -> Skills {
+        let mut skills = Skills::new();
+        let base_skills_path =
+            std::path::Path::new(source_path).join(ImportType::Skill.path_str());
+
+        skill_names.iter().for_each(|skill_name| {
+            let skill_path = base_skills_path.join(skill_name);
+
+            debug!("Loading skill {} for agent {}", skill_name, agent_name);
+            debug!(
+                "Loading source_path {} for skill_path {}",
+                source_path,
+                skill_path.display()
+            );
+            match skills.load_skill(skill_path.as_path(), skill_name.into()) {
+                Ok(skill) => skills.list_skills.push(skill),
+                Err(err) => debug!(
+                    "Impossible to load skill {} for agent {}: {:?}",
+                    skill_name, agent_name, err
+                ),
+            }
+        });
+        skills
+    }
+
+    fn parse_header_information(
         &self,
         path: &str,
     ) -> std::io::Result<(String, Option<Vec<String>>, String)> {
@@ -78,14 +122,14 @@ impl Agents {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
     pub name: String,
     pub description: String,
     #[allow(dead_code)]
     pub path: std::path::PathBuf,
     // Skills can be optional
-    pub skills: Option<Vec<String>>,
+    pub skills: Option<Skills>,
 }
 
 impl Agent {
@@ -124,22 +168,31 @@ mod tests {
     fn test_load_agent_from_file() {
         let mut agents = Agents::new();
 
-        let mut agents_path = std::path::PathBuf::from("src/data/");
+        let source_path = std::path::PathBuf::from("src/data/");
+        let mut agents_path = source_path.clone();
         agents_path.push(ImportType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());
         let result = agents
-            .load_agent(agents_path.as_path())
+            .load_agent(agents_path.as_path(), source_path.as_path())
             .expect("Failed to load agents");
         assert_eq!(
             result.description,
             "Highly critical style review for code changes"
         );
         assert_eq!(result.name, "Code Review Strict".to_string());
+        assert!(result.skills.is_some());
+        let skill_names: Vec<String> = result
+            .skills
+            .unwrap()
+            .list_skills
+            .iter()
+            .map(|skill| skill.name.clone())
+            .collect();
         assert_eq!(
-            result.skills,
-            Some(vec!["review-cpp".to_string(), "review-qt".to_string()])
+            skill_names,
+            vec!["review-cpp".to_string(), "review-qt".to_string()]
         );
     }
 }
