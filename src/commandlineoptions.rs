@@ -28,4 +28,9 @@ pub enum Commands {
         long_about = "Convert your model to another one."
     )]
     Convert {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Update your model to the latest version."
+    )]
+    Update {},
 }

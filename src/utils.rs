@@ -9,7 +9,8 @@
  ****************************************************************************/
 use ansi_term::Colour::Green;
 use log::debug;
-use std::fs::create_dir_all;
+use std::{fs::create_dir_all, io};
+use walkdir::WalkDir;
 
 pub fn show_banner() {
     let banner = "
@@ -39,4 +40,37 @@ pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> 
             Err(err)
         }
     }
+}
+
+pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
+    let mut files = Vec::new();
+    debug!("Reading files in directory: {}", path.display());
+    let walker = WalkDir::new(path).into_iter();
+    for entry in walker
+        .into_iter()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_file())
+    {
+        entry
+            .path()
+            .to_str()
+            .map(|_| {
+                files.push(
+                    entry
+                        .path()
+                        .strip_prefix(path)
+                        .unwrap_or(entry.path())
+                        .to_path_buf(),
+                )
+            })
+            .unwrap_or_else(|| {
+                debug!(
+                    "Failed to convert path to string: {}",
+                    entry.path().display()
+                );
+            });
+    }
+
+    files.sort();
+    Ok(files)
 }

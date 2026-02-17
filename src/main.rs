@@ -20,6 +20,7 @@ mod import;
 mod importtype;
 mod modeltype;
 mod skills;
+mod update;
 mod utils;
 use crate::commandlineoptions::Cli;
 use clap::Parser;
@@ -34,8 +35,8 @@ fn main() {
     utils::show_banner();
 
     // Verify if user has set the KAI_SOURCE_PATH environment variable.
-    let source_path = env::var("KAI_SOURCE_PATH");
-    if source_path.is_err() {
+    let source_env_path = env::var_os("KAI_SOURCE_PATH");
+    if source_env_path.is_none() {
         println!(
             "{}",
             Red.paint(
@@ -44,12 +45,13 @@ fn main() {
         );
         return;
     }
-    let source_path = std::path::PathBuf::from(source_path.unwrap());
+    let source_path =
+        std::path::PathBuf::from(source_env_path.unwrap());
     if !Path::new(&source_path).exists() {
         println!(
             "{} {}",
             Red.paint(
-                "KAI_SOURCE_PATH does not exist. Please set this environment variable.:"
+                "KAI_SOURCE_PATH does not exist. Please make sure the following path exists:"
             ),
             &source_path.display()
         );
@@ -94,6 +96,45 @@ fn main() {
                     }
                     convert_items(Some(existing_models), &project_path);
                 }
+                Some(commandlineoptions::Commands::Update {}) => {
+                    let existing_models = check_current_model(&project_path);
+                    if existing_models.is_empty() {
+                        println!(
+                            "{}",
+                            Green.paint("No models are present in the project. Nothing to update.")
+                        );
+                        return;
+                    }
+                    println!(
+                        "{}",
+                        Green.paint("Updating your model to the latest version...")
+                    );
+                    println!(
+                        "{}",
+                        Blue.paint(format!(
+                            "Existing model found: {}.",
+                            existing_models
+                                .iter()
+                                .map(|m| m.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ))
+                    );
+                    let selected_models = update_to_latest_model(existing_models);
+                    if selected_models.is_empty() {
+                        println!(
+                            "{}",
+                            Red.paint("No models selected for update. Operation cancelled.")
+                        );
+                        return;
+                    }
+                    let context = update::Update {
+                        model_type: selected_models,
+                        project_path: project_path.to_path_buf(),
+                        source_path: source_path.to_path_buf(),
+                    };
+                    context.update_models();
+                }
                 None => {
                     install_elements(&source_path, &project_path);
                 }
@@ -105,6 +146,35 @@ fn main() {
                 Red.paint("Path doesn't exist. Please provide a valid path."),
                 project_path.display()
             );
+        }
+    }
+}
+
+fn update_to_latest_model(existing_models: Vec<modeltype::ModelType>) -> Vec<modeltype::ModelType> {
+    let mut selector = multiselect("Which model do you want to update:");
+    for model in &existing_models {
+        selector = selector.item(
+            model,
+            format!("{} ({})", model.description(), model.as_str()),
+            "",
+        );
+    }
+    match selector.interact() {
+        Ok(selected) => {
+            println!(
+                "{} {}",
+                Blue.paint("✓ models selected:"),
+                selected
+                    .iter()
+                    .map(|c| c.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            selected.iter().map(|m| **m).collect()
+        }
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
+            Vec::new()
         }
     }
 }
@@ -197,8 +267,8 @@ fn install_elements(source_path: &std::path::Path, project_path: &std::path::Pat
             println!("{} {:?}", Green.paint("Importing"), import_element);
             import_element.import_elements_from_model();
         }
-        Err(_) => {
-            println!("{}", Red.paint("Failed to read input"));
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
         }
     };
 }
@@ -247,8 +317,8 @@ fn select_commands(source_path: &std::path::Path) -> commands::Commands {
                         list_commands: selected,
                     }
                 }
-                Err(_) => {
-                    println!("{}", Red.paint("Failed to read input"));
+                Err(error) => {
+                    println!("{} {}", Red.paint("Failed to read input:"), error);
                     commands::Commands::new()
                 }
             }
@@ -300,8 +370,8 @@ fn select_skills(source_path: &std::path::Path) -> skills::Skills {
                         list_skills: selected,
                     }
                 }
-                Err(_) => {
-                    println!("{}", Red.paint("Failed to read input"));
+                Err(error) => {
+                    println!("{} {}", Red.paint("Failed to read input:"), error);
                     skills::Skills::new()
                 }
             }
@@ -370,8 +440,8 @@ fn select_agents(source_path: &std::path::Path) -> agents::Agents {
                         list_agents: selected,
                     }
                 }
-                Err(_) => {
-                    println!("{}", Red.paint("Failed to read input"));
+                Err(error) => {
+                    println!("{} {}", Red.paint("Failed to read input:"), error);
                     agents::Agents::new()
                 }
             }
@@ -421,8 +491,8 @@ pub fn select_model(
             println!("{} {}", Blue.paint("✓ model selected:"), selected.as_str());
             selected
         }
-        Err(_) => {
-            println!("{}", Red.paint("Failed to read input"));
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
             modeltype::ModelType::Claude // default value
         }
     }
