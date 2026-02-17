@@ -25,12 +25,17 @@ pub struct Cli {
 pub enum Commands {
     #[command(
         arg_required_else_help = false,
-        long_about = "Convert your model to another one."
+        long_about = "Convert the installed agents/skills/commands for use with another tool."
     )]
     Convert {},
     #[command(
         arg_required_else_help = false,
-        long_about = "Update your model to the latest version."
+        long_about = "Update installed agents/skills/commands to the latest version."
     )]
     Update {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Remove the installed agents/skills/commands from your project."
+    )]
+    Remove {},
 }

@@ -70,3 +70,13 @@ To update existing agents, skills, or/and commands, run:
 ```bash
 cargo r <project_path> update
 ```
+
+It will only update the agents/skills/commands that were previously installed, including their dependencies, but it will not install new agents.
+
+## Remove deployment
+
+```bash
+cargo r <project_path> remove
+```
+
+This command allows to remove deployment in project path.

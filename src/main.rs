@@ -71,6 +71,60 @@ fn parse_commandline_and_process(
     project_path: &std::path::Path,
 ) {
     match &args.command {
+        Some(commandlineoptions::Commands::Remove {}) => {
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.is_empty() {
+                println!(
+                    "{}",
+                    Green.paint("No tools are present in the project. Nothing to remove.")
+                );
+                return;
+            }
+            println!(
+                "{} {}.",
+                Blue.paint("Existing tools found:"),
+                existing_tools
+                    .iter()
+                    .map(|m| m.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            let mut selector = select("Pick a tool type:");
+            for tool in existing_tools {
+                selector = selector.item(tool, tool.description(), "");
+            }
+            match selector.interact() {
+                Ok(selected) => {
+                    println!("{} {}", Blue.paint("✓ tool selected:"), selected.as_str());
+                    let mut tool_path = std::path::PathBuf::from(&project_path);
+                    tool_path.push(selected.tool_path());
+                    if tool_path.exists() {
+                        match std::fs::remove_dir_all(&tool_path) {
+                            Ok(_) => {
+                                println!(
+                                    "{} {}",
+                                    Green.paint("✓ tool removed:"),
+                                    selected.as_str()
+                                );
+                            }
+                            Err(err) => {
+                                println!("Error removing tool directory: {}", err);
+                            }
+                        }
+                    } else {
+                        println!(
+                            "{} {}",
+                            Red.paint("Tool path does not exist:"),
+                            tool_path.display()
+                        );
+                    }
+                }
+                Err(error) => {
+                    println!("{} {}", Red.paint("Failed to read input:"), error);
+                }
+            }
+        }
+
         Some(commandlineoptions::Commands::Convert {}) => {
             let existing_tools = check_current_tool(project_path);
             if existing_tools.len() == tooltype::ToolType::all().len() {
