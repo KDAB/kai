@@ -268,7 +268,7 @@ fn install_elements(source_path: &std::path::Path, project_path: &std::path::Pat
                 element_selected,
                 project_path: project_path.to_path_buf(),
             };
-            println!("{} {:?}", Green.paint("Importing"), import_element);
+            println!("{}", Green.paint("Deploying Done."));
             import_element.import_elements_from_model();
         }
         Err(error) => {
