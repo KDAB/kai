@@ -9,7 +9,7 @@
 ****************************************************************************/
 
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::{input, multiselect, select};
+use cliclack::{confirm, input, multiselect, select};
 use log::debug;
 use std::{env, path::Path};
 mod agents;
@@ -85,9 +85,11 @@ fn parse_commandline_and_process(
                 Blue.paint("Existing tools found:"),
                 existing_tools
                     .iter()
-                    .map(|m| m.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                    .fold(String::new(), |acc, s| if acc.is_empty() {
+                        s.as_str().to_string()
+                    } else {
+                        format!("{}, {}", acc, s.as_str())
+                    })
             );
             let mut selector = select("Pick a tool type:");
             for tool in existing_tools {
@@ -142,9 +144,11 @@ fn parse_commandline_and_process(
                         "Existing deployments found: {}.",
                         existing_tools
                             .iter()
-                            .map(|m| m.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
+                            .fold(String::new(), |acc, s| if acc.is_empty() {
+                                s.as_str().to_string()
+                            } else {
+                                format!("{}, {}", acc, s.as_str())
+                            })
                     ))
                 );
             }
@@ -169,9 +173,11 @@ fn parse_commandline_and_process(
                     "Existing deployments found: {}.",
                     existing_tools
                         .iter()
-                        .map(|m| m.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                        .fold(String::new(), |acc, s| if acc.is_empty() {
+                            s.as_str().to_string()
+                        } else {
+                            format!("{}, {}", acc, s.as_str())
+                        })
                 ))
             );
             let selected_tools = update_to_latest_tool(existing_tools);
@@ -187,7 +193,40 @@ fn parse_commandline_and_process(
                 project_path: project_path.to_path_buf(),
                 source_path: source_path.to_path_buf(),
             };
-            context.update_tools();
+            let files_to_update = context.list_files_in_tool();
+            files_to_update.iter().for_each(|(tool, files)| {
+                println!(
+                    "{} {}",
+                    Blue.paint("These files will be deployed:"),
+                    tool.description()
+                );
+                let mut tool_path = project_path.to_path_buf();
+                tool_path.push(tool.tool_path());
+
+                files.update_files.iter().for_each(|f| {
+                    println!("{}", tool_path.join(f).display());
+                });
+                println!("\n");
+
+                files.update_skills.iter().for_each(|skills| {
+                    skills.list_skills.iter().for_each(|skill| {
+                        println!(
+                            "{} {}",
+                            Blue.paint("Agents need to update specific skill:"),
+                            skill.name,
+                        );
+                    });
+                });
+                println!("\n");
+            });
+            let should_continue = confirm(Blue.paint("Do you want to continue?").to_string())
+                .interact()
+                .unwrap_or(false);
+            if !should_continue {
+                println!("{}", Red.paint("Update cancelled by user."));
+                return;
+            }
+            context.update_tools(&files_to_update);
         }
         Some(commandlineoptions::Commands::List {}) => {
             list_installed_deployments(project_path.to_path_buf());
@@ -210,13 +249,17 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
     match selector.interact() {
         Ok(selected) => {
             println!(
-                "{} {}",
-                Blue.paint("✓ tools selected:"),
-                selected
-                    .iter()
-                    .map(|c| c.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                "{}",
+                Blue.paint(format!(
+                    "tools selected: {}.",
+                    selected
+                        .iter()
+                        .fold(String::new(), |acc, s| if acc.is_empty() {
+                            s.as_str().to_string()
+                        } else {
+                            format!("{}, {}", acc, s.as_str())
+                        })
+                ))
             );
             selected.iter().map(|m| **m).collect()
         }
@@ -354,9 +397,11 @@ fn select_commands(source_path: &std::path::Path) -> commands::Commands {
                         Blue.paint("✓ commands selected:"),
                         selected
                             .iter()
-                            .map(|c| c.name.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
+                            .fold(String::new(), |acc, s| if acc.is_empty() {
+                                s.name.as_str().to_string()
+                            } else {
+                                format!("{}, {}", acc, s.name.as_str())
+                            })
                     );
                     commands::Commands {
                         list_commands: selected,
@@ -407,9 +452,11 @@ fn select_skills(source_path: &std::path::Path) -> skills::Skills {
                         Blue.paint("✓ skills selected:"),
                         selected
                             .iter()
-                            .map(|s| s.name.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
+                            .fold(String::new(), |acc, s| if acc.is_empty() {
+                                s.name.as_str().to_string()
+                            } else {
+                                format!("{}, {}", acc, s.name.as_str())
+                            })
                     );
                     skills::Skills {
                         list_skills: selected,
@@ -477,9 +524,11 @@ fn select_agents(source_path: &std::path::Path) -> agents::Agents {
                         Blue.paint("✓ agents selected:"),
                         selected
                             .iter()
-                            .map(|a| a.name.as_str())
-                            .collect::<Vec<_>>()
-                            .join(", ")
+                            .fold(String::new(), |acc, a| if acc.is_empty() {
+                                a.name.as_str().to_string()
+                            } else {
+                                format!("{}, {}", acc, a.name.as_str())
+                            })
                     );
                     agents::Agents {
                         list_agents: selected,
