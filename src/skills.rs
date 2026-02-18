@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::importtype::ImportType;
+use crate::deploytype::DeployType;
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -44,7 +44,7 @@ impl Skills {
         source_path: &std::path::Path,
     ) -> std::io::Result<()> {
         let mut skills_path = std::path::PathBuf::from(source_path);
-        skills_path.push(ImportType::Skill.path_str());
+        skills_path.push(DeployType::Skill.path_str());
         for entry in fs::read_dir(&skills_path)? {
             let entry = entry?;
             let sub_folder_name = entry.file_name();
@@ -109,7 +109,7 @@ impl Skill {
 
 #[cfg(test)]
 mod tests {
-    use crate::importtype::ImportType;
+    use crate::deploytype::DeployType;
     use crate::skills::{Skill, Skills};
     #[test]
     fn test_default_skill_value() {
@@ -136,7 +136,7 @@ mod tests {
     fn test_load_skill_from_file() {
         let mut skills = Skills::new();
         let mut skills_path = std::path::PathBuf::from("src/testdata/");
-        skills_path.push(ImportType::Skill.path_str());
+        skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());
         let result = skills

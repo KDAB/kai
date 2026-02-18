@@ -16,7 +16,7 @@ use crate::agents::Agents;
 use crate::commands::Commands;
 use crate::skills::Skills;
 use crate::utils;
-use crate::{importtype::ImportType, modeltype::ModelType};
+use crate::{deploytype::DeployType, tooltype::ToolType};
 #[derive(Debug, Clone)]
 pub struct Items {
     pub agents: Option<Agents>,
@@ -90,8 +90,8 @@ pub struct Context {
     pub source_path: std::path::PathBuf,
     pub project_path: std::path::PathBuf,
     pub element_selected: Items,
-    pub import_type: ImportType,
-    pub model_type: ModelType,
+    pub deploy_type: DeployType,
+    pub tool_type: ToolType,
 }
 
 impl Default for Context {
@@ -105,8 +105,8 @@ impl Context {
         Context {
             source_path: std::path::PathBuf::default(),
             element_selected: Items::default(),
-            import_type: ImportType::Agent,
-            model_type: ModelType::Claude,
+            deploy_type: DeployType::Agent,
+            tool_type: ToolType::Claude,
             project_path: std::path::PathBuf::default(),
         }
     }
@@ -146,7 +146,7 @@ impl Context {
         destination_path: &std::path::Path,
     ) -> Option<std::path::PathBuf> {
         let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(self.import_type.path_str());
+        dest_file.push(self.deploy_type.path_str());
 
         if utils::create_folder(&dest_file).is_err() {
             return None;
@@ -235,7 +235,7 @@ impl Context {
             .collect::<Vec<_>>();
 
         let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(ImportType::Skill.path_str());
+        dest_file.push(DeployType::Skill.path_str());
 
         self.copy_item_files_with_subfolder(&dest_file, &skills, "skill");
     }
@@ -293,13 +293,13 @@ impl Context {
         }
     }
 
-    pub fn import_elements_from_model(&self) {
+    pub fn deploy_elements_from_tool(&self) {
         if self.is_valid() {
             let mut destination_path = self.project_path.clone();
-            destination_path.push(self.model_type.model_path());
+            destination_path.push(self.tool_type.tool_path());
             self.copy_files(&destination_path);
         } else {
-            println!("Context is not valid for import.");
+            println!("Context is not valid for deploying.");
         }
     }
 }
@@ -307,9 +307,9 @@ impl Context {
 #[cfg(test)]
 mod tests {
     use crate::{
-        import::{Context, Items},
-        importtype::ImportType,
-        modeltype::ModelType,
+        deploy::{Context, Items},
+        deploytype::DeployType,
+        tooltype::ToolType,
     };
 
     #[test]
@@ -317,8 +317,8 @@ mod tests {
         let context = Context::new();
         assert!(context.source_path.as_os_str().is_empty());
         assert!(context.project_path.as_os_str().is_empty());
-        assert_eq!(context.import_type, ImportType::Agent);
-        assert_eq!(context.model_type, ModelType::Claude);
+        assert_eq!(context.deploy_type, DeployType::Agent);
+        assert_eq!(context.tool_type, ToolType::Claude);
         assert!(context.element_selected.agents.is_none());
         assert!(context.element_selected.commands.is_none());
         assert!(context.element_selected.skills.is_none());

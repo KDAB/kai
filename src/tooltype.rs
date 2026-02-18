@@ -1,0 +1,64 @@
+/****************************************************************************
+**
+** This file is part of the KAI project.
+**
+** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+**
+** SPDX-License-Identifier: MIT
+**
+****************************************************************************/
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolType {
+    Claude,
+    Gemini,
+    Copilot,
+}
+
+impl ToolType {
+    pub fn tool_path(&self) -> &'static str {
+        match self {
+            ToolType::Claude => ".claude",
+            ToolType::Gemini => ".gemini",
+            ToolType::Copilot => ".github",
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ToolType::Claude => "claude",
+            ToolType::Gemini => "gemini",
+            ToolType::Copilot => "copilot",
+        }
+    }
+
+    pub fn description(&self) -> &'static str {
+        match self {
+            ToolType::Claude => "Claude CLI",
+            ToolType::Gemini => "Gemini CLI",
+            ToolType::Copilot => "GitHub Copilot",
+        }
+    }
+
+    pub fn all() -> &'static [ToolType] {
+        &[ToolType::Claude, ToolType::Gemini, ToolType::Copilot]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::tooltype;
+
+    #[test]
+    fn test_tool_type_path() {
+        assert_eq!(tooltype::ToolType::Claude.tool_path(), ".claude");
+        assert_eq!(tooltype::ToolType::Gemini.tool_path(), ".gemini");
+        assert_eq!(tooltype::ToolType::Copilot.tool_path(), ".github");
+    }
+
+    #[test]
+    fn test_tool_type_as_str() {
+        assert_eq!(tooltype::ToolType::Claude.as_str(), "claude");
+        assert_eq!(tooltype::ToolType::Gemini.as_str(), "gemini");
+        assert_eq!(tooltype::ToolType::Copilot.as_str(), "copilot");
+    }
+}

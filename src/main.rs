@@ -16,10 +16,10 @@ mod agents;
 mod commandlineoptions;
 mod commands;
 mod convert;
-mod import;
-mod importtype;
-mod modeltype;
+mod deploy;
+mod deploytype;
 mod skills;
+mod tooltype;
 mod update;
 mod utils;
 use crate::commandlineoptions::Cli;
@@ -58,19 +58,19 @@ fn main() {
             );
             match &args.command {
                 Some(commandlineoptions::Commands::Convert {}) => {
-                    let existing_models = check_current_model(&project_path);
-                    if existing_models.len() == modeltype::ModelType::all().len() {
+                    let existing_tools = check_current_tool(&project_path);
+                    if existing_tools.len() == tooltype::ToolType::all().len() {
                         println!(
                             "{}",
-                            Green.paint("All models are already present in the project. No conversion needed.")
+                            Green.paint("All deployments are already present in the project. No conversion needed.")
                         );
                         return;
-                    } else if !existing_models.is_empty() {
+                    } else if !existing_tools.is_empty() {
                         println!(
                             "{}",
                             Blue.paint(format!(
-                                "Existing model found: {}.",
-                                existing_models
+                                "Existing deployments found: {}.",
+                                existing_tools
                                     .iter()
                                     .map(|m| m.as_str())
                                     .collect::<Vec<_>>()
@@ -78,46 +78,48 @@ fn main() {
                             ))
                         );
                     }
-                    convert_items(Some(existing_models), &project_path);
+                    convert_items(Some(existing_tools), &project_path);
                 }
                 Some(commandlineoptions::Commands::Update {}) => {
-                    let existing_models = check_current_model(&project_path);
-                    if existing_models.is_empty() {
+                    let existing_tools = check_current_tool(&project_path);
+                    if existing_tools.is_empty() {
                         println!(
                             "{}",
-                            Green.paint("No models are present in the project. Nothing to update.")
+                            Green.paint(
+                                "No deployments are present in the project. Nothing to update."
+                            )
                         );
                         return;
                     }
                     println!(
                         "{}",
-                        Green.paint("Updating your model to the latest version...")
+                        Green.paint("Updating your deployment to the latest version...")
                     );
                     println!(
                         "{}",
                         Blue.paint(format!(
-                            "Existing model found: {}.",
-                            existing_models
+                            "Existing deployments found: {}.",
+                            existing_tools
                                 .iter()
                                 .map(|m| m.as_str())
                                 .collect::<Vec<_>>()
                                 .join(", ")
                         ))
                     );
-                    let selected_models = update_to_latest_model(existing_models);
-                    if selected_models.is_empty() {
+                    let selected_tools = update_to_latest_tool(existing_tools);
+                    if selected_tools.is_empty() {
                         println!(
                             "{}",
-                            Red.paint("No models selected for update. Operation cancelled.")
+                            Red.paint("No deployments selected for updating. Operation cancelled.")
                         );
                         return;
                     }
                     let context = update::Update {
-                        model_type: selected_models,
+                        tool_type: selected_tools,
                         project_path: project_path.to_path_buf(),
                         source_path: source_path.to_path_buf(),
                     };
-                    context.update_models();
+                    context.update_tools();
                 }
                 None => {
                     install_elements(&source_path, &project_path);
@@ -154,12 +156,12 @@ fn get_source_path() -> std::path::PathBuf {
     source_path_from_build
 }
 
-fn update_to_latest_model(existing_models: Vec<modeltype::ModelType>) -> Vec<modeltype::ModelType> {
-    let mut selector = multiselect("Which model do you want to update:");
-    for model in &existing_models {
+fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {
+    let mut selector = multiselect("Which deployment do you want to update:");
+    for tool in &existing_tools {
         selector = selector.item(
-            model,
-            format!("{} ({})", model.description(), model.as_str()),
+            tool,
+            format!("{} ({})", tool.description(), tool.as_str()),
             "",
         );
     }
@@ -167,7 +169,7 @@ fn update_to_latest_model(existing_models: Vec<modeltype::ModelType>) -> Vec<mod
         Ok(selected) => {
             println!(
                 "{} {}",
-                Blue.paint("✓ models selected:"),
+                Blue.paint("✓ tools selected:"),
                 selected
                     .iter()
                     .map(|c| c.as_str())
@@ -183,48 +185,45 @@ fn update_to_latest_model(existing_models: Vec<modeltype::ModelType>) -> Vec<mod
     }
 }
 
-fn check_current_model(project_path: &std::path::Path) -> Vec<modeltype::ModelType> {
-    let mut existing_models = Vec::new();
-    for model in modeltype::ModelType::all() {
+fn check_current_tool(project_path: &std::path::Path) -> Vec<tooltype::ToolType> {
+    let mut existing_tools = Vec::new();
+    for tool in tooltype::ToolType::all() {
         let mut destination_path = std::path::PathBuf::from(project_path);
-        destination_path.push(model.model_path());
+        destination_path.push(tool.tool_path());
         if destination_path.exists() {
-            existing_models.push(*model);
+            existing_tools.push(*tool);
         }
     }
-    existing_models
+    existing_tools
 }
 
-fn convert_items(
-    existing_models: Option<Vec<modeltype::ModelType>>,
-    project_path: &std::path::Path,
-) {
-    // Define which model do you will use
-    let model_from_selected = select_model(None, existing_models.clone());
+fn convert_items(existing_tools: Option<Vec<tooltype::ToolType>>, project_path: &std::path::Path) {
+    // Define which tool do you will use
+    let tool_from_selected = select_tool(None, existing_tools.clone());
     println!(
         "{} {}",
-        Blue.paint("✓ model to convert:"),
-        model_from_selected.as_str()
+        Blue.paint("✓ deployment to convert:"),
+        tool_from_selected.as_str()
     );
 
-    // Define to which model you want to convert.
-    let model_to_selected = select_model(existing_models, None);
+    // Define to which tool you want to convert.
+    let tool_to_selected = select_tool(existing_tools, None);
     println!(
         "{} {}",
-        Blue.paint("✓ model selected:"),
-        model_to_selected.as_str()
+        Blue.paint("✓ deployment selected:"),
+        tool_to_selected.as_str()
     );
-    convert_to_new_model(model_from_selected, model_to_selected, project_path);
+    convert_to_new_tool(tool_from_selected, tool_to_selected, project_path);
 }
 
-fn convert_to_new_model(
-    from: modeltype::ModelType,
-    to: modeltype::ModelType,
+fn convert_to_new_tool(
+    from: tooltype::ToolType,
+    to: tooltype::ToolType,
     project_path: &std::path::Path,
 ) {
     println!(
         "{} {} to {}",
-        Green.paint("Converting from model:"),
+        Green.paint("Converting from deployment:"),
         from.as_str(),
         to.as_str()
     );
@@ -234,42 +233,42 @@ fn convert_to_new_model(
         project_path: project_path.to_path_buf(),
     };
     println!("{} {:?}", Green.paint("Conversion context:"), context);
-    context.convert_to_model();
+    context.convert_to_tool();
 }
 
 fn install_elements(source_path: &std::path::Path, project_path: &std::path::Path) {
-    // We can select import type.
-    let mut selector = select("Which type of element do you want to import:");
-    for import_type in importtype::ImportType::all() {
-        selector = selector.item(*import_type, import_type.description(), "");
+    // We can select deploy type.
+    let mut selector = select("Which type of element do you want to deploy:");
+    for deploy_type in deploytype::DeployType::all() {
+        selector = selector.item(*deploy_type, deploy_type.description(), "");
     }
     match selector.interact() {
         Ok(selected) => {
             println!("{} {}", Blue.paint("✓ type selected:"), selected.as_str());
-            let mut element_selected = import::Items::new();
+            let mut element_selected = deploy::Items::new();
             match selected {
-                importtype::ImportType::Agent => {
+                deploytype::DeployType::Agent => {
                     element_selected.agents = Some(select_agents(source_path));
                 }
-                importtype::ImportType::Skill => {
+                deploytype::DeployType::Skill => {
                     element_selected.skills = Some(select_skills(source_path));
                 }
-                importtype::ImportType::Command => {
+                deploytype::DeployType::Command => {
                     element_selected.commands = Some(select_commands(source_path));
                 }
             };
 
-            let model_selected = select_model(None, None);
+            let tool_selected = select_tool(None, None);
 
-            let import_element = import::Context {
+            let import_element = deploy::Context {
                 source_path: source_path.to_path_buf(),
-                import_type: selected,
-                model_type: model_selected,
+                deploy_type: selected,
+                tool_type: tool_selected,
                 element_selected,
                 project_path: project_path.to_path_buf(),
             };
             println!("{}", Green.paint("Deploying Done."));
-            import_element.import_elements_from_model();
+            import_element.deploy_elements_from_tool();
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
@@ -298,7 +297,7 @@ fn select_commands(source_path: &std::path::Path) -> commands::Commands {
             );
             debug!("{:?}", commands.list_commands);
 
-            let mut selector = multiselect("Which commands do you want to import:");
+            let mut selector = multiselect("Which commands do you want to deploy:");
             for command in &commands.list_commands {
                 selector = selector.item(
                     command.clone(),
@@ -351,7 +350,7 @@ fn select_skills(source_path: &std::path::Path) -> skills::Skills {
             );
             debug!("{:?}", skills.list_skills);
 
-            let mut selector = multiselect("Which skills do you want to import:");
+            let mut selector = multiselect("Which skills do you want to deploy:");
             for skill in &skills.list_skills {
                 selector = selector.item(
                     skill.clone(),
@@ -407,7 +406,7 @@ fn select_agents(source_path: &std::path::Path) -> agents::Agents {
                 agents.list_agents.len()
             );
             debug!("{:?}", agents.list_agents);
-            let mut selector = multiselect("Which agents do you want to import:");
+            let mut selector = multiselect("Which agents do you want to deploy:");
             for agent in &agents.list_agents {
                 selector = selector.item(
                     agent.clone(),
@@ -475,29 +474,33 @@ pub fn extract_current_project_path(args: &Cli) -> std::path::PathBuf {
     std::path::PathBuf::from(default_path)
 }
 
-pub fn select_model(
-    existing_models: Option<Vec<modeltype::ModelType>>,
-    list_models: Option<Vec<modeltype::ModelType>>,
-) -> modeltype::ModelType {
-    let mut selector = select("Pick a model type:");
-    let current_list_models = list_models.unwrap_or_else(|| modeltype::ModelType::all().to_vec());
-    for model in current_list_models {
-        if existing_models
+pub fn select_tool(
+    existing_tools: Option<Vec<tooltype::ToolType>>,
+    list_tools: Option<Vec<tooltype::ToolType>>,
+) -> tooltype::ToolType {
+    let mut selector = select("Pick a deployment type:");
+    let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
+    for tool in current_list_tools {
+        if existing_tools
             .as_ref()
-            .is_some_and(|models| models.contains(&model))
+            .is_some_and(|tools| tools.contains(&tool))
         {
             continue;
         }
-        selector = selector.item(model, model.description(), "");
+        selector = selector.item(tool, tool.description(), "");
     }
     match selector.interact() {
         Ok(selected) => {
-            println!("{} {}", Blue.paint("✓ model selected:"), selected.as_str());
+            println!(
+                "{} {}",
+                Blue.paint("✓ deployment selected:"),
+                selected.as_str()
+            );
             selected
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
-            modeltype::ModelType::Claude // default value
+            tooltype::ToolType::Claude // default value
         }
     }
 }

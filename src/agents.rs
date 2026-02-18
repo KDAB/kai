@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::{importtype::ImportType, skills::Skills};
+use crate::{deploytype::DeployType, skills::Skills};
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -37,7 +37,7 @@ impl Agents {
         source_path: &std::path::Path,
     ) -> std::io::Result<()> {
         let mut agents_path = std::path::PathBuf::from(source_path);
-        agents_path.push(ImportType::Agent.path_str());
+        agents_path.push(DeployType::Agent.path_str());
 
         for entry in fs::read_dir(&agents_path)? {
             let entry = entry?;
@@ -81,7 +81,7 @@ impl Agents {
     ) -> Skills {
         let mut skills = Skills::new();
         let base_skills_path =
-            std::path::Path::new(source_path).join(ImportType::Skill.path_str());
+            std::path::Path::new(source_path).join(DeployType::Skill.path_str());
 
         skill_names.iter().for_each(|skill_name| {
             let skill_path = base_skills_path.join(skill_name);
@@ -147,7 +147,7 @@ impl Agent {
 #[cfg(test)]
 mod tests {
     use crate::agents::{Agent, Agents};
-    use crate::importtype::ImportType;
+    use crate::deploytype::DeployType;
 
     #[test]
     fn test_default_agent_value() {
@@ -170,7 +170,7 @@ mod tests {
 
         let source_path = std::path::PathBuf::from("src/testdata/");
         let mut agents_path = source_path.clone();
-        agents_path.push(ImportType::Agent.path_str());
+        agents_path.push(DeployType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());

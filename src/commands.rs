@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use crate::importtype::ImportType;
+use crate::deploytype::DeployType;
 use log::debug;
 use std::fs;
 use toml::Table;
@@ -34,7 +34,7 @@ impl Commands {
         source_path: &std::path::Path,
     ) -> std::io::Result<()> {
         let mut commands_path = std::path::PathBuf::from(source_path);
-        commands_path.push(ImportType::Command.path_str());
+        commands_path.push(DeployType::Command.path_str());
 
         for entry in fs::read_dir(&commands_path)? {
             let entry = entry?;
@@ -109,7 +109,7 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use crate::commands::{Command, Commands};
-    use crate::importtype::ImportType;
+    use crate::deploytype::DeployType;
     #[test]
     fn test_default_command_value() {
         let command = Command::new();
@@ -128,7 +128,7 @@ mod tests {
     fn test_load_command_from_file() {
         let mut commands = Commands::new();
         let mut commands_path = std::path::PathBuf::from("src/testdata/");
-        commands_path.push(ImportType::Command.path_str());
+        commands_path.push(DeployType::Command.path_str());
         commands_path.push("gerrit-push.toml");
         /*
         println!(

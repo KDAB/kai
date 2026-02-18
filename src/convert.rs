@@ -12,13 +12,13 @@ use std::fs;
 
 use log::debug;
 
-use crate::modeltype;
+use crate::tooltype;
 use crate::utils;
 #[derive(Debug, Clone)]
 pub struct Context {
     pub project_path: std::path::PathBuf,
-    pub from_type: modeltype::ModelType,
-    pub to_type: modeltype::ModelType,
+    pub from_type: tooltype::ToolType,
+    pub to_type: tooltype::ToolType,
 }
 
 impl Default for Context {
@@ -30,14 +30,14 @@ impl Default for Context {
 impl Context {
     pub fn new() -> Self {
         Context {
-            from_type: modeltype::ModelType::Claude,
-            to_type: modeltype::ModelType::Claude,
+            from_type: tooltype::ToolType::Claude,
+            to_type: tooltype::ToolType::Claude,
             project_path: std::path::PathBuf::default(),
         }
     }
-    pub fn convert_to_model(&self) {
+    pub fn convert_to_tool(&self) {
         let mut dest_file = std::path::PathBuf::from(&self.project_path);
-        dest_file.push(self.to_type.model_path());
+        dest_file.push(self.to_type.tool_path());
         if utils::create_folder(&dest_file).is_err() {
             return;
         }
@@ -48,7 +48,7 @@ impl Context {
             dest_file.display()
         );
         let mut project_folder = std::path::PathBuf::from(&self.project_path);
-        project_folder.push(self.from_type.model_path());
+        project_folder.push(self.from_type.tool_path());
 
         Context::copy_recursively(&project_folder, &dest_file).unwrap_or_else(|err| {
             debug!("Error copying files: {}", err);
@@ -78,13 +78,13 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use crate::{convert::Context, modeltype};
+    use crate::{convert::Context, tooltype};
 
     #[test]
     fn test_default_context_value() {
         let context = Context::new();
         assert!(context.project_path.as_os_str().is_empty());
-        assert_eq!(context.from_type, modeltype::ModelType::Claude);
-        assert_eq!(context.to_type, modeltype::ModelType::Claude);
+        assert_eq!(context.from_type, tooltype::ToolType::Claude);
+        assert_eq!(context.to_type, tooltype::ToolType::Claude);
     }
 }
