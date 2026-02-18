@@ -24,43 +24,27 @@ mod update;
 mod utils;
 use crate::commandlineoptions::Cli;
 use clap::Parser;
+// Add generated file which contains OUT_DIR info from build.rs
+include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
 
 fn main() {
     // Initialize logging
     env_logger::Builder::from_default_env()
         .format_timestamp(None)
         .init();
-
+    debug!("Compile folder is : {}", PWD);
     debug!("KAI application started");
     utils::show_banner();
 
     // Verify if user has set the KAI_SOURCE_PATH environment variable.
-    let source_env_path = env::var_os("KAI_SOURCE_PATH");
-    if source_env_path.is_none() {
-        println!(
-            "{}",
-            Red.paint(
-                "KAI_SOURCE_PATH is not defined. Please set this environment variable."
-            )
-        );
-        return;
-    }
-    let source_path =
-        std::path::PathBuf::from(source_env_path.unwrap());
-    if !Path::new(&source_path).exists() {
-        println!(
-            "{} {}",
-            Red.paint(
-                "KAI_SOURCE_PATH does not exist. Please make sure the following path exists:"
-            ),
-            &source_path.display()
-        );
+    let source_path = get_source_path();
+    if source_path.as_os_str().is_empty() {
         return;
     }
     println!(
         "{} {}",
         Blue.paint("✓ KAI_SOURCE_PATH:"),
-        &source_path.display()
+        source_path.display()
     );
     // Parse command line.
     let args = Cli::parse();
@@ -148,6 +132,26 @@ fn main() {
             );
         }
     }
+}
+
+fn get_source_path() -> std::path::PathBuf {
+    if let Some(env_path) = env::var_os("KAI_SOURCE_PATH") {
+        let path = std::path::PathBuf::from(&env_path);
+        if path.exists() {
+            return path;
+        }
+    }
+    let source_path_from_build = std::path::PathBuf::from(PWD);
+    if !source_path_from_build.exists() {
+        println!(
+                "{}",
+                Red.paint(
+                    "Could not find source path and KAI_SOURCE_PATH is not defined. Please set this environment variable."
+                ));
+        return std::path::PathBuf::new();
+    }
+
+    source_path_from_build
 }
 
 fn update_to_latest_model(existing_models: Vec<modeltype::ModelType>) -> Vec<modeltype::ModelType> {
