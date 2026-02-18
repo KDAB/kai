@@ -1,48 +1,72 @@
 # kai
 
-This application allows to copy agents/skills/commands in project.
+This application enables the deployment of agents, skills, and commands directly into your project. You can configure and specify which AI tools to integrate, such as:
+- Claude CLI
+- Gemini CLI
+- Copilot
+
 
 ## Requirements
 
-rust
+Rust environment (ensure cargo and rustc are installed and configured).
 
-## Define source environment variable
+## How to build kai
+
+To build the project, run:
+
+```bash
+cargo b
+```
+
+## Kai: Source Directory Setup
+
+### Directory Location
+
+Kai requires the path to the source directory, which contains:
+
+- Agents
+- Commands
+- Skills
+
+### Export the Path
+
+Set the environment variable using:
+
 
 ```bash
 export KAI_SOURCE_PATH=<path> 
 ```
 
-## How to build kai
 
-```bash
-cargo run
-```
-
-## How to show debug information
-
-```
-RUST_LOG=debug cargo r
-```
-
-## Install agents/skills/commands
+### Installation
+To install agents, skills, and/or commands, run:
 
 ```bash
 cargo r <project_path>
 ```
 
-## Convert to model
+## How to show debug information
+
+For kai developers, additional debugging information can be obtained by running:
+
+```
+RUST_LOG=debug cargo r
+```
+
+## Switching to another AI tool
+
+To convert the installed skills/agents/commands from the current AI tool to a new one (e.g. from Claude CLI to copilot, or vice-versa), use:
 
 ```bash
 cargo r <project_path> convert
 ```
 
-It allows to convert from current model to new one.
+This will copy all installed files, whether they come from kai or not, into the appropriate directory structure for the chosen AI tool.
 
+## Update agents/skills/commands
 
-## Update model
+To update existing agents, skills, or/and commands, run:
 
 ```bash
 cargo r <project_path> update
 ```
-
-This command allows to update agents/skills/commands.
