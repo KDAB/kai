@@ -24,20 +24,17 @@ mod update;
 mod utils;
 use crate::commandlineoptions::Cli;
 use clap::Parser;
-// Add generated file which contains OUT_DIR info from build.rs
-include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
 
 fn main() {
     // Initialize logging
     env_logger::Builder::from_default_env()
         .format_timestamp(None)
         .init();
-    debug!("Compile folder is : {}", PWD);
     debug!("KAI application started");
     utils::show_banner();
 
     // Verify if user has set the KAI_SOURCE_PATH environment variable.
-    let source_path = get_source_path();
+    let source_path = utils::get_source_path();
     if source_path.as_os_str().is_empty() {
         return;
     }
@@ -56,75 +53,7 @@ fn main() {
                 Green.paint("✓ project path:"),
                 project_path.display()
             );
-            match &args.command {
-                Some(commandlineoptions::Commands::Convert {}) => {
-                    let existing_tools = check_current_tool(&project_path);
-                    if existing_tools.len() == tooltype::ToolType::all().len() {
-                        println!(
-                            "{}",
-                            Green.paint("All deployments are already present in the project. No conversion needed.")
-                        );
-                        return;
-                    } else if !existing_tools.is_empty() {
-                        println!(
-                            "{}",
-                            Blue.paint(format!(
-                                "Existing deployments found: {}.",
-                                existing_tools
-                                    .iter()
-                                    .map(|m| m.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(", ")
-                            ))
-                        );
-                    }
-                    convert_items(Some(existing_tools), &project_path);
-                }
-                Some(commandlineoptions::Commands::Update {}) => {
-                    let existing_tools = check_current_tool(&project_path);
-                    if existing_tools.is_empty() {
-                        println!(
-                            "{}",
-                            Green.paint(
-                                "No deployments are present in the project. Nothing to update."
-                            )
-                        );
-                        return;
-                    }
-                    println!(
-                        "{}",
-                        Green.paint("Updating your deployment to the latest version...")
-                    );
-                    println!(
-                        "{}",
-                        Blue.paint(format!(
-                            "Existing deployments found: {}.",
-                            existing_tools
-                                .iter()
-                                .map(|m| m.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ))
-                    );
-                    let selected_tools = update_to_latest_tool(existing_tools);
-                    if selected_tools.is_empty() {
-                        println!(
-                            "{}",
-                            Red.paint("No deployments selected for updating. Operation cancelled.")
-                        );
-                        return;
-                    }
-                    let context = update::Update {
-                        tool_type: selected_tools,
-                        project_path: project_path.to_path_buf(),
-                        source_path: source_path.to_path_buf(),
-                    };
-                    context.update_tools();
-                }
-                None => {
-                    install_elements(&source_path, &project_path);
-                }
-            }
+            parse_commandline_and_process(source_path, args, &project_path)
         }
         false => {
             println!(
@@ -136,24 +65,80 @@ fn main() {
     }
 }
 
-fn get_source_path() -> std::path::PathBuf {
-    if let Some(env_path) = env::var_os("KAI_SOURCE_PATH") {
-        let path = std::path::PathBuf::from(&env_path);
-        if path.exists() {
-            return path;
+fn parse_commandline_and_process(
+    source_path: std::path::PathBuf,
+    args: Cli,
+    project_path: &std::path::Path,
+) {
+    match &args.command {
+        Some(commandlineoptions::Commands::Convert {}) => {
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.len() == tooltype::ToolType::all().len() {
+                println!(
+                    "{}",
+                    Green.paint(
+                        "All deployments are already present in the project. No conversion needed."
+                    )
+                );
+                return;
+            } else if !existing_tools.is_empty() {
+                println!(
+                    "{}",
+                    Blue.paint(format!(
+                        "Existing deployments found: {}.",
+                        existing_tools
+                            .iter()
+                            .map(|m| m.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))
+                );
+            }
+            convert_items(Some(existing_tools), project_path);
+        }
+        Some(commandlineoptions::Commands::Update {}) => {
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.is_empty() {
+                println!(
+                    "{}",
+                    Green.paint("No deployments are present in the project. Nothing to update.")
+                );
+                return;
+            }
+            println!(
+                "{}",
+                Green.paint("Updating your deployment to the latest version...")
+            );
+            println!(
+                "{}",
+                Blue.paint(format!(
+                    "Existing deployments found: {}.",
+                    existing_tools
+                        .iter()
+                        .map(|m| m.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
+            );
+            let selected_tools = update_to_latest_tool(existing_tools);
+            if selected_tools.is_empty() {
+                println!(
+                    "{}",
+                    Red.paint("No deployments selected for updating. Operation cancelled.")
+                );
+                return;
+            }
+            let context = update::Update {
+                tool_type: selected_tools,
+                project_path: project_path.to_path_buf(),
+                source_path: source_path.to_path_buf(),
+            };
+            context.update_tools();
+        }
+        None => {
+            install_elements(&source_path, project_path);
         }
     }
-    let source_path_from_build = std::path::PathBuf::from(PWD);
-    if !source_path_from_build.exists() {
-        println!(
-                "{}",
-                Red.paint(
-                    "Could not find source path and KAI_SOURCE_PATH is not defined. Please set this environment variable."
-                ));
-        return std::path::PathBuf::new();
-    }
-
-    source_path_from_build
 }
 
 fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {

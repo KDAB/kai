@@ -7,10 +7,13 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use ansi_term::Colour::Green;
+use ansi_term::Colour::{Green, Red};
 use log::debug;
-use std::{fs::create_dir_all, io};
+use std::{env, fs::create_dir_all, io};
 use walkdir::WalkDir;
+
+// Add generated file which contains OUT_DIR info from build.rs
+include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
 
 pub fn show_banner() {
     let banner = "
@@ -73,4 +76,26 @@ pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::pat
 
     files.sort();
     Ok(files)
+}
+
+pub fn get_source_path() -> std::path::PathBuf {
+    debug!("Compile folder is: {}", PWD);
+
+    if let Some(env_path) = env::var_os("KAI_SOURCE_PATH") {
+        let path = std::path::PathBuf::from(&env_path);
+        if path.exists() {
+            return path;
+        }
+    }
+    let source_path_from_build = std::path::PathBuf::from(PWD);
+    if !source_path_from_build.exists() {
+        println!(
+                "{}",
+                Red.paint(
+                    "Could not find source path and KAI_SOURCE_PATH is not defined. Please set this environment variable."
+                ));
+        return std::path::PathBuf::new();
+    }
+
+    source_path_from_build
 }
