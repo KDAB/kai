@@ -8,9 +8,9 @@
 **
 ****************************************************************************/
 
-use std::fs;
-
+use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
+use std::fs;
 
 use crate::tooltype;
 use crate::utils;
@@ -50,9 +50,19 @@ impl Context {
         let mut project_folder = std::path::PathBuf::from(&self.project_path);
         project_folder.push(self.from_type.tool_path());
 
-        Context::copy_recursively(&project_folder, &dest_file).unwrap_or_else(|err| {
-            debug!("Error copying files: {}", err);
-        });
+        match Context::copy_recursively(&project_folder, &dest_file) {
+            Ok(_) => {
+                println!("{}", Green.paint("Conversion completed successfully."));
+                let mut original_tools_path = std::path::PathBuf::from(&self.project_path);
+                original_tools_path.push(self.from_type.tool_path());
+                println!(
+                    "{} : {}",
+                    Blue.paint("You can remove old files if needed."),
+                    original_tools_path.display()
+                );
+            }
+            Err(err) => println!("{} {}", Red.paint("Error during conversion:"), err),
+        }
     }
     // Copy from https://nick.groenen.me/notes/recursively-copy-files-in-rust/
     pub fn copy_recursively(

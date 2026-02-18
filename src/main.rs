@@ -217,7 +217,7 @@ fn convert_to_new_tool(
         to_type: to,
         project_path: project_path.to_path_buf(),
     };
-    println!("{} {:?}", Green.paint("Conversion context:"), context);
+    debug!("{} {:?}", Green.paint("Conversion context:"), context);
     context.convert_to_tool();
 }
 
