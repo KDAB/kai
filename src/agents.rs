@@ -168,7 +168,7 @@ mod tests {
     fn test_load_agent_from_file() {
         let mut agents = Agents::new();
 
-        let source_path = std::path::PathBuf::from("src/data/");
+        let source_path = std::path::PathBuf::from("src/testdata/");
         let mut agents_path = source_path.clone();
         agents_path.push(ImportType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");

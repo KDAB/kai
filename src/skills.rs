@@ -135,7 +135,7 @@ mod tests {
     #[test]
     fn test_load_skill_from_file() {
         let mut skills = Skills::new();
-        let mut skills_path = std::path::PathBuf::from("src/data/");
+        let mut skills_path = std::path::PathBuf::from("src/testdata/");
         skills_path.push(ImportType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());

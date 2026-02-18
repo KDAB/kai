@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn test_load_command_from_file() {
         let mut commands = Commands::new();
-        let mut commands_path = std::path::PathBuf::from("src/data/");
+        let mut commands_path = std::path::PathBuf::from("src/testdata/");
         commands_path.push(ImportType::Command.path_str());
         commands_path.push("gerrit-push.toml");
         /*
