@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use std::{fmt, fs};
+use std::fmt;
 
 use log::debug;
 
@@ -118,29 +118,6 @@ impl Context {
                 || self.element_selected.skills.is_some())
     }
 
-    fn copy_file(
-        &self,
-        path: &std::path::PathBuf,
-        destination_path: &std::path::PathBuf,
-        type_name: &str,
-    ) -> std::io::Result<()> {
-        match fs::copy(path, destination_path) {
-            Ok(_f) => {
-                debug!("Copy of {} {}", type_name, destination_path.display());
-                Ok(())
-            }
-            Err(err) => {
-                println!(
-                    "Impossible to copy {} {:?} to {}",
-                    type_name,
-                    err,
-                    destination_path.display()
-                );
-                Err(err)
-            }
-        }
-    }
-
     fn get_destination_folder(
         &self,
         destination_path: &std::path::Path,
@@ -165,10 +142,9 @@ impl Context {
             debug!("Copying {}: {}", item_type, path.display());
             let mut item_dest_file = dest_file_clone.clone();
             item_dest_file.push(path.file_name().unwrap());
-            self.copy_file(path, &item_dest_file, item_type)
-                .unwrap_or_else(|err| {
-                    debug!("Impossible to copy {} {:?}", item_type, err);
-                });
+            utils::copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
+                debug!("Impossible to copy {} {:?}", item_type, err);
+            });
         });
     }
 
@@ -189,10 +165,9 @@ impl Context {
             }
 
             item_dest_file.push(path.file_name().unwrap());
-            self.copy_file(path, &item_dest_file, item_type)
-                .unwrap_or_else(|err| {
-                    debug!("Impossible to copy {} {:?}", item_type, err);
-                });
+            utils::copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
+                debug!("Impossible to copy {} {:?}", item_type, err);
+            });
         });
     }
 

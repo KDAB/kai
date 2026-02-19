@@ -9,7 +9,11 @@
  ****************************************************************************/
 use ansi_term::Colour::{Green, Red};
 use log::debug;
-use std::{env, fs::create_dir_all, io};
+use std::{
+    env,
+    fs::{self, create_dir_all},
+    io,
+};
 use walkdir::WalkDir;
 
 // Add generated file which contains OUT_DIR info from build.rs
@@ -98,4 +102,26 @@ pub fn get_source_path() -> std::path::PathBuf {
     }
 
     source_path_from_build
+}
+
+pub fn copy_file(
+    path: &std::path::PathBuf,
+    destination_path: &std::path::PathBuf,
+    type_name: &str,
+) -> std::io::Result<()> {
+    match fs::copy(path, destination_path) {
+        Ok(_f) => {
+            debug!("Copy of {} {}", type_name, destination_path.display());
+            Ok(())
+        }
+        Err(err) => {
+            println!(
+                "Impossible to copy {} {:?} to {}",
+                type_name,
+                err,
+                destination_path.display()
+            );
+            Err(err)
+        }
+    }
 }
