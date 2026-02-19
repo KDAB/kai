@@ -1,0 +1,17 @@
+/****************************************************************************
+ **
+ ** This file is part of the KAI project.
+ **
+ ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+ **
+ ** SPDX-License-Identifier: MIT
+ **
+ ****************************************************************************/
+
+pub trait Selectable {
+    fn select(source_path: &std::path::Path) -> Self;
+}
+
+pub trait Deployable {
+    fn deploy(&self, destination_file_path: &std::path::Path, destination_path: &std::path::Path);
+}

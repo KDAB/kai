@@ -13,6 +13,7 @@ use std::fmt;
 use crate::agents::Agents;
 use crate::commands::Commands;
 use crate::skills::Skills;
+use crate::traits::Deployable;
 use crate::utils;
 use crate::{deploytype::DeployType, tooltype::ToolType};
 use ansi_term::Colour::Red;
@@ -129,126 +130,6 @@ impl Context {
         Some(dest_file)
     }
 
-    fn copy_item_files(
-        &self,
-        dest_file: &std::path::Path,
-        items: &[(std::path::PathBuf, String)],
-        item_type: &str,
-    ) {
-        let dest_file_clone = dest_file.to_path_buf();
-        items.iter().for_each(|(path, _name)| {
-            debug!("Copying {}: {}", item_type, path.display());
-            let mut item_dest_file = dest_file_clone.clone();
-            item_dest_file.push(path.file_name().unwrap());
-            utils::copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-                println!(
-                    "{} {:?} to {}: {}",
-                    Red.paint("Impossible to copy"),
-                    item_type,
-                    path.display(),
-                    err
-                );
-            });
-        });
-    }
-
-    fn copy_item_files_with_subfolder(
-        &self,
-        dest_file: &std::path::Path,
-        items: &[(std::path::PathBuf, String)],
-        item_type: &str,
-    ) {
-        let dest_file_clone = dest_file.to_path_buf();
-        items.iter().for_each(|(path, subfolder)| {
-            debug!("Copying {}: {}", item_type, path.display());
-            let mut item_dest_file = dest_file_clone.clone();
-            item_dest_file.push(subfolder);
-
-            if utils::create_folder(&item_dest_file).is_err() {
-                return;
-            }
-
-            item_dest_file.push(path.file_name().unwrap());
-            utils::copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-                debug!("Impossible to copy {} {:?}", item_type, err);
-            });
-        });
-    }
-
-    fn copy_agents(&self, destination_path: &std::path::Path, dest_file: &std::path::Path) {
-        debug!("Copying agents...");
-        let agents = self
-            .element_selected
-            .agents
-            .as_ref()
-            .unwrap()
-            .list_agents
-            .iter()
-            .map(|a| (a.path.clone(), a.name.clone()))
-            .collect::<Vec<_>>();
-
-        self.copy_item_files(dest_file, &agents, "agent");
-
-        // Check if agents have skills to copy them as well.
-        self.element_selected
-            .agents
-            .as_ref()
-            .unwrap()
-            .list_agents
-            .iter()
-            .for_each(|agent| {
-                if agent.skills.is_some() {
-                    self.copy_agent_skills(destination_path, agent);
-                }
-            });
-    }
-
-    fn copy_agent_skills(&self, destination_path: &std::path::Path, agent: &crate::agents::Agent) {
-        let skills = agent
-            .skills
-            .as_ref()
-            .unwrap()
-            .list_skills
-            .iter()
-            .map(|s| (s.path.clone(), s.sub_folder_name.clone()))
-            .collect::<Vec<_>>();
-
-        let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(DeployType::Skill.path_str());
-
-        self.copy_item_files_with_subfolder(&dest_file, &skills, "skill");
-    }
-
-    fn copy_commands(&self, dest_file: &std::path::Path) {
-        debug!("Copying commands...");
-        let commands = self
-            .element_selected
-            .commands
-            .as_ref()
-            .unwrap()
-            .list_commands
-            .iter()
-            .map(|c| (c.path.clone(), c.name.clone()))
-            .collect::<Vec<_>>();
-
-        self.copy_item_files(dest_file, &commands, "command");
-    }
-
-    fn copy_skills(&self, dest_file: &std::path::Path) {
-        debug!("Copying skills...");
-        let skills = self
-            .element_selected
-            .skills
-            .as_ref()
-            .unwrap()
-            .list_skills
-            .iter()
-            .map(|s| (s.path.clone(), s.sub_folder_name.clone()))
-            .collect::<Vec<_>>();
-
-        self.copy_item_files_with_subfolder(dest_file, &skills, "skill");
-    }
-
     fn copy_files(&self, destination_path: &std::path::Path) {
         debug!(
             "Copying files from {} to {}",
@@ -263,19 +144,31 @@ impl Context {
             && let Some(dest_file) =
                 Context::get_destination_folder(destination_path, DeployType::Agent)
         {
-            self.copy_agents(destination_path, &dest_file);
+            self.element_selected
+                .agents
+                .as_ref()
+                .unwrap()
+                .deploy(&dest_file, destination_path);
         }
         if self.element_selected.commands.is_some()
             && let Some(dest_file) =
                 Context::get_destination_folder(destination_path, DeployType::Command)
         {
-            self.copy_commands(&dest_file);
+            self.element_selected
+                .commands
+                .as_ref()
+                .unwrap()
+                .deploy(&dest_file, destination_path);
         }
         if self.element_selected.skills.is_some()
             && let Some(dest_file) =
                 Context::get_destination_folder(destination_path, DeployType::Skill)
         {
-            self.copy_skills(&dest_file);
+            self.element_selected
+                .skills
+                .as_ref()
+                .unwrap()
+                .deploy(&dest_file, destination_path);
         }
     }
 
@@ -285,7 +178,7 @@ impl Context {
             destination_path.push(self.tool_type.tool_path());
             self.copy_files(&destination_path);
         } else {
-            println!("Context is not valid for deploying.");
+            println!("{}", Red.paint("Context is not valid for deploying."));
         }
     }
 }

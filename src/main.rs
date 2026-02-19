@@ -20,9 +20,10 @@ mod deploy;
 mod deploytype;
 mod skills;
 mod tooltype;
+mod traits;
 mod update;
 mod utils;
-use crate::commandlineoptions::Cli;
+use crate::{commandlineoptions::Cli, traits::Selectable};
 use clap::Parser;
 
 fn main() {
@@ -122,7 +123,7 @@ fn parse_commandline_and_process(
                                 );
                             }
                             Err(err) => {
-                                println!("Error removing tool directory: {}", err);
+                                println!("{} {}", Red.paint("Error removing tool directory:"), err);
                             }
                         }
                     } else {
@@ -350,13 +351,16 @@ fn install_elements(source_path: &std::path::Path, project_path: &std::path::Pat
                 );
                 match deploy_type {
                     deploytype::DeployType::Agent => {
-                        element_selected.agents = Some(select_agents(source_path));
+                        element_selected.agents =
+                            Some(agents::Agents::select(source_path));
                     }
                     deploytype::DeployType::Skill => {
-                        element_selected.skills = Some(select_skills(source_path));
+                        element_selected.skills =
+                            Some(skills::Skills::select(source_path));
                     }
                     deploytype::DeployType::Command => {
-                        element_selected.commands = Some(select_commands(source_path));
+                        element_selected.commands =
+                            Some(commands::Commands::select(source_path));
                     }
                 };
             }
@@ -376,188 +380,6 @@ fn install_elements(source_path: &std::path::Path, project_path: &std::path::Pat
             println!("{} {}", Red.paint("Failed to read input:"), error);
         }
     };
-}
-
-fn select_commands(source_path: &std::path::Path) -> commands::Commands {
-    let mut commands = commands::Commands::new();
-    match commands.load_commands(source_path) {
-        Err(e) => {
-            println!(
-                "{} {}: {}",
-                Red.paint("Failed to load commands from path"),
-                &source_path.display(),
-                e
-            );
-            commands::Commands::new()
-        }
-        Ok(_) => {
-            println!(
-                "{} {} ({} commands)",
-                Blue.paint("✓ commands loaded from path"),
-                &source_path.display(),
-                commands.list_commands.len()
-            );
-            debug!("{:?}", commands.list_commands);
-
-            let mut selector = multiselect("Which commands do you want to deploy:");
-            for command in &commands.list_commands {
-                selector = selector.item(
-                    command.clone(),
-                    format!("{} ({})", command.description, command.name),
-                    "",
-                );
-            }
-            match selector.interact() {
-                Ok(selected) => {
-                    println!(
-                        "{} {}",
-                        Blue.paint("✓ commands selected:"),
-                        selected
-                            .iter()
-                            .fold(String::new(), |acc, s| if acc.is_empty() {
-                                s.name.as_str().to_string()
-                            } else {
-                                format!("{}, {}", acc, s.name.as_str())
-                            })
-                    );
-                    commands::Commands {
-                        list_commands: selected,
-                    }
-                }
-                Err(error) => {
-                    println!("{} {}", Red.paint("Failed to read input:"), error);
-                    commands::Commands::new()
-                }
-            }
-        }
-    }
-}
-
-fn select_skills(source_path: &std::path::Path) -> skills::Skills {
-    let mut skills = skills::Skills::new();
-    match skills.load_skills(source_path) {
-        Err(e) => {
-            println!(
-                "{} {}: {}",
-                Red.paint("Failed to load skills from path"),
-                &source_path.display(),
-                e
-            );
-            skills::Skills::new()
-        }
-        Ok(_) => {
-            println!(
-                "{} {} ({} skills)",
-                Blue.paint("✓ skills loaded from path"),
-                &source_path.display(),
-                skills.list_skills.len()
-            );
-            debug!("{:?}", skills.list_skills);
-
-            let mut selector = multiselect("Which skills do you want to deploy:");
-            for skill in &skills.list_skills {
-                selector = selector.item(
-                    skill.clone(),
-                    format!("{} ({})", skill.description, skill.name),
-                    "",
-                );
-            }
-            match selector.interact() {
-                Ok(selected) => {
-                    println!(
-                        "{} {}",
-                        Blue.paint("✓ skills selected:"),
-                        selected
-                            .iter()
-                            .fold(String::new(), |acc, s| if acc.is_empty() {
-                                s.name.as_str().to_string()
-                            } else {
-                                format!("{}, {}", acc, s.name.as_str())
-                            })
-                    );
-                    skills::Skills {
-                        list_skills: selected,
-                    }
-                }
-                Err(error) => {
-                    println!("{} {}", Red.paint("Failed to read input:"), error);
-                    skills::Skills::new()
-                }
-            }
-        }
-    }
-}
-
-fn select_agents(source_path: &std::path::Path) -> agents::Agents {
-    debug!(
-        "Loading agents from: {}",
-        &source_path.display()
-    );
-    let mut agents = agents::Agents::new();
-    match agents.load_agents(source_path) {
-        Err(e) => {
-            println!(
-                "{} {}: {}",
-                Red.paint("Failed to load agents from path"),
-                &source_path.display(),
-                e
-            );
-            agents::Agents::new()
-        }
-        Ok(_) => {
-            println!(
-                "{} {} ({} agents)",
-                Blue.paint("✓ agents loaded from path"),
-                &source_path.display(),
-                agents.list_agents.len()
-            );
-            debug!("{:?}", agents.list_agents);
-            let mut selector = multiselect("Which agents do you want to deploy:");
-            for agent in &agents.list_agents {
-                selector = selector.item(
-                    agent.clone(),
-                    format!(
-                        "{} ({}) [skill: {}]",
-                        agent.description,
-                        agent.name,
-                        agent
-                            .skills
-                            .as_ref()
-                            .map(|s| s
-                                .list_skills
-                                .iter()
-                                .map(|skill| skill.name.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", "))
-                            .unwrap_or_else(|| "No Skills".to_string())
-                    ),
-                    "",
-                );
-            }
-            match selector.interact() {
-                Ok(selected) => {
-                    println!(
-                        "{} {}",
-                        Blue.paint("✓ agents selected:"),
-                        selected
-                            .iter()
-                            .fold(String::new(), |acc, a| if acc.is_empty() {
-                                a.name.as_str().to_string()
-                            } else {
-                                format!("{}, {}", acc, a.name.as_str())
-                            })
-                    );
-                    agents::Agents {
-                        list_agents: selected,
-                    }
-                }
-                Err(error) => {
-                    println!("{} {}", Red.paint("Failed to read input:"), error);
-                    agents::Agents::new()
-                }
-            }
-        }
-    }
 }
 
 pub fn extract_current_project_path(args: &Cli) -> std::path::PathBuf {

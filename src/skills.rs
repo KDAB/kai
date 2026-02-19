@@ -7,7 +7,10 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::deploytype::DeployType;
+use crate::traits::{Deployable, Selectable};
+use crate::{deploytype::DeployType, utils};
+use ansi_term::Colour::{Blue, Red};
+use cliclack::multiselect;
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -27,6 +30,78 @@ impl Default for Skills {
 struct HeaderInfo {
     description: String,
     name: String,
+}
+
+impl Deployable for Skills {
+    fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
+        debug!("Copying skills...");
+        let skills = self
+            .list_skills
+            .iter()
+            .map(|s| (s.path.clone(), s.sub_folder_name.clone()))
+            .collect::<Vec<_>>();
+
+        utils::copy_item_files_with_subfolder(destination_file_path, &skills, "skill");
+    }
+}
+
+impl Selectable for Skills {
+    fn select(source_path: &std::path::Path) -> Self {
+        let mut skills = Skills::new();
+        match skills.load_skills(source_path) {
+            Err(e) => {
+                println!(
+                    "{} {}: {}",
+                    Red.paint("Failed to load skills from path"),
+                    &source_path.display(),
+                    e
+                );
+                Skills::new()
+            }
+            Ok(_) => {
+                println!(
+                    "{} {} ({} skills)",
+                    Blue.paint("✓ skills loaded from path"),
+                    &source_path.display(),
+                    skills.list_skills.len()
+                );
+                debug!("{:?}", skills.list_skills);
+
+                let mut selector = multiselect("Which skills do you want to deploy:");
+                for skill in &skills.list_skills {
+                    selector = selector.item(
+                        skill.clone(),
+                        format!("{} ({})", skill.description, skill.name),
+                        "",
+                    );
+                }
+                match selector.interact() {
+                    Ok(selected) => {
+                        println!(
+                            "{}",
+                            Blue.paint(format!(
+                                "✓ skills selected: {}",
+                                selected
+                                    .iter()
+                                    .fold(String::new(), |acc, s| if acc.is_empty() {
+                                        s.name.as_str().to_string()
+                                    } else {
+                                        format!("{}, {}", acc, s.name.as_str())
+                                    })
+                            ))
+                        );
+                        Skills {
+                            list_skills: selected,
+                        }
+                    }
+                    Err(error) => {
+                        println!("{} {}", Red.paint("Failed to read input:"), error);
+                        Skills::new()
+                    }
+                }
+            }
+        }
+    }
 }
 
 impl Skills {

@@ -118,8 +118,8 @@ pub fn copy_file(
         }
         Err(err) => {
             println!(
-                "{} {:?} {} {}",
-                Red.paint("Impossible to copy"),
+                "{} {} {:?} to {}",
+                Red.paint("Impossible to copy "),
                 type_name,
                 err,
                 destination_path.display()
@@ -148,4 +148,52 @@ pub fn list_installed_deployments(project_path: &std::path::Path) {
                 });
         }
     }
+}
+
+pub fn copy_item_files(
+    dest_file: &std::path::Path,
+    items: &[(std::path::PathBuf, String)],
+    item_type: &str,
+) {
+    let dest_file_clone = dest_file.to_path_buf();
+    items.iter().for_each(|(path, _name)| {
+        debug!("Copying {}: {}", item_type, path.display());
+        let mut item_dest_file = dest_file_clone.clone();
+        item_dest_file.push(path.file_name().unwrap());
+        copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
+            println!(
+                "{} {:?} {}",
+                Red.paint("Impossible to copy "),
+                item_type,
+                err
+            );
+        });
+    });
+}
+
+pub fn copy_item_files_with_subfolder(
+    dest_file: &std::path::Path,
+    items: &[(std::path::PathBuf, String)],
+    item_type: &str,
+) {
+    let dest_file_clone = dest_file.to_path_buf();
+    items.iter().for_each(|(path, subfolder)| {
+        debug!("Copying {}: {}", item_type, path.display());
+        let mut item_dest_file = dest_file_clone.clone();
+        item_dest_file.push(subfolder);
+
+        if create_folder(&item_dest_file).is_err() {
+            return;
+        }
+
+        item_dest_file.push(path.file_name().unwrap());
+        copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
+            println!(
+                "{} {:?} {}",
+                Red.paint("Impossible to copy "),
+                item_type,
+                err
+            );
+        });
+    });
 }
