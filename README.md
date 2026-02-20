@@ -80,3 +80,11 @@ cargo r <project_path> remove
 ```
 
 This command allows to remove deployment in project path.
+
+## List AI tool and files list
+
+To show which deployments are installed in the project directory, run:
+
+```bash
+cargo r <project_path> list
+```
