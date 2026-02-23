@@ -335,31 +335,36 @@ fn convert_to_new_tool(
 
 fn install_elements(source_path: &std::path::Path, project_path: &std::path::Path) {
     // We can select deploy type.
-    let mut selector = select("Which type of element do you want to deploy:");
+    let mut selector = multiselect("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {
         selector = selector.item(*deploy_type, deploy_type.description(), "");
     }
     match selector.interact() {
         Ok(selected) => {
-            println!("{} {}", Blue.paint("✓ type selected:"), selected.as_str());
             let mut element_selected = deploy::Items::new();
-            match selected {
-                deploytype::DeployType::Agent => {
-                    element_selected.agents = Some(select_agents(source_path));
-                }
-                deploytype::DeployType::Skill => {
-                    element_selected.skills = Some(select_skills(source_path));
-                }
-                deploytype::DeployType::Command => {
-                    element_selected.commands = Some(select_commands(source_path));
-                }
-            };
+            for deploy_type in selected {
+                println!(
+                    "{} {}",
+                    Blue.paint("✓ type selected:"),
+                    deploy_type.as_str()
+                );
+                match deploy_type {
+                    deploytype::DeployType::Agent => {
+                        element_selected.agents = Some(select_agents(source_path));
+                    }
+                    deploytype::DeployType::Skill => {
+                        element_selected.skills = Some(select_skills(source_path));
+                    }
+                    deploytype::DeployType::Command => {
+                        element_selected.commands = Some(select_commands(source_path));
+                    }
+                };
+            }
 
             let tool_selected = select_tool(None, None);
 
             let import_element = deploy::Context {
                 source_path: source_path.to_path_buf(),
-                deploy_type: selected,
                 tool_type: tool_selected,
                 element_selected,
                 project_path: project_path.to_path_buf(),

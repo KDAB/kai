@@ -90,7 +90,6 @@ pub struct Context {
     pub source_path: std::path::PathBuf,
     pub project_path: std::path::PathBuf,
     pub element_selected: Items,
-    pub deploy_type: DeployType,
     pub tool_type: ToolType,
 }
 
@@ -105,7 +104,6 @@ impl Context {
         Context {
             source_path: std::path::PathBuf::default(),
             element_selected: Items::default(),
-            deploy_type: DeployType::Agent,
             tool_type: ToolType::Claude,
             project_path: std::path::PathBuf::default(),
         }
@@ -119,11 +117,11 @@ impl Context {
     }
 
     fn get_destination_folder(
-        &self,
         destination_path: &std::path::Path,
+        deploy_type: DeployType,
     ) -> Option<std::path::PathBuf> {
         let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(self.deploy_type.path_str());
+        dest_file.push(deploy_type.path_str());
 
         if utils::create_folder(&dest_file).is_err() {
             return None;
@@ -251,7 +249,7 @@ impl Context {
         self.copy_item_files_with_subfolder(dest_file, &skills, "skill");
     }
 
-    pub fn copy_files(&self, destination_path: &std::path::Path) {
+    fn copy_files(&self, destination_path: &std::path::Path) {
         debug!(
             "Copying files from {} to {}",
             self.source_path.display(),
@@ -261,16 +259,23 @@ impl Context {
             return;
         }
 
-        if let Some(dest_file) = self.get_destination_folder(destination_path) {
-            if self.element_selected.agents.is_some() {
-                self.copy_agents(destination_path, &dest_file);
-            }
-            if self.element_selected.commands.is_some() {
-                self.copy_commands(&dest_file);
-            }
-            if self.element_selected.skills.is_some() {
-                self.copy_skills(&dest_file);
-            }
+        if self.element_selected.agents.is_some()
+            && let Some(dest_file) =
+                Context::get_destination_folder(destination_path, DeployType::Agent)
+        {
+            self.copy_agents(destination_path, &dest_file);
+        }
+        if self.element_selected.commands.is_some()
+            && let Some(dest_file) =
+                Context::get_destination_folder(destination_path, DeployType::Command)
+        {
+            self.copy_commands(&dest_file);
+        }
+        if self.element_selected.skills.is_some()
+            && let Some(dest_file) =
+                Context::get_destination_folder(destination_path, DeployType::Skill)
+        {
+            self.copy_skills(&dest_file);
         }
     }
 
@@ -289,7 +294,6 @@ impl Context {
 mod tests {
     use crate::{
         deploy::{Context, Items},
-        deploytype::DeployType,
         tooltype::ToolType,
     };
 
@@ -298,7 +302,6 @@ mod tests {
         let context = Context::new();
         assert!(context.source_path.as_os_str().is_empty());
         assert!(context.project_path.as_os_str().is_empty());
-        assert_eq!(context.deploy_type, DeployType::Agent);
         assert_eq!(context.tool_type, ToolType::Claude);
         assert!(context.element_selected.agents.is_none());
         assert!(context.element_selected.commands.is_none());
