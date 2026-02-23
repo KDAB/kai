@@ -49,7 +49,7 @@ impl Update {
             tool_path.push(tool.tool_path());
 
             let files = utils::get_files_in_directory(&tool_path).unwrap_or_else(|err| {
-                println!("Error reading tool directory: {}", err);
+                println!("{} {}", Red.paint("Error reading tool directory:"), err);
                 Vec::new()
             });
             let mut file_to_be_updated_list = Vec::new();

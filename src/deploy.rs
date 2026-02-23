@@ -10,13 +10,13 @@
 
 use std::fmt;
 
-use log::debug;
-
 use crate::agents::Agents;
 use crate::commands::Commands;
 use crate::skills::Skills;
 use crate::utils;
 use crate::{deploytype::DeployType, tooltype::ToolType};
+use ansi_term::Colour::Red;
+use log::debug;
 #[derive(Debug, Clone)]
 pub struct Items {
     pub agents: Option<Agents>,
@@ -143,7 +143,13 @@ impl Context {
             let mut item_dest_file = dest_file_clone.clone();
             item_dest_file.push(path.file_name().unwrap());
             utils::copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-                debug!("Impossible to copy {} {:?}", item_type, err);
+                println!(
+                    "{} {:?} to {}: {}",
+                    Red.paint("Impossible to copy"),
+                    item_type,
+                    path.display(),
+                    err
+                );
             });
         });
     }

@@ -8,6 +8,7 @@
 **
 ****************************************************************************/
 use crate::{deploytype::DeployType, skills::Skills};
+use ansi_term::Colour::Red;
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -118,9 +119,12 @@ impl Agent {
             );
             match Skills::load_skill(skill_path.as_path(), skill_name.into()) {
                 Ok(skill) => skills.list_skills.push(skill),
-                Err(err) => debug!(
-                    "Impossible to load skill {} for agent {}: {:?}",
-                    skill_name, agent_name, err
+                Err(err) => println!(
+                    "{} {} {}: {:?}",
+                    Red.paint("Impossible to load skill"),
+                    skill_name,
+                    agent_name,
+                    err
                 ),
             }
         });

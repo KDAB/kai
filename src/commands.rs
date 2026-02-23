@@ -9,6 +9,7 @@
 ****************************************************************************/
 
 use crate::deploytype::DeployType;
+use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
 use toml::Table;
@@ -74,12 +75,12 @@ impl Commands {
                     String::default()
                 }
                 Err(e) => {
-                    debug!("Failed to parse TOML: {}", e);
+                    println!("{} {}", Red.paint("Failed to parse TOML:"), e);
                     String::default()
                 }
             },
             Err(e) => {
-                debug!("Failed to read file {}: {}", path, e);
+                println!("{} {}", Red.paint("Failed to read file"), e);
                 String::default()
             }
         }

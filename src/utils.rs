@@ -118,7 +118,8 @@ pub fn copy_file(
         }
         Err(err) => {
             println!(
-                "Impossible to copy {} {:?} to {}",
+                "{} {:?} {} {}",
+                Red.paint("Impossible to copy"),
                 type_name,
                 err,
                 destination_path.display()
