@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use ansi_term::Colour::{Blue, Green, Red};
+use ansi_term::Colour::{Blue, Green, Purple, Red};
 use cliclack::{confirm, input, multiselect, select};
 use log::debug;
 use std::{env, path::Path};
@@ -41,7 +41,9 @@ fn main() {
     println!(
         "{} {}",
         Blue.paint("✓ KAI_SOURCE_PATH:"),
-        source_path.display()
+        Purple
+            .italic()
+            .paint(format!("{}", source_path.display()))
     );
     // Parse command line.
     let args = Cli::parse();
