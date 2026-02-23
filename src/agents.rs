@@ -93,6 +93,7 @@ impl Agent {
                 &name,
             )
         });
+        agent.path = agent_path.to_path_buf();
         agent.name = name;
         agent.description = description;
         agent.skills = skills;
@@ -184,6 +185,7 @@ mod tests {
         );
         assert_eq!(result.name, "Code Review Strict".to_string());
         assert!(result.skills.is_some());
+        assert_eq!(result.path, agents_path);
         let skill_names: Vec<String> = result
             .skills
             .unwrap()
