@@ -129,10 +129,10 @@ pub fn copy_file(
     }
 }
 
-pub fn list_installed_deployments(project_path: std::path::PathBuf) {
+pub fn list_installed_deployments(project_path: &std::path::Path) {
     println!("{}", Green.paint("Installed deployments:"));
     for tool in tooltype::ToolType::all() {
-        let mut tool_path = project_path.clone();
+        let mut tool_path = project_path.to_path_buf();
         tool_path.push(tool.tool_path());
         if tool_path.exists() {
             println!("- {} ({})", Green.paint(tool.description()), tool.as_str());

@@ -91,6 +91,16 @@ fn parse_commandline_and_process(
                         format!("{}, {}", acc, s.as_str())
                     })
             );
+            utils::list_installed_deployments(project_path);
+            let should_continue =
+                confirm(Blue.paint("Do you want removing these tools?").to_string())
+                    .interact()
+                    .unwrap_or(false);
+            if !should_continue {
+                println!("{}", Red.paint("Update cancelled by user."));
+                return;
+            }
+
             let mut selector = select("Pick a tool type:");
             for tool in existing_tools {
                 selector = selector.item(tool, tool.description(), "");
@@ -229,7 +239,7 @@ fn parse_commandline_and_process(
             context.update_tools(&files_to_update);
         }
         Some(commandlineoptions::Commands::List {}) => {
-            utils::list_installed_deployments(project_path.to_path_buf());
+            utils::list_installed_deployments(project_path);
         }
         None => {
             install_elements(&source_path, project_path);
