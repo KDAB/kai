@@ -45,14 +45,13 @@ impl Agents {
             let mut agent_path = agents_path.to_path_buf();
             agent_path.push(name);
 
-            let agent = self.load_agent(&agent_path, source_path)?;
+            let agent = Agents::load_agent(&agent_path, source_path)?;
             self.list_agents.push(agent);
         }
         Ok(())
     }
 
-    pub fn load_agent(
-        &self,
+    fn load_agent(
         agent_path: &std::path::Path,
         source_path: &std::path::Path,
     ) -> std::io::Result<Agent> {
@@ -117,7 +116,7 @@ impl Agent {
                 source_path,
                 skill_path.display()
             );
-            match skills.load_skill(skill_path.as_path(), skill_name.into()) {
+            match Skills::load_skill(skill_path.as_path(), skill_name.into()) {
                 Ok(skill) => skills.list_skills.push(skill),
                 Err(err) => debug!(
                     "Impossible to load skill {} for agent {}: {:?}",
@@ -168,16 +167,13 @@ mod tests {
 
     #[test]
     fn test_load_agent_from_file() {
-        let agents = Agents::new();
-
         let source_path = std::path::PathBuf::from("src/testdata/");
         let mut agents_path = source_path.clone();
         agents_path.push(DeployType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());
-        let result = agents
-            .load_agent(agents_path.as_path(), source_path.as_path())
+        let result = Agents::load_agent(agents_path.as_path(), source_path.as_path())
             .expect("Failed to load agents");
         assert_eq!(
             result.description,

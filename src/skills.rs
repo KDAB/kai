@@ -30,7 +30,7 @@ struct HeaderInfo {
 }
 
 impl Skills {
-    pub fn default_skill_file_name(&self) -> &'static str {
+    pub fn default_skill_file_name() -> &'static str {
         "SKILL.md"
     }
 
@@ -51,22 +51,21 @@ impl Skills {
             let mut skill_path = skills_path.to_path_buf();
             skill_path.push(sub_folder_name.to_str().unwrap());
 
-            let skill = self.load_skill(skill_path.as_path(), sub_folder_name)?;
+            let skill = Skills::load_skill(skill_path.as_path(), sub_folder_name)?;
             self.list_skills.push(skill);
         }
         Ok(())
     }
 
     pub fn load_skill(
-        &mut self,
         skill_path: &std::path::Path,
         sub_folder_name: std::ffi::OsString,
     ) -> std::io::Result<Skill> {
         let mut skill_path = skill_path.to_path_buf();
-        skill_path.push(self.default_skill_file_name());
+        skill_path.push(Skills::default_skill_file_name());
 
         let (description, name) =
-            self.parse_file_header_information(skill_path.to_string_lossy().as_ref())?;
+            Self::parse_file_header_information(skill_path.to_string_lossy().as_ref())?;
         Ok(Skill {
             name,
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
@@ -75,7 +74,7 @@ impl Skills {
         })
     }
 
-    fn parse_file_header_information(&self, path: &str) -> std::io::Result<(String, String)> {
+    fn parse_file_header_information(path: &str) -> std::io::Result<(String, String)> {
         debug!("Parsing description from: {}", path);
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
@@ -122,8 +121,7 @@ mod tests {
 
     #[test]
     fn test_default_skills_file_name() {
-        let skills = Skills::new();
-        assert_eq!(skills.default_skill_file_name(), "SKILL.md");
+        assert_eq!(Skills::default_skill_file_name(), "SKILL.md");
     }
 
     #[test]
@@ -134,13 +132,11 @@ mod tests {
 
     #[test]
     fn test_load_skill_from_file() {
-        let mut skills = Skills::new();
         let mut skills_path = std::path::PathBuf::from("src/testdata/");
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());
-        let result = skills
-            .load_skill(skills_path.as_path(), "review-critical".into())
+        let result = Skills::load_skill(skills_path.as_path(), "review-critical".into())
             .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");
