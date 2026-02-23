@@ -16,6 +16,8 @@ use std::{
 };
 use walkdir::WalkDir;
 
+use crate::tooltype;
+
 // Add generated file which contains OUT_DIR info from build.rs
 include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
 
@@ -122,6 +124,27 @@ pub fn copy_file(
                 destination_path.display()
             );
             Err(err)
+        }
+    }
+}
+
+pub fn list_installed_deployments(project_path: std::path::PathBuf) {
+    println!("{}", Green.paint("Installed deployments:"));
+    for tool in tooltype::ToolType::all() {
+        let mut tool_path = project_path.clone();
+        tool_path.push(tool.tool_path());
+        if tool_path.exists() {
+            println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+
+            get_files_in_directory(&tool_path)
+                .unwrap_or_else(|err| {
+                    println!("{} {}", Red.paint("Error reading tool directory:"), err);
+                    Vec::new()
+                })
+                .iter()
+                .for_each(|file| {
+                    println!("  - {}", file.display());
+                });
         }
     }
 }

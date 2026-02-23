@@ -229,7 +229,7 @@ fn parse_commandline_and_process(
             context.update_tools(&files_to_update);
         }
         Some(commandlineoptions::Commands::List {}) => {
-            list_installed_deployments(project_path.to_path_buf());
+            utils::list_installed_deployments(project_path.to_path_buf());
         }
         None => {
             install_elements(&source_path, project_path);
@@ -592,27 +592,6 @@ pub fn select_tool(
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
             tooltype::ToolType::Claude // default value
-        }
-    }
-}
-
-fn list_installed_deployments(project_path: std::path::PathBuf) {
-    println!("{}", Green.paint("Installed deployments:"));
-    for tool in tooltype::ToolType::all() {
-        let mut tool_path = project_path.clone();
-        tool_path.push(tool.tool_path());
-        if tool_path.exists() {
-            println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
-
-            utils::get_files_in_directory(&tool_path)
-                .unwrap_or_else(|err| {
-                    println!("{} {}", Red.paint("Error reading tool directory:"), err);
-                    Vec::new()
-                })
-                .iter()
-                .for_each(|file| {
-                    println!("  - {}", file.display());
-                });
         }
     }
 }
