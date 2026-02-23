@@ -38,6 +38,8 @@ pub enum Commands {
         long_about = "Remove the installed agents/skills/commands from your project."
     )]
     Remove {},
+    #[command(
+        arg_required_else_help = false,
         long_about = "List all deployments that are installed in the project directory."
     )]
     List {},
