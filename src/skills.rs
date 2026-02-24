@@ -139,8 +139,7 @@ impl Skills {
         let mut skill_path = skill_path.to_path_buf();
         skill_path.push(Skills::default_skill_file_name());
 
-        let (description, name) =
-            Self::parse_file_header_information(skill_path.to_string_lossy().as_ref())?;
+        let (description, name) = Self::parse_file_header_information(&skill_path)?;
         Ok(Skill {
             name,
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
@@ -149,8 +148,8 @@ impl Skills {
         })
     }
 
-    fn parse_file_header_information(path: &str) -> std::io::Result<(String, String)> {
-        debug!("Parsing description from: {}", path);
+    fn parse_file_header_information(path: &std::path::Path) -> std::io::Result<(String, String)> {
+        debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
         let result = YamlFrontMatter::parse::<HeaderInfo>(&content)
