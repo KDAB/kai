@@ -126,7 +126,7 @@ impl Commands {
         command_path: &std::path::Path,
         name: std::ffi::OsString,
     ) -> std::io::Result<Command> {
-        let description = Self::parse_description(command_path.to_string_lossy().as_ref());
+        let description = Self::parse_description(command_path);
         Ok(Command {
             name: name.display().to_string(),
             description,
@@ -135,8 +135,8 @@ impl Commands {
     }
     // TODO pub fn load_md_command(...) In the future
 
-    pub fn parse_description(path: &str) -> String {
-        debug!("Parsing description from: {}", path);
+    pub fn parse_description(path: &std::path::Path) -> String {
+        debug!("Parsing description from: {}", path.display());
 
         match fs::read_to_string(path) {
             Ok(content) => match content.parse::<Table>() {

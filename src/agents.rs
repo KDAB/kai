@@ -199,13 +199,7 @@ impl Agent {
         let mut agent = Agent::new();
         debug!("Loading agent from file: {}", agent_path.display());
         let (description, skills, name) = Agent::parse_header_information(agent_path)?;
-        let skills = skills.map(|s| {
-            Agent::load_skills(
-                s,
-                source_path.to_string_lossy().as_ref(),
-                &name,
-            )
-        });
+        let skills = skills.map(|s| Agent::load_skills(s, &source_path, &name));
         agent.path = agent_path.to_path_buf();
         agent.name = name;
         agent.description = description;
@@ -214,12 +208,11 @@ impl Agent {
     }
     fn load_skills(
         skill_names: Vec<String>,
-        source_path: &str,
+        source_path: &std::path::Path,
         agent_name: &str,
     ) -> Skills {
         let mut skills = Skills::new();
-        let base_skills_path =
-            std::path::Path::new(source_path).join(DeployType::Skill.path_str());
+        let base_skills_path = source_path.join(DeployType::Skill.path_str());
 
         skill_names.iter().for_each(|skill_name| {
             let skill_path = base_skills_path.join(skill_name);
@@ -227,7 +220,7 @@ impl Agent {
             debug!("Loading skill {} for agent {}", skill_name, agent_name);
             debug!(
                 "Loading source_path {} for skill_path {}",
-                source_path,
+                source_path.display(),
                 skill_path.display()
             );
             match Skills::load_skill(skill_path.as_path(), skill_name.into()) {
