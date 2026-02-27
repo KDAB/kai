@@ -23,7 +23,7 @@ fn main() {
     let mut f = File::create(&dest_path).unwrap();
 
     // write the constant to the file
-    writeln!(f, "pub const PWD: &str = \"{}\";", pwd.display()).unwrap();
+    writeln!(f, "pub const PWD: &str = r\"{}\";", pwd.display()).unwrap();
     // Tell Cargo to rerun this build script if build.rs changes
     println!("cargo:rerun-if-changed=build.rs");
 }
