@@ -1,0 +1,150 @@
+/****************************************************************************
+**
+** This file is part of the KAI project.
+**
+** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+**
+** SPDX-License-Identifier: MIT
+**
+****************************************************************************/
+
+use crate::{repo::Repo, utils};
+use ansi_term::Colour::Red;
+use serde::{Deserialize, Serialize};
+use std::{fs, io, path::PathBuf};
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct KaiConfig {
+    // Last project path.
+    pub last_project_path: Option<PathBuf>,
+    // Project history paths.
+    pub project_history_paths: Option<Vec<PathBuf>>,
+    // Source repositories.
+    pub source_repositories: Option<Vec<Repo>>,
+}
+
+impl KaiConfig {
+    pub fn load(config_file_path: &Option<PathBuf>) -> Self {
+        let Some(config_path) = config_file_path else {
+            println!("{}", Red.paint("Unable to determine config file path."));
+            return Self::default();
+        };
+
+        if !config_path.exists() {
+            return Self::default();
+        }
+
+        let Ok(contents) = fs::read_to_string(config_path) else {
+            println!(
+                "{} {}",
+                Red.paint("Failed to read config file:"),
+                Red.paint(config_path.display().to_string())
+            );
+            return Self::default();
+        };
+        let settings: KaiConfig = toml::from_str(&contents).unwrap_or_default();
+        settings
+    }
+
+    pub fn save(&self, config_file_path: &Option<PathBuf>) -> io::Result<()> {
+        let Some(config_path) = config_file_path else {
+            return Ok(());
+        };
+
+        if let Some(parent) = config_path.parent() {
+            utils::create_folder(parent)?;
+        }
+
+        let content = toml::to_string_pretty(&self)
+            .map_err(|error| io::Error::other(format!("toml serialization error: {}", error)))?;
+
+        fs::write(config_path, content)
+    }
+
+    pub fn config_file_path() -> Option<PathBuf> {
+        if let Some(config_dir) = dirs::config_dir() {
+            let mut config_path = config_dir;
+            config_path.push("kai");
+            config_path.push("config.toml");
+            Some(config_path)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use url::Url;
+
+    use crate::config::KaiConfig;
+    use crate::repo::Repo;
+    #[test]
+    fn test_load_default_config() {
+        let config = KaiConfig::load(&Some("/foo/bar/baz/config.toml".into()));
+        assert!(config.last_project_path.is_none());
+        assert!(config.project_history_paths.is_none());
+        assert!(config.source_repositories.is_none());
+    }
+
+    #[test]
+    fn test_save_and_load_config_repositories_none() {
+        let config = KaiConfig {
+            last_project_path: Some("/foo/bar".into()),
+            project_history_paths: Some(vec!["/foo/bar".into(), "/foo/baz".into()]),
+            source_repositories: None,
+        };
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let config_file_path = temp_dir.path().join("config.toml");
+
+        config.save(&Some(config_file_path.clone())).unwrap();
+
+        let loaded_config = KaiConfig::load(&Some(config_file_path));
+        assert_eq!(config.last_project_path, loaded_config.last_project_path);
+        assert_eq!(
+            config.project_history_paths,
+            loaded_config.project_history_paths
+        );
+        assert_eq!(
+            config.source_repositories,
+            loaded_config.source_repositories
+        );
+    }
+
+    #[test]
+    fn test_save_and_load_config_repositories() {
+        let config = KaiConfig {
+            last_project_path: Some("/foo/bar".into()),
+            project_history_paths: Some(vec!["/foo/bar".into(), "/foo/baz".into()]),
+            source_repositories: Some(vec![Repo {
+                url: Url::from_file_path("/foo/kdab").unwrap(),
+                enabled: false,
+                name: Some("KDAB repo".into()),
+                path: "/foo/kdab".into(),
+            }]),
+        };
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let config_file_path = temp_dir.path().join("config.toml");
+
+        config.save(&Some(config_file_path.clone())).unwrap();
+
+        let loaded_config = KaiConfig::load(&Some(config_file_path));
+        assert_eq!(config.last_project_path, loaded_config.last_project_path);
+        assert_eq!(
+            config.project_history_paths,
+            loaded_config.project_history_paths
+        );
+        assert!(loaded_config.source_repositories.as_ref().is_some());
+        assert_eq!(loaded_config.source_repositories.as_ref().unwrap().len(), 1);
+
+        assert_eq!(
+            config.source_repositories.unwrap()[0],
+            loaded_config.source_repositories.as_ref().unwrap()[0]
+        );
+        assert_eq!(
+            loaded_config.source_repositories.as_ref().unwrap()[0].url,
+            Url::from_file_path("/foo/kdab").unwrap()
+        );
+    }
+}

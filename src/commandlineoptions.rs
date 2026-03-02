@@ -20,6 +20,26 @@ pub struct Cli {
     pub path: Option<String>,
 }
 
+#[derive(Debug, Parser)]
+#[command(author, version, about, long_about = None)]
+pub enum SourceSubCommands {
+    #[command(arg_required_else_help = false, long_about = "Add source repository.")]
+    Add {
+        #[arg(help = "The URL of the source repository to add.")]
+        url: String,
+    },
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Remove source repositories."
+    )]
+    Remove {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "List source repositories."
+    )]
+    List {},
+}
+
 #[derive(Debug, Subcommand)]
 #[command(arg_required_else_help = false)]
 pub enum Commands {
@@ -43,4 +63,12 @@ pub enum Commands {
         long_about = "List all deployments that are installed in the project directory."
     )]
     List {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Manage source repositories (Add/Remove/List repositories)."
+    )]
+    Source {
+        #[command(subcommand)]
+        sub_command: SourceSubCommands,
+    },
 }

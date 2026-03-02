@@ -37,6 +37,16 @@ Set the environment variable using:
 export KAI_SOURCE_PATH=<path> 
 ```
 
+Kai also stores your settings in a local configuration file:
+
+- `~/.config/kai/config.toml` (or `$XDG_CONFIG_HOME/kai/config.toml`) on linux, `$HOME/Library/Application Support/kai/config.toml` on macOS or `{FOLDERID_RoamingAppData}/kai/config.toml` on Windows
+
+Stored values:
+
+- `last_project_path`
+- `source_repositories`
+- `project_history_paths`
+
 
 ### Installation
 To install agents, skills, and/or commands, run:
@@ -88,3 +98,25 @@ To show which deployments are installed in the project directory, run:
 ```bash
 cargo r <project_path> list
 ```
+
+## Add repository
+
+```
+cargo r add-repository <url>
+```
+This command allows to add repository.
+
+## Remove repositories
+
+```
+cargo r remove-repositories
+```
+This command allows to remove repositories.
+
+## List repositories
+
+```
+cargo r list-repositories
+```
+This command allows to list repositories
+

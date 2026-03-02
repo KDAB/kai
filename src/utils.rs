@@ -7,7 +7,7 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use ansi_term::Colour::{Green, Red};
+use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
 use std::{
     env,
@@ -16,7 +16,7 @@ use std::{
 };
 use walkdir::WalkDir;
 
-use crate::tooltype;
+use crate::{repo::Repo, tooltype};
 
 // Add generated file which contains OUT_DIR info from build.rs
 include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
@@ -84,7 +84,7 @@ pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::pat
     Ok(files)
 }
 
-pub fn get_source_path() -> std::path::PathBuf {
+pub fn get_source_path(config_fallback: Option<&str>) -> std::path::PathBuf {
     debug!("Compile folder is: {}", PWD);
 
     if let Some(env_path) = env::var_os("KAI_SOURCE_PATH") {
@@ -93,6 +93,14 @@ pub fn get_source_path() -> std::path::PathBuf {
             return path;
         }
     }
+
+    if let Some(path) = config_fallback {
+        let config_path = std::path::PathBuf::from(path);
+        if config_path.exists() {
+            return config_path;
+        }
+    }
+
     let source_path_from_build = std::path::PathBuf::from(PWD);
     if !source_path_from_build.exists() {
         println!(
@@ -119,7 +127,7 @@ pub fn copy_file(
         Err(err) => {
             println!(
                 "{} {} {:?} to {}",
-                Red.paint("Impossible to copy "),
+                Red.paint("Impossible to copy"),
                 type_name,
                 err,
                 destination_path.display()
@@ -150,6 +158,21 @@ pub fn list_installed_deployments(project_path: &std::path::Path) {
     }
 }
 
+pub fn list_repositories(repositories: &Option<Vec<Repo>>) {
+    println!("{}", Blue.paint("Repositories:"));
+    if repositories.is_none() {
+        println!("- {}", Green.paint("None"));
+    } else {
+        repositories.as_ref().unwrap().iter().for_each(|f| {
+            println!(
+                "- {} ({})",
+                f.url,
+                f.name.as_deref().unwrap_or("No name defined")
+            );
+        });
+    }
+}
+
 pub fn copy_item_files(
     dest_file: &std::path::Path,
     items: &[(std::path::PathBuf, String)],
@@ -163,7 +186,7 @@ pub fn copy_item_files(
         copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
             println!(
                 "{} {:?} {}",
-                Red.paint("Impossible to copy "),
+                Red.paint("Impossible to copy"),
                 item_type,
                 err
             );
@@ -190,7 +213,7 @@ pub fn copy_item_files_with_subfolder(
         copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
             println!(
                 "{} {:?} {}",
-                Red.paint("Impossible to copy "),
+                Red.paint("Impossible to copy"),
                 item_type,
                 err
             );
