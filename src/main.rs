@@ -65,16 +65,62 @@ fn main() {
     );
     // Parse command line.
     let args = Cli::parse();
-    parse_commandline_and_process(source_path, args, current_config, config_path);
+    if args.global {
+        let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
+        debug!(
+            "{} {}",
+            Green.paint("Global path selected:"),
+            global_path.display()
+        );
+        parse_commandline_and_process(
+            source_path,
+            &args,
+            current_config,
+            &config_path,
+            &global_path,
+        )
+    } else if args.command.is_some()
+        && matches!(
+            args.command,
+            Some(commandlineoptions::Commands::Source { .. })
+        )
+    {
+        parse_commandline_and_process(
+            source_path,
+            &args,
+            current_config,
+            &config_path,
+            &std::path::PathBuf::new(),
+        )
+    } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
+        parse_commandline_and_process(
+            source_path,
+            &args,
+            current_config,
+            &config_path,
+            &project_path,
+        )
+    }
+    if (args.command.is_some()
+        && matches!(
+            args.command,
+            Some(commandlineoptions::Commands::Source { .. })
+        ))
+        && !args.global
+    {
+        println!(
+            "{}",
+            Green.paint("To list deployments, you can also use the --global flag to list global deployments.")
+        );
+    }
 }
 
 fn check_project_path(
-    config_path: Option<std::path::PathBuf>,
+    config_path: &Option<std::path::PathBuf>,
     current_config: &config::KaiConfig,
-    args: Cli,
+    args: &Cli,
 ) -> Option<std::path::PathBuf> {
-    let project_path =
-        extract_current_project_path(&args, current_config.last_project_path.clone());
+    let project_path = extract_current_project_path(args, current_config.last_project_path.clone());
     match Path::new(&project_path).exists() {
         true => {
             println!(
@@ -88,7 +134,7 @@ fn check_project_path(
                 source_repositories: None,
                 project_history_paths: None,
             };
-            if let Err(error) = updated_config.save(&config_path) {
+            if let Err(error) = updated_config.save(config_path) {
                 println!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
@@ -110,127 +156,89 @@ fn check_project_path(
 
 fn parse_commandline_and_process(
     source_path: std::path::PathBuf,
-    args: Cli,
+    args: &Cli,
     current_config: &config::KaiConfig,
-    config_path: Option<std::path::PathBuf>,
+    config_path: &Option<std::path::PathBuf>,
+    project_path: &std::path::PathBuf,
 ) {
     match &args.command {
         Some(commandlineoptions::Commands::Remove {}) => {
-            if let Some(project_path) = check_project_path(config_path, current_config, args) {
-                let existing_tools = check_current_tool(&project_path);
-                if existing_tools.is_empty() {
-                    println!(
-                        "{}",
-                        Green.paint("No tools are present in the project. Nothing to remove.")
-                    );
-                    return;
-                }
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.is_empty() {
                 println!(
-                    "{} {}.",
-                    Blue.paint("Existing tools found:"),
-                    existing_tools
-                        .iter()
-                        .fold(String::new(), |acc, s| if acc.is_empty() {
-                            s.as_str().to_string()
-                        } else {
-                            format!("{}, {}", acc, s.as_str())
-                        })
+                    "{}",
+                    Green.paint("No tools are present in the project. Nothing to remove.")
                 );
-                utils::list_installed_deployments(&project_path);
-                let should_continue =
-                    confirm(Blue.paint("Do you want removing these tools?").to_string())
-                        .interact()
-                        .unwrap_or(false);
-                if !should_continue {
-                    println!("{}", Red.paint("Update cancelled by user."));
-                    return;
-                }
+                return;
+            }
+            println!(
+                "{} {}.",
+                Blue.paint("Existing tools found:"),
+                existing_tools
+                    .iter()
+                    .fold(String::new(), |acc, s| if acc.is_empty() {
+                        s.as_str().to_string()
+                    } else {
+                        format!("{}, {}", acc, s.as_str())
+                    })
+            );
+            utils::list_installed_deployments(project_path);
+            let should_continue =
+                confirm(Blue.paint("Do you want removing these tools?").to_string())
+                    .interact()
+                    .unwrap_or(false);
+            if !should_continue {
+                println!("{}", Red.paint("Update cancelled by user."));
+                return;
+            }
 
-                let mut selector = select("Pick a tool type:");
-                for tool in existing_tools {
-                    selector = selector.item(tool, tool.description(), "");
-                }
-                match selector.interact() {
-                    Ok(selected) => {
-                        println!("{} {}", Blue.paint("✓ tool selected:"), selected.as_str());
-                        let mut tool_path = std::path::PathBuf::from(&project_path);
-                        tool_path.push(selected.tool_path());
-                        if tool_path.exists() {
-                            match std::fs::remove_dir_all(&tool_path) {
-                                Ok(_) => {
-                                    println!(
-                                        "{} {}",
-                                        Green.paint("✓ tool removed:"),
-                                        selected.as_str()
-                                    );
-                                }
-                                Err(err) => {
-                                    println!(
-                                        "{} {}",
-                                        Red.paint("Error removing tool directory:"),
-                                        err
-                                    );
-                                }
+            let mut selector = select("Pick a tool type:");
+            for tool in existing_tools {
+                selector = selector.item(tool, tool.description(), "");
+            }
+            match selector.interact() {
+                Ok(selected) => {
+                    println!("{} {}", Blue.paint("✓ tool selected:"), selected.as_str());
+                    let mut tool_path = std::path::PathBuf::from(&project_path);
+                    tool_path.push(selected.tool_path());
+                    if tool_path.exists() {
+                        match std::fs::remove_dir_all(&tool_path) {
+                            Ok(_) => {
+                                println!(
+                                    "{} {}",
+                                    Green.paint("✓ tool removed:"),
+                                    selected.as_str()
+                                );
                             }
-                        } else {
-                            println!(
-                                "{} {}",
-                                Red.paint("Tool path does not exist:"),
-                                tool_path.display()
-                            );
+                            Err(err) => {
+                                println!("{} {}", Red.paint("Error removing tool directory:"), err);
+                            }
                         }
+                    } else {
+                        println!(
+                            "{} {}",
+                            Red.paint("Tool path does not exist:"),
+                            tool_path.display()
+                        );
                     }
-                    Err(error) => {
-                        println!("{} {}", Red.paint("Failed to read input:"), error);
-                    }
+                }
+                Err(error) => {
+                    println!("{} {}", Red.paint("Failed to read input:"), error);
                 }
             }
         }
 
         Some(commandlineoptions::Commands::Convert {}) => {
-            if let Some(project_path) = check_project_path(config_path, current_config, args) {
-                let existing_tools = check_current_tool(&project_path);
-                if existing_tools.len() == tooltype::ToolType::all().len() {
-                    println!(
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.len() == tooltype::ToolType::all().len() {
+                println!(
                     "{}",
                     Green.paint(
                         "All deployments are already present in the project. No conversion needed."
                     )
                 );
-                    return;
-                } else if !existing_tools.is_empty() {
-                    println!(
-                        "{}",
-                        Blue.paint(format!(
-                            "Existing deployments found: {}.",
-                            existing_tools
-                                .iter()
-                                .fold(String::new(), |acc, s| if acc.is_empty() {
-                                    s.as_str().to_string()
-                                } else {
-                                    format!("{}, {}", acc, s.as_str())
-                                })
-                        ))
-                    );
-                }
-                convert_items(Some(existing_tools), &project_path);
-            }
-        }
-        Some(commandlineoptions::Commands::Update {}) => {
-            if let Some(project_path) = check_project_path(config_path, current_config, args) {
-                let existing_tools = check_current_tool(&project_path);
-                if existing_tools.is_empty() {
-                    println!(
-                        "{}",
-                        Green
-                            .paint("No deployments are present in the project. Nothing to update.")
-                    );
-                    return;
-                }
-                println!(
-                    "{}",
-                    Green.paint("Updating your deployment to the latest version...")
-                );
+                return;
+            } else if !existing_tools.is_empty() {
                 println!(
                     "{}",
                     Blue.paint(format!(
@@ -244,75 +252,99 @@ fn parse_commandline_and_process(
                             })
                     ))
                 );
-                let selected_tools = update_to_latest_tool(existing_tools);
-                if selected_tools.is_empty() {
-                    println!(
-                        "{}",
-                        Red.paint("No deployments selected for updating. Operation cancelled.")
-                    );
-                    return;
-                }
-                let context = update::Update {
-                    tool_type: selected_tools,
-                    project_path: project_path.to_path_buf(),
-                    source_path: source_path.to_path_buf(),
-                };
-                let files_to_update = context.list_files_in_tool();
-                files_to_update.iter().for_each(|(tool, files)| {
-                    println!(
-                        "{} {}",
-                        Blue.paint("These files will be deployed:"),
-                        tool.description()
-                    );
-                    let mut tool_path = project_path.to_path_buf();
-                    tool_path.push(tool.tool_path());
-
-                    files.update_files.iter().for_each(|f| {
-                        println!("{}", tool_path.join(f).display());
-                    });
-                    println!("\n");
-
-                    files.update_skills.iter().for_each(|skills| {
-                        skills.list_skills.iter().for_each(|skill| {
-                            println!(
-                                "{} {}",
-                                Blue.paint("Agents need to update specific skill:"),
-                                skill.name,
-                            );
-                        });
-                    });
-                    println!("\n");
-                });
-                let should_continue = confirm(Blue.paint("Do you want to continue?").to_string())
-                    .interact()
-                    .unwrap_or(false);
-                if !should_continue {
-                    println!("{}", Red.paint("Update cancelled by user."));
-                    return;
-                }
-                context.update_tools(&files_to_update);
             }
+            convert_items(Some(existing_tools), project_path);
+        }
+        Some(commandlineoptions::Commands::Update {}) => {
+            let existing_tools = check_current_tool(project_path);
+            if existing_tools.is_empty() {
+                println!(
+                    "{}",
+                    Green.paint("No deployments are present in the project. Nothing to update.")
+                );
+                return;
+            }
+            println!(
+                "{}",
+                Green.paint("Updating your deployment to the latest version...")
+            );
+            println!(
+                "{}",
+                Blue.paint(format!(
+                    "Existing deployments found: {}.",
+                    existing_tools
+                        .iter()
+                        .fold(String::new(), |acc, s| if acc.is_empty() {
+                            s.as_str().to_string()
+                        } else {
+                            format!("{}, {}", acc, s.as_str())
+                        })
+                ))
+            );
+            let selected_tools = update_to_latest_tool(existing_tools);
+            if selected_tools.is_empty() {
+                println!(
+                    "{}",
+                    Red.paint("No deployments selected for updating. Operation cancelled.")
+                );
+                return;
+            }
+            let context = update::Update {
+                tool_type: selected_tools,
+                project_path: project_path.to_path_buf(),
+                source_path: source_path.to_path_buf(),
+            };
+            let files_to_update = context.list_files_in_tool();
+            files_to_update.iter().for_each(|(tool, files)| {
+                println!(
+                    "{} {}",
+                    Blue.paint("These files will be deployed:"),
+                    tool.description()
+                );
+                let mut tool_path = project_path.to_path_buf();
+                tool_path.push(tool.tool_path());
+
+                files.update_files.iter().for_each(|f| {
+                    println!("{}", tool_path.join(f).display());
+                });
+                println!("\n");
+
+                files.update_skills.iter().for_each(|skills| {
+                    skills.list_skills.iter().for_each(|skill| {
+                        println!(
+                            "{} {}",
+                            Blue.paint("Agents need to update specific skill:"),
+                            skill.name,
+                        );
+                    });
+                });
+                println!("\n");
+            });
+            let should_continue = confirm(Blue.paint("Do you want to continue?").to_string())
+                .interact()
+                .unwrap_or(false);
+            if !should_continue {
+                println!("{}", Red.paint("Update cancelled by user."));
+                return;
+            }
+            context.update_tools(&files_to_update);
         }
         Some(commandlineoptions::Commands::List {}) => {
-            if let Some(project_path) = check_project_path(config_path, current_config, args) {
-                utils::list_installed_deployments(&project_path);
-            }
+            utils::list_installed_deployments(project_path);
         }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
             commandlineoptions::SourceSubCommands::Add { url } => {
-                add_repository(current_config, &config_path, url);
+                add_repository(current_config, config_path, url);
             }
             commandlineoptions::SourceSubCommands::Remove {} => {
-                remove_repositories(current_config, &config_path);
+                remove_repositories(current_config, config_path);
             }
             commandlineoptions::SourceSubCommands::List {} => {
                 utils::list_repositories(&current_config.source_repositories);
             }
         },
         None => {
-            if let Some(project_path) = check_project_path(config_path, current_config, args) {
-                install_elements(&source_path, &project_path);
-            }
+            install_elements(&source_path, project_path);
         }
     }
 }
@@ -457,7 +489,7 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
     }
 }
 
-fn check_current_tool(project_path: &std::path::PathBuf) -> Vec<tooltype::ToolType> {
+fn check_current_tool(project_path: &std::path::Path) -> Vec<tooltype::ToolType> {
     let mut existing_tools = Vec::new();
     for tool in tooltype::ToolType::all() {
         let mut destination_path = std::path::PathBuf::from(project_path);
@@ -508,7 +540,7 @@ fn convert_to_new_tool(
     context.convert_to_tool();
 }
 
-fn install_elements(source_path: &std::path::Path, project_path: &std::path::Path) {
+fn install_elements(source_path: &Path, project_path: &Path) {
     // We can select deploy type.
     let mut selector = multiselect("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {

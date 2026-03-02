@@ -55,6 +55,12 @@ To install agents, skills, and/or commands, run:
 cargo r <project_path>
 ```
 
+To install into your global directory (`$HOME/`) instead of a project path:
+
+```bash
+cargo r -- --global
+```
+
 ## How to show debug information
 
 For kai developers, additional debugging information can be obtained by running:
@@ -91,6 +97,12 @@ cargo r <project_path> remove
 
 This command allows to remove deployment in project path.
 
+To remove from your global directory (`$HOME/`):
+
+```bash
+cargo r -- --global remove 
+```
+
 ## List AI tool and files list
 
 To show which deployments are installed in the project directory, run:
@@ -119,4 +131,10 @@ This command allows to remove repositories.
 cargo r list-repositories
 ```
 This command allows to list repositories
+
+To list deployments from your global directory (`$HOME/`):
+
+```bash
+cargo r -- --global list 
+```
 

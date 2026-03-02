@@ -16,6 +16,11 @@ pub struct Cli {
     #[command(subcommand)]
     /// Optional => we can use without command
     pub command: Option<Commands>,
+    #[arg(
+        long = "global",
+        help = "Use global path ($HOME/) instead of a project path"
+    )]
+    pub global: bool,
     #[arg(help = "Path to your project")]
     pub path: Option<String>,
 }
