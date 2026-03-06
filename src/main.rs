@@ -101,18 +101,6 @@ fn main() {
             &project_path,
         )
     }
-    if (args.command.is_some()
-        && matches!(
-            args.command,
-            Some(commandlineoptions::Commands::Source { .. })
-        ))
-        && !args.global
-    {
-        println!(
-            "{}",
-            Green.paint("To list deployments, you can also use the --global flag to list global deployments.")
-        );
-    }
 }
 
 fn check_project_path(
