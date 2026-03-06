@@ -76,4 +76,9 @@ pub enum Commands {
         #[command(subcommand)]
         sub_command: SourceSubCommands,
     },
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Display the current settings."
+    )]
+    Settings {},
 }

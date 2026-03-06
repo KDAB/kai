@@ -24,6 +24,7 @@ mod convert;
 mod deploy;
 mod deploytype;
 mod repo;
+mod settings;
 mod skills;
 mod tooltype;
 mod traits;
@@ -92,6 +93,13 @@ fn main() {
             &config_path,
             &std::path::PathBuf::new(),
         )
+    } else if args.command.is_some()
+        && matches!(
+            args.command,
+            Some(commandlineoptions::Commands::Settings { .. })
+        )
+    {
+        settings::run(&source_path, current_config);
     } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
         parse_commandline_and_process(
             source_path,
@@ -320,6 +328,7 @@ fn parse_commandline_and_process(
         Some(commandlineoptions::Commands::List {}) => {
             utils::list_installed_deployments(project_path);
         }
+        Some(commandlineoptions::Commands::Settings {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
             commandlineoptions::SourceSubCommands::Add { url } => {
                 add_repository(current_config, config_path, url);
