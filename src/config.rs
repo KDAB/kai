@@ -20,6 +20,8 @@ pub struct KaiConfig {
     pub project_history_paths: Option<Vec<PathBuf>>,
     // Source repositories.
     pub source_repositories: Option<Vec<Repo>>,
+    // Folder where repositiories are cloned.
+    pub repositories_folder: Option<PathBuf>,
 }
 
 impl KaiConfig {
@@ -92,6 +94,7 @@ mod tests {
             last_project_path: Some("/foo/bar".into()),
             project_history_paths: Some(vec!["/foo/bar".into(), "/foo/baz".into()]),
             source_repositories: None,
+            repositories_folder: None,
         };
 
         let temp_dir = tempfile::tempdir().unwrap();
@@ -122,6 +125,7 @@ mod tests {
                 name: Some("KDAB repo".into()),
                 path: "/foo/kdab".into(),
             }]),
+            repositories_folder: Some("/foo/kdab2".into()),
         };
 
         let temp_dir = tempfile::tempdir().unwrap();

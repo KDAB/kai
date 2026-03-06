@@ -12,7 +12,7 @@ use ansi_term::Colour::{Blue, Green, Purple, Red};
 use cliclack::{confirm, input, multiselect, select};
 use log::debug;
 use std::{
-    env,
+    env, fs,
     path::{Path, PathBuf},
 };
 use url::Url;
@@ -64,6 +64,58 @@ fn main() {
             .italic()
             .paint(format!("{}", source_path.display()))
     );
+
+    if current_config.repositories_folder.is_none()
+        || current_config
+            .repositories_folder
+            .as_ref()
+            .unwrap()
+            .as_os_str()
+            .is_empty()
+    {
+        let repository_name: String = input("Define repository folder:")
+            .interact()
+            .expect("Failed to read input");
+        let repository_path = PathBuf::from(repository_name.clone());
+        let updated_config = config::KaiConfig {
+            repositories_folder: Some(repository_path.clone()),
+            ..current_config.clone()
+        };
+        if let Err(error) = updated_config.save(&config_path) {
+            println!(
+                "{} {}",
+                Red.paint("Failed to save config:"),
+                Red.paint(error.to_string())
+            );
+            return;
+        } else {
+            println!(
+                "{} {} ({})",
+                Green.paint("Repository folder added:"),
+                repository_path.display(),
+                repository_name
+            );
+            fs::create_dir_all(repository_path).unwrap_or_else(|error| {
+                println!(
+                    "{} {}",
+                    Red.paint("Failed to create repository folder:"),
+                    Red.paint(error.to_string())
+                );
+            });
+        }
+    } else {
+        println!(
+            "{} {}",
+            Blue.paint("✓ Repositories folder:"),
+            Purple.italic().paint(
+                current_config
+                    .repositories_folder
+                    .as_ref()
+                    .map_or("".to_string(), |p| p.display().to_string())
+            )
+        );
+    }
+
     // Parse command line.
     let args = Cli::parse();
     if args.global {
@@ -130,8 +182,7 @@ fn check_project_path(
 
             let updated_config = config::KaiConfig {
                 last_project_path: Some(project_path.clone()),
-                source_repositories: None,
-                project_history_paths: None,
+                ..current_config.clone()
             };
             if let Err(error) = updated_config.save(config_path) {
                 println!(
