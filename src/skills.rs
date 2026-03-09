@@ -95,7 +95,7 @@ impl Selectable for Skills {
                         }
                     }
                     Err(error) => {
-                        println!("{} {}", Red.paint("Failed to read input:"), error);
+                        println!("{} {error}", Red.paint("Failed to read input:"));
                         Skills::new()
                     }
                 }

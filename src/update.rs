@@ -120,7 +120,7 @@ impl Update {
                     dest_file.push(Skills::default_skill_file_name());
                     match fs::copy(original_path, &dest_file) {
                         Ok(_) => debug!("File {} updated successfully", dest_file.display()),
-                        Err(err) => println!("{} {}", Red.paint("Error updating file:"), err),
+                        Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                     };
                 });
             });
@@ -150,7 +150,7 @@ impl Update {
                 } else {
                     match fs::copy(original_path, tool_path.join(file)) {
                         Ok(_) => debug!("File {} updated successfully", file.display()),
-                        Err(err) => println!("{} {}", Red.paint("Error updating file:"), err),
+                        Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                     };
                 }
             });

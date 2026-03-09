@@ -217,7 +217,7 @@ impl Agent {
         skill_names.iter().for_each(|skill_name| {
             let skill_path = base_skills_path.join(skill_name);
 
-            debug!("Loading skill {} for agent {}", skill_name, agent_name);
+            debug!("Loading skill {skill_name} for agent {agent_name}");
             debug!(
                 "Loading source_path {} for skill_path {}",
                 source_path.display(),
@@ -226,10 +226,8 @@ impl Agent {
             match Skills::load_skill(skill_path.as_path(), skill_name.into()) {
                 Ok(skill) => skills.list_skills.push(skill),
                 Err(err) => println!(
-                    "{} {} for agent {}: {:?}",
+                    "{} {skill_name} for agent {agent_name}: {:?}",
                     Red.paint("Impossible to load skill"),
-                    skill_name,
-                    agent_name,
                     err
                 ),
             }

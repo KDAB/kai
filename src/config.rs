@@ -57,7 +57,7 @@ impl KaiConfig {
         }
 
         let content = toml::to_string_pretty(&self)
-            .map_err(|error| io::Error::other(format!("toml serialization error: {}", error)))?;
+            .map_err(|error| io::Error::other(format!("toml serialization error: {error}")))?;
 
         fs::write(config_path, content)
     }

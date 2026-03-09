@@ -32,7 +32,7 @@ impl Repo {
         );
         match Repository::clone(self.url.as_str(), &self.path) {
             Ok(_) => Ok(()),
-            Err(e) => panic!("failed to clone: {}", e),
+            Err(e) => panic!("failed to clone: {e}"),
         }
     }
 

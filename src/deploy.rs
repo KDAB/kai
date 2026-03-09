@@ -42,7 +42,7 @@ impl fmt::Display for Items {
                 .map(|a| a.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            parts.push(format!("Agents: {}", names));
+            parts.push(format!("Agents: {names}"));
         }
 
         if let Some(commands) = &self.commands {
@@ -52,7 +52,7 @@ impl fmt::Display for Items {
                 .map(|c| c.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            parts.push(format!("Commands: {}", names));
+            parts.push(format!("Commands: {names}"));
         }
 
         if let Some(skills) = &self.skills {
@@ -62,7 +62,7 @@ impl fmt::Display for Items {
                 .map(|s| s.name.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
-            parts.push(format!("Skills: {}", names));
+            parts.push(format!("Skills: {names}"));
         }
 
         if parts.is_empty() {

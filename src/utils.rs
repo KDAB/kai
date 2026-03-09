@@ -45,7 +45,7 @@ pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> 
             Ok(())
         }
         Err(err) => {
-            println!("Impossible to create folder {:?}", err);
+            println!("Impossible to create folder {err}");
             Err(err)
         }
     }
@@ -121,15 +121,13 @@ pub fn copy_file(
 ) -> std::io::Result<()> {
     match fs::copy(path, destination_path) {
         Ok(_f) => {
-            debug!("Copy of {} {}", type_name, destination_path.display());
+            debug!("Copy of {type_name} {}", destination_path.display());
             Ok(())
         }
         Err(err) => {
             println!(
-                "{} {} {:?} to {}",
+                "{} {type_name} {err} to {}",
                 Red.paint("Impossible to copy"),
-                type_name,
-                err,
                 destination_path.display()
             );
             Err(err)
@@ -185,12 +183,7 @@ pub fn copy_item_files(
         let mut item_dest_file = dest_file_clone.clone();
         item_dest_file.push(path.file_name().unwrap());
         copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-            println!(
-                "{} {:?} {}",
-                Red.paint("Impossible to copy"),
-                item_type,
-                err
-            );
+            println!("{} {:?} {err}", Red.paint("Impossible to copy"), item_type);
         });
     });
 }
