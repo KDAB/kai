@@ -43,6 +43,11 @@ pub enum SourceSubCommands {
         long_about = "List source repositories."
     )]
     List {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Enable source repositories."
+    )]
+    Enable {},
 }
 
 #[derive(Debug, Subcommand)]

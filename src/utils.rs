@@ -165,9 +165,10 @@ pub fn list_repositories(repositories: &Option<Vec<Repo>>) {
     } else {
         repositories.as_ref().unwrap().iter().for_each(|f| {
             println!(
-                "- {} ({})",
+                "- {} ({}) ({})",
                 f.url,
-                f.name.as_deref().unwrap_or("No name defined")
+                f.name.as_deref().unwrap_or("No name defined"),
+                if f.enabled { "enabled" } else { "disabled" }
             );
         });
     }

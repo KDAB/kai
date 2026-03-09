@@ -138,3 +138,9 @@ To list deployments from your global directory (`$HOME/`):
 cargo r -- --global list 
 ```
 
+## Enable/disable repositories
+
+```
+cargo r source enable
+```
+
