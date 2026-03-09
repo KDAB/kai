@@ -38,8 +38,24 @@ impl Repo {
 
     #[allow(dead_code)]
     pub fn update_repository(&self) -> std::io::Result<()> {
-        // TODO update it.
-
+        let repo = Repository::open(&self.path).expect("Failed to open repository");
+        let mut remote = repo.find_remote("origin").expect("Failed to find remote");
+        // Make sure that "main" branch exists before fetching
+        let branches = repo.branches(None).expect("Failed to list branches");
+        let main_branch_exists = branches
+            .filter_map(|b| b.ok())
+            .any(|(branch, _)| branch.name().unwrap_or(None) == Some("main"));
+        if !main_branch_exists {
+            println!(
+                "{} {} does not have a 'main' branch. Skipping update.",
+                Green.paint("Repository"),
+                self.path.display()
+            );
+            return Ok(());
+        }
+        remote
+            .fetch(&["main"], None, None)
+            .expect("Failed to fetch");
         Ok(())
     }
 }
