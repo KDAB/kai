@@ -40,13 +40,13 @@ impl Update {
         }
     }
 
-    pub fn list_files_in_tool(&self) -> HashMap<tooltype::ToolType, UpdateContext> {
+    pub fn list_files_in_tool(&self, global: bool) -> HashMap<tooltype::ToolType, UpdateContext> {
         let mut all_files = HashMap::new();
         self.tool_type.iter().for_each(|tool| {
             debug!("Listing files for tool: {}", tool.as_str());
 
             let mut tool_path = self.project_path.clone();
-            tool_path.push(tool.tool_path());
+            tool_path.push(tool.tool_path(global));
 
             let files = utils::get_files_in_directory(&tool_path).unwrap_or_else(|err| {
                 println!("{} {}", Red.paint("Error reading tool directory:"), err);
@@ -84,13 +84,17 @@ impl Update {
         all_files
     }
 
-    pub fn update_tools(&self, files_to_update: &HashMap<tooltype::ToolType, UpdateContext>) {
+    pub fn update_tools(
+        &self,
+        files_to_update: &HashMap<tooltype::ToolType, UpdateContext>,
+        global: bool,
+    ) {
         debug!("Updating tools: {:?}", self.tool_type);
         debug!("Original path {}", self.source_path.display());
         files_to_update.iter().for_each(|(tool, files)| {
             debug!("Updating tool: {}", tool.as_str());
             let mut tool_path = self.project_path.clone();
-            tool_path.push(tool.tool_path());
+            tool_path.push(tool.tool_path(global));
             debug!("Tool path: {}", tool_path.display());
             debug!("Number of skills: {}", files.update_skills.len());
             // Install skill too

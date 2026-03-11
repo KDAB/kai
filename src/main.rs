@@ -79,6 +79,7 @@ fn main() {
             current_config,
             &config_path,
             &global_path,
+            true,
         )
     } else if args.command.is_some()
         && matches!(
@@ -92,6 +93,7 @@ fn main() {
             current_config,
             &config_path,
             &std::path::PathBuf::new(),
+            false,
         )
     } else if args.command.is_some()
         && matches!(
@@ -107,6 +109,7 @@ fn main() {
             current_config,
             &config_path,
             &project_path,
+            false,
         )
     }
 }
@@ -156,10 +159,11 @@ fn parse_commandline_and_process(
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
     project_path: &std::path::PathBuf,
+    global: bool,
 ) {
     match &args.command {
         Some(commandlineoptions::Commands::Remove {}) => {
-            let existing_tools = check_current_tool(project_path);
+            let existing_tools = check_current_tool(project_path, global);
             if existing_tools.is_empty() {
                 println!(
                     "{}",
@@ -178,7 +182,7 @@ fn parse_commandline_and_process(
                         format!("{}, {}", acc, s.as_str())
                     })
             );
-            utils::list_installed_deployments(project_path);
+            utils::list_installed_deployments(project_path, global);
             let should_continue =
                 confirm(Blue.paint("Do you want removing these tools?").to_string())
                     .interact()
@@ -196,7 +200,7 @@ fn parse_commandline_and_process(
                 Ok(selected) => {
                     println!("{} {}", Blue.paint("✓ tool selected:"), selected.as_str());
                     let mut tool_path = std::path::PathBuf::from(&project_path);
-                    tool_path.push(selected.tool_path());
+                    tool_path.push(selected.tool_path(global));
                     if tool_path.exists() {
                         match std::fs::remove_dir_all(&tool_path) {
                             Ok(_) => {
@@ -225,7 +229,7 @@ fn parse_commandline_and_process(
         }
 
         Some(commandlineoptions::Commands::Convert {}) => {
-            let existing_tools = check_current_tool(project_path);
+            let existing_tools = check_current_tool(project_path, global);
             if existing_tools.len() == tooltype::ToolType::all().len() {
                 println!(
                     "{}",
@@ -249,10 +253,10 @@ fn parse_commandline_and_process(
                     ))
                 );
             }
-            convert_items(Some(existing_tools), project_path);
+            convert_items(Some(existing_tools), project_path, global);
         }
         Some(commandlineoptions::Commands::Update {}) => {
-            let existing_tools = check_current_tool(project_path);
+            let existing_tools = check_current_tool(project_path, global);
             if existing_tools.is_empty() {
                 println!(
                     "{}",
@@ -290,7 +294,7 @@ fn parse_commandline_and_process(
                 project_path: project_path.to_path_buf(),
                 source_path: source_path.to_path_buf(),
             };
-            let files_to_update = context.list_files_in_tool();
+            let files_to_update = context.list_files_in_tool(global);
             files_to_update.iter().for_each(|(tool, files)| {
                 println!(
                     "{} {}",
@@ -298,7 +302,7 @@ fn parse_commandline_and_process(
                     tool.description()
                 );
                 let mut tool_path = project_path.to_path_buf();
-                tool_path.push(tool.tool_path());
+                tool_path.push(tool.tool_path(global));
 
                 files.update_files.iter().for_each(|f| {
                     println!("{}", tool_path.join(f).display());
@@ -323,10 +327,10 @@ fn parse_commandline_and_process(
                 println!("{}", Red.paint("Update cancelled by user."));
                 return;
             }
-            context.update_tools(&files_to_update);
+            context.update_tools(&files_to_update, global);
         }
         Some(commandlineoptions::Commands::List {}) => {
-            utils::list_installed_deployments(project_path);
+            utils::list_installed_deployments(project_path, global);
         }
         Some(commandlineoptions::Commands::Settings {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
@@ -341,7 +345,7 @@ fn parse_commandline_and_process(
             }
         },
         None => {
-            install_elements(&source_path, project_path);
+            install_elements(&source_path, project_path, global);
         }
     }
 }
@@ -486,11 +490,11 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
     }
 }
 
-fn check_current_tool(project_path: &std::path::Path) -> Vec<tooltype::ToolType> {
+fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<tooltype::ToolType> {
     let mut existing_tools = Vec::new();
     for tool in tooltype::ToolType::all() {
         let mut destination_path = std::path::PathBuf::from(project_path);
-        destination_path.push(tool.tool_path());
+        destination_path.push(tool.tool_path(global));
         if destination_path.exists() {
             existing_tools.push(*tool);
         }
@@ -498,7 +502,11 @@ fn check_current_tool(project_path: &std::path::Path) -> Vec<tooltype::ToolType>
     existing_tools
 }
 
-fn convert_items(existing_tools: Option<Vec<tooltype::ToolType>>, project_path: &std::path::Path) {
+fn convert_items(
+    existing_tools: Option<Vec<tooltype::ToolType>>,
+    project_path: &std::path::Path,
+    global: bool,
+) {
     // Define which tool do you will use
     let tool_from_selected = select_tool(None, existing_tools.clone());
     println!(
@@ -514,13 +522,14 @@ fn convert_items(existing_tools: Option<Vec<tooltype::ToolType>>, project_path: 
         Blue.paint("✓ deployment selected:"),
         tool_to_selected.as_str()
     );
-    convert_to_new_tool(tool_from_selected, tool_to_selected, project_path);
+    convert_to_new_tool(tool_from_selected, tool_to_selected, project_path, global);
 }
 
 fn convert_to_new_tool(
     from: tooltype::ToolType,
     to: tooltype::ToolType,
     project_path: &std::path::Path,
+    global: bool,
 ) {
     println!(
         "{} {} to {}",
@@ -534,10 +543,10 @@ fn convert_to_new_tool(
         project_path: project_path.to_path_buf(),
     };
     debug!("{} {:?}", Green.paint("Conversion context:"), context);
-    context.convert_to_tool();
+    context.convert_to_tool(global);
 }
 
-fn install_elements(source_path: &Path, project_path: &Path) {
+fn install_elements(source_path: &Path, project_path: &Path, global: bool) {
     // We can select deploy type.
     let mut selector = multiselect("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {
@@ -577,7 +586,7 @@ fn install_elements(source_path: &Path, project_path: &Path) {
                 project_path: project_path.to_path_buf(),
             };
             println!("{}", Green.paint("Deploying Done."));
-            import_element.deploy_elements_from_tool();
+            import_element.deploy_elements_from_tool(global);
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);

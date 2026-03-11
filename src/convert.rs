@@ -35,9 +35,9 @@ impl Context {
             project_path: std::path::PathBuf::default(),
         }
     }
-    pub fn convert_to_tool(&self) {
+    pub fn convert_to_tool(&self, global: bool) {
         let mut dest_file = std::path::PathBuf::from(&self.project_path);
-        dest_file.push(self.to_type.tool_path());
+        dest_file.push(self.to_type.tool_path(global));
         if utils::create_folder(&dest_file).is_err() {
             return;
         }
@@ -48,13 +48,13 @@ impl Context {
             dest_file.display()
         );
         let mut project_folder = std::path::PathBuf::from(&self.project_path);
-        project_folder.push(self.from_type.tool_path());
+        project_folder.push(self.from_type.tool_path(global));
 
         match Context::copy_recursively(&project_folder, &dest_file) {
             Ok(_) => {
                 println!("{}", Green.paint("Conversion completed successfully."));
                 let mut original_tools_path = std::path::PathBuf::from(&self.project_path);
-                original_tools_path.push(self.from_type.tool_path());
+                original_tools_path.push(self.from_type.tool_path(global));
                 println!(
                     "{} : {}",
                     Blue.paint("You can remove old files if needed."),

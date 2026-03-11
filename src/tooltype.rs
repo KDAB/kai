@@ -15,11 +15,17 @@ pub enum ToolType {
 }
 
 impl ToolType {
-    pub fn tool_path(&self) -> &'static str {
+    pub fn tool_path(&self, global: bool) -> &'static str {
         match self {
             ToolType::Claude => ".claude",
             ToolType::Gemini => ".gemini",
-            ToolType::Copilot => ".github",
+            ToolType::Copilot => {
+                if global {
+                    ".copilot"
+                } else {
+                    ".github"
+                }
+            }
         }
     }
 
@@ -50,9 +56,10 @@ mod tests {
 
     #[test]
     fn test_tool_type_path() {
-        assert_eq!(tooltype::ToolType::Claude.tool_path(), ".claude");
-        assert_eq!(tooltype::ToolType::Gemini.tool_path(), ".gemini");
-        assert_eq!(tooltype::ToolType::Copilot.tool_path(), ".github");
+        assert_eq!(tooltype::ToolType::Claude.tool_path(false), ".claude");
+        assert_eq!(tooltype::ToolType::Gemini.tool_path(false), ".gemini");
+        assert_eq!(tooltype::ToolType::Copilot.tool_path(false), ".github");
+        assert_eq!(tooltype::ToolType::Copilot.tool_path(true), ".copilot");
     }
 
     #[test]

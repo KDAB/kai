@@ -172,10 +172,10 @@ impl Context {
         }
     }
 
-    pub fn deploy_elements_from_tool(&self) {
+    pub fn deploy_elements_from_tool(&self, global: bool) {
         if self.is_valid() {
             let mut destination_path = self.project_path.clone();
-            destination_path.push(self.tool_type.tool_path());
+            destination_path.push(self.tool_type.tool_path(global));
             self.copy_files(&destination_path);
         } else {
             println!("{}", Red.paint("Context is not valid for deploying."));
