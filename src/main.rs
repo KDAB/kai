@@ -9,7 +9,6 @@
 ****************************************************************************/
 
 use ansi_term::Colour::{Blue, Green, Purple, Red};
-use cliclack::input;
 use log::debug;
 use std::{
     env, fs,
@@ -79,9 +78,7 @@ fn main() {
             .as_os_str()
             .is_empty()
     {
-        let repository_name: String = input("Define repository folder:")
-            .interact()
-            .expect("Failed to read input");
+        let repository_name: String = utils::input_path("Define repository folder:", None);
         let repository_path = PathBuf::from(repository_name.clone());
         let updated_config = config::KaiConfig {
             repositories_folder: Some(repository_path.clone()),
@@ -265,10 +262,10 @@ pub fn extract_current_project_path(
         default_project_path.unwrap_or_else(|| std::path::PathBuf::from(current_dir_str));
     match args.path.is_none() {
         true => {
-            let project_path: String = input("What is your project path?")
-                .default_input(&default_path.to_string_lossy())
-                .interact()
-                .expect("Failed to read input");
+            let project_path: String = utils::input_path(
+                "What is your project path?",
+                Some(&default_path.to_string_lossy()),
+            );
 
             default_path = project_path.into();
         }

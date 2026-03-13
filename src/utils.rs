@@ -9,15 +9,122 @@
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::select;
+use inquire::{Autocomplete, CustomUserError};
 use log::debug;
 use std::{
     env,
     fs::{self, create_dir_all},
     io,
+    path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
 
 use crate::{repo::Repo, tooltype};
+
+// ---------------------------------------------------------------------------
+// Filesystem path completer for inquire prompts
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Default)]
+pub struct FilePathCompleter {
+    input: String,
+    suggestions: Vec<String>,
+}
+
+fn longest_common_prefix(paths: &[String]) -> Option<String> {
+    let mut iter = paths.iter();
+    let first = iter.next()?;
+    let mut lcp = first.clone();
+    for path in iter {
+        lcp = lcp
+            .chars()
+            .zip(path.chars())
+            .take_while(|(a, b)| a == b)
+            .map(|(c, _)| c)
+            .collect();
+        if lcp.is_empty() {
+            return None;
+        }
+    }
+    Some(lcp)
+}
+
+impl FilePathCompleter {
+    fn refresh(&mut self, input: &str) {
+        if input == self.input {
+            return;
+        }
+        self.input = input.to_owned();
+        self.suggestions.clear();
+
+        let input_path = PathBuf::from(input);
+        let scan_dir = if input.ends_with('/') {
+            input_path.clone()
+        } else {
+            input_path
+                .parent()
+                .map(|p| {
+                    if p.as_os_str().is_empty() {
+                        Path::new(".")
+                    } else {
+                        p
+                    }
+                })
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf()
+        };
+
+        let entries = match std::fs::read_dir(&scan_dir) {
+            Ok(entries) => entries,
+            Err(_) => return,
+        };
+
+        let mut matches: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().is_dir())
+            .map(|e| {
+                let mut s = e.path().to_string_lossy().into_owned();
+                s.push('/');
+                s
+            })
+            .filter(|s| s.starts_with(input))
+            .collect();
+
+        matches.sort();
+        self.suggestions = matches;
+    }
+}
+
+impl Autocomplete for FilePathCompleter {
+    fn get_suggestions(&mut self, input: &str) -> Result<Vec<String>, CustomUserError> {
+        self.refresh(input);
+        Ok(self.suggestions.clone())
+    }
+
+    fn get_completion(
+        &mut self,
+        input: &str,
+        highlighted_suggestion: Option<String>,
+    ) -> Result<Option<String>, CustomUserError> {
+        self.refresh(input);
+        if let Some(suggestion) = highlighted_suggestion {
+            return Ok(Some(suggestion));
+        }
+        Ok(longest_common_prefix(&self.suggestions).filter(|lcp| lcp.as_str() != input))
+    }
+}
+
+/// Prompt for a filesystem path with Tab-completion.
+/// Optionally pre-fill a default value.
+pub fn input_path(prompt: &str, default: Option<&str>) -> String {
+    let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
+    let result = if let Some(d) = default {
+        builder.with_default(d).prompt()
+    } else {
+        builder.prompt()
+    };
+    result.expect("Failed to read input")
+}
 
 // Add generated file which contains OUT_DIR info from build.rs
 include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
