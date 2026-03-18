@@ -8,6 +8,7 @@
  **
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
+use cliclack::select;
 use log::debug;
 use std::{
     env,
@@ -213,4 +214,47 @@ pub fn copy_item_files_with_subfolder(
             );
         });
     });
+}
+
+pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<tooltype::ToolType> {
+    let mut existing_tools = Vec::new();
+    for tool in tooltype::ToolType::all() {
+        let mut destination_path = std::path::PathBuf::from(project_path);
+        destination_path.push(tool.tool_path(global));
+        if destination_path.exists() {
+            existing_tools.push(*tool);
+        }
+    }
+    existing_tools
+}
+
+pub fn select_tool(
+    existing_tools: Option<Vec<tooltype::ToolType>>,
+    list_tools: Option<Vec<tooltype::ToolType>>,
+) -> tooltype::ToolType {
+    let mut selector = select("Pick a deployment type:");
+    let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
+    for tool in current_list_tools {
+        if existing_tools
+            .as_ref()
+            .is_some_and(|tools| tools.contains(&tool))
+        {
+            continue;
+        }
+        selector = selector.item(tool, tool.description(), "");
+    }
+    match selector.interact() {
+        Ok(selected) => {
+            println!(
+                "{} {}",
+                Blue.paint("✓ deployment selected:"),
+                selected.as_str()
+            );
+            selected
+        }
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
+            tooltype::ToolType::Claude // default value
+        }
+    }
 }

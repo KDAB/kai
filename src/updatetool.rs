@@ -1,0 +1,124 @@
+/****************************************************************************
+**
+** This file is part of the KAI project.
+**
+** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+**
+** SPDX-License-Identifier: MIT
+**
+****************************************************************************/
+
+use crate::{tooltype, update, utils};
+use ansi_term::Colour::{Blue, Green, Red};
+use cliclack::{confirm, multiselect};
+pub fn run(
+    source_path: &std::path::Path,
+    project_path: &std::path::Path,
+    global: bool,
+) {
+    let existing_tools = utils::check_current_tool(project_path, global);
+    if existing_tools.is_empty() {
+        println!(
+            "{}",
+            Green.paint("No deployments are present in the project. Nothing to update.")
+        );
+        return;
+    }
+    println!(
+        "{}",
+        Green.paint("Updating your deployment to the latest version...")
+    );
+    println!(
+        "{}",
+        Blue.paint(format!(
+            "Existing deployments found: {}.",
+            existing_tools
+                .iter()
+                .fold(String::new(), |acc, s| if acc.is_empty() {
+                    s.as_str().to_string()
+                } else {
+                    format!("{}, {}", acc, s.as_str())
+                })
+        ))
+    );
+    let selected_tools = update_to_latest_tool(existing_tools);
+    if selected_tools.is_empty() {
+        println!(
+            "{}",
+            Red.paint("No deployments selected for updating. Operation cancelled.")
+        );
+        return;
+    }
+    let context = update::Update {
+        tool_type: selected_tools,
+        project_path: project_path.to_path_buf(),
+        source_path: source_path.to_path_buf(),
+    };
+    let files_to_update = context.list_files_in_tool(global);
+    files_to_update.iter().for_each(|(tool, files)| {
+        println!(
+            "{} {}",
+            Blue.paint("These files will be deployed:"),
+            tool.description()
+        );
+        let mut tool_path = project_path.to_path_buf();
+        tool_path.push(tool.tool_path(global));
+
+        files.update_files.iter().for_each(|f| {
+            println!("{}", tool_path.join(f).display());
+        });
+        println!("\n");
+
+        files.update_skills.iter().for_each(|skills| {
+            skills.list_skills.iter().for_each(|skill| {
+                println!(
+                    "{} {}",
+                    Blue.paint("Agents need to update specific skill:"),
+                    skill.name,
+                );
+            });
+        });
+        println!("\n");
+    });
+    let should_continue = confirm(Blue.paint("Do you want to continue?").to_string())
+        .interact()
+        .unwrap_or(false);
+    if !should_continue {
+        println!("{}", Red.paint("Update cancelled by user."));
+        return;
+    }
+    context.update_tools(&files_to_update, global);
+}
+
+fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {
+    let mut selector = multiselect("Which deployment do you want to update:");
+    for tool in &existing_tools {
+        selector = selector.item(
+            tool,
+            format!("{} ({})", tool.description(), tool.as_str()),
+            "",
+        );
+    }
+    match selector.interact() {
+        Ok(selected) => {
+            println!(
+                "{}",
+                Blue.paint(format!(
+                    "tools selected: {}.",
+                    selected
+                        .iter()
+                        .fold(String::new(), |acc, s| if acc.is_empty() {
+                            s.as_str().to_string()
+                        } else {
+                            format!("{}, {}", acc, s.as_str())
+                        })
+                ))
+            );
+            selected.iter().map(|m| **m).collect()
+        }
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
+            Vec::new()
+        }
+    }
+}
