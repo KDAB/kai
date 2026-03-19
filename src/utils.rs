@@ -296,33 +296,6 @@ pub fn copy_item_files(
     });
 }
 
-pub fn copy_item_files_with_subfolder(
-    dest_file: &std::path::Path,
-    items: &[(std::path::PathBuf, String)],
-    item_type: &str,
-) {
-    let dest_file_clone = dest_file.to_path_buf();
-    items.iter().for_each(|(path, subfolder)| {
-        debug!("Copying {}: {}", item_type, path.display());
-        let mut item_dest_file = dest_file_clone.clone();
-        item_dest_file.push(subfolder);
-
-        if create_folder(&item_dest_file).is_err() {
-            return;
-        }
-
-        item_dest_file.push(path.file_name().unwrap());
-        copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-            println!(
-                "{} {:?} {}",
-                Red.paint("Impossible to copy"),
-                item_type,
-                err
-            );
-        });
-    });
-}
-
 pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<tooltype::ToolType> {
     let mut existing_tools = Vec::new();
     for tool in tooltype::ToolType::all() {
@@ -443,7 +416,6 @@ pub fn check_folder_is_writable(repository_path: &std::path::Path) -> bool {
     true
 }
 
-
 #[derive(Debug, PartialEq, Clone, Eq)]
 pub enum InstallType {
     Local,
@@ -467,4 +439,31 @@ pub fn define_deployment_location() -> InstallType {
     )
     .interact()
     .unwrap_or(InstallType::Local)
+}
+
+pub fn copy_recursively(
+    source: &std::path::Path,
+    destination: &std::path::Path,
+) -> std::io::Result<()> {
+    if source.is_dir() {
+        create_dir_all(destination)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            let file_type = entry.file_type()?;
+            let dest_path = destination.join(entry.file_name());
+            debug!(
+                "Copying file skill {} to {}",
+                entry.path().display(),
+                dest_path.display()
+            );
+            if file_type.is_dir() {
+                copy_recursively(&entry.path(), &dest_path)?;
+            } else {
+                fs::copy(entry.path(), dest_path)?;
+            }
+        }
+    } else {
+        fs::copy(source, destination)?;
+    }
+    Ok(())
 }

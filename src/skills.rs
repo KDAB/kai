@@ -34,14 +34,9 @@ struct HeaderInfo {
 
 impl Deployable for Skills {
     fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
-        debug!("Copying skills...");
-        let skills = self
-            .list_skills
-            .iter()
-            .map(|s| (s.path.clone(), s.sub_folder_name.clone()))
-            .collect::<Vec<_>>();
-
-        utils::copy_item_files_with_subfolder(destination_file_path, &skills, "skill");
+        self.list_skills.iter().for_each(|skill| {
+            skill.deploy(destination_file_path, destination_file_path);
+        });
     }
 }
 
@@ -136,15 +131,15 @@ impl Skills {
         skill_path: &std::path::Path,
         sub_folder_name: std::ffi::OsString,
     ) -> std::io::Result<Skill> {
-        let mut skill_path = skill_path.to_path_buf();
-        skill_path.push(Skills::default_skill_file_name());
+        let mut skill_md_path = skill_path.to_path_buf();
+        skill_md_path.push(Skills::default_skill_file_name());
 
-        let (description, name) = Self::parse_file_header_information(&skill_path)?;
+        let (description, name) = Self::parse_file_header_information(&skill_md_path)?;
         Ok(Skill {
             name,
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             description,
-            path: skill_path.to_path_buf(),
+            skill_folder_path: skill_path.to_path_buf(),
         })
     }
 
@@ -165,7 +160,7 @@ pub struct Skill {
     pub name: String,
     pub sub_folder_name: String,
     pub description: String,
-    pub path: std::path::PathBuf,
+    pub skill_folder_path: std::path::PathBuf,
 }
 
 impl Skill {
@@ -174,9 +169,24 @@ impl Skill {
         Skill {
             name: String::default(),
             description: String::default(),
-            path: std::path::PathBuf::new(),
             sub_folder_name: String::default(),
+            skill_folder_path: std::path::PathBuf::new(),
         }
+    }
+}
+
+impl Deployable for Skill {
+    fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
+        let mut dest_folder = std::path::PathBuf::from(destination_file_path);
+        dest_folder.push(&self.sub_folder_name);
+        utils::copy_recursively(&self.skill_folder_path, &dest_folder).unwrap_or_else(|err| {
+            println!(
+                "{} {} {}",
+                Red.paint("Impossible to copy skill folder for skill"),
+                self.name,
+                err
+            );
+        });
     }
 }
 
@@ -189,7 +199,7 @@ mod tests {
         let skill = Skill::new();
         assert!(skill.name.is_empty());
         assert!(skill.description.is_empty());
-        assert!(skill.path.as_os_str().is_empty());
+        assert!(skill.skill_folder_path.as_os_str().is_empty());
         assert!(skill.sub_folder_name.is_empty());
     }
 
@@ -214,7 +224,6 @@ mod tests {
             .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");
-        skills_path.push("SKILL.md");
-        assert_eq!(result.path, skills_path);
+        assert_eq!(result.skill_folder_path, skills_path);
     }
 }

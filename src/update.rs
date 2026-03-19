@@ -7,7 +7,13 @@
  ** SPDX-License-Identifier: MIT
  **
 ****************************************************************************/
-use crate::{agents::Agent, deploytype::DeployType, skills::Skills, tooltype, utils};
+use crate::traits::Deployable;
+use crate::{
+    agents::Agent,
+    deploytype::DeployType,
+    skills::{Skill, Skills},
+    tooltype, utils,
+};
 use ansi_term::Colour::{Green, Red};
 use log::debug;
 use std::{collections::HashMap, fs};
@@ -99,29 +105,13 @@ impl Update {
             debug!("Number of skills: {}", files.update_skills.len());
             // Install skill too
             files.update_skills.iter().for_each(|skills| {
-                skills.list_skills.iter().for_each(|skill| {
+                skills.list_skills.iter().for_each(|skill: &Skill| {
                     debug!(
                         "Skill to update for tool {}: {}",
                         tool.as_str(),
-                        skill.path.display()
+                        skill.skill_folder_path.display()
                     );
-                    let original_path = self.source_path.join(skill.path.clone());
-                    debug!("original_path: {}", original_path.display());
-
-                    let mut dest_file = tool_path.clone();
-                    dest_file.push(DeployType::Skill.path_str());
-                    if utils::create_folder(&dest_file).is_err() {
-                        return;
-                    }
-                    dest_file.push(skill.sub_folder_name.clone());
-                    if utils::create_folder(&dest_file).is_err() {
-                        return;
-                    }
-                    dest_file.push(Skills::default_skill_file_name());
-                    match fs::copy(original_path, &dest_file) {
-                        Ok(_) => debug!("File {} updated successfully", dest_file.display()),
-                        Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
-                    };
+                    skill.deploy(&tool_path, &self.source_path);
                 });
             });
 

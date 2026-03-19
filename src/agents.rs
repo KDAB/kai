@@ -132,19 +132,13 @@ impl Agents {
         }
     }
     fn copy_agent_skills(&self, destination_path: &std::path::Path, agent: &crate::agents::Agent) {
-        let skills = agent
+        let mut dest_file = std::path::PathBuf::from(destination_path);
+        dest_file.push(DeployType::Skill.path_str());
+        agent
             .skills
             .as_ref()
             .unwrap()
-            .list_skills
-            .iter()
-            .map(|s| (s.path.clone(), s.sub_folder_name.clone()))
-            .collect::<Vec<_>>();
-
-        let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(DeployType::Skill.path_str());
-
-        utils::copy_item_files_with_subfolder(&dest_file, &skills, "skill");
+            .deploy(dest_file.as_path(), destination_path);
     }
     pub fn load_agents(
         &mut self,
