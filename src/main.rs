@@ -10,12 +10,10 @@
 
 use ansi_term::Colour::{Blue, Green, Purple, Red};
 use log::debug;
-use std::{
-    env, fs,
-    path::{Path, PathBuf},
-};
+use std::{env, path::Path};
 mod addrepository;
 mod agents;
+mod changerepositoriesfolder;
 mod commandlineoptions;
 mod commands;
 mod config;
@@ -78,34 +76,7 @@ fn main() {
             .as_os_str()
             .is_empty()
     {
-        let repository_name: String = utils::input_path("Define repository folder:", None);
-        let repository_path = PathBuf::from(repository_name.clone());
-        let updated_config = config::KaiConfig {
-            repositories_folder: Some(repository_path.clone()),
-            ..current_config.clone()
-        };
-        if let Err(error) = updated_config.save(&config_path) {
-            println!(
-                "{} {}",
-                Red.paint("Failed to save config:"),
-                Red.paint(error.to_string())
-            );
-            return;
-        } else {
-            println!(
-                "{} {} ({})",
-                Green.paint("Repository folder added:"),
-                repository_path.display(),
-                repository_name
-            );
-            fs::create_dir_all(repository_path).unwrap_or_else(|error| {
-                println!(
-                    "{} {}",
-                    Red.paint("Failed to create repository folder:"),
-                    Red.paint(error.to_string())
-                );
-            });
-        }
+        utils::define_repository_folder(current_config, &config_path);
     } else {
         println!(
             "{} {}",
@@ -157,6 +128,13 @@ fn main() {
         )
     {
         settings::run(&source_path, current_config);
+    } else if args.command.is_some()
+        && matches!(
+            args.command,
+            Some(commandlineoptions::Commands::ChangeRepositoriesFolder { .. })
+        )
+    {
+        changerepositoriesfolder::run(current_config, &config_path);
     } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
         parse_commandline_and_process(
             source_path,
@@ -222,6 +200,7 @@ fn parse_commandline_and_process(
         Some(commandlineoptions::Commands::Convert {}) => {
             converttool::run(project_path, global);
         }
+        Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Update {}) => {
             updatetool::run(&source_path, project_path, global);
         }

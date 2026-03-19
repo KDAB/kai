@@ -86,4 +86,9 @@ pub enum Commands {
         long_about = "Display the current settings."
     )]
     Settings {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Change the folder for repositories."
+    )]
+    ChangeRepositoriesFolder {},
 }

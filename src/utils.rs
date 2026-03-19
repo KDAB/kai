@@ -19,7 +19,7 @@ use std::{
 };
 use walkdir::WalkDir;
 
-use crate::{repo::Repo, tooltype};
+use crate::{config, repo::Repo, tooltype};
 
 // ---------------------------------------------------------------------------
 // Filesystem path completer for inquire prompts
@@ -363,5 +363,54 @@ pub fn select_tool(
             println!("{} {}", Red.paint("Failed to read input:"), error);
             tooltype::ToolType::Claude // default value
         }
+    }
+}
+
+pub fn define_repository_folder(
+    current_config: &config::KaiConfig,
+    config_path: &Option<std::path::PathBuf>,
+) {
+    let current_dir = env::current_dir().ok();
+
+    let result = match current_config.repositories_folder {
+        Some(ref path) => path,
+        None => {
+            let current_dir_str = current_dir
+                .as_ref()
+                .and_then(|p| p.to_str().map(|s| s.to_string()))
+                .unwrap_or(".".to_string());
+            &std::path::PathBuf::from(current_dir_str)
+        }
+    };
+
+    let project_path: String =
+        input_path("Define repository folder:", Some(&result.to_string_lossy()));
+
+    let repository_path = std::path::PathBuf::from(project_path);
+
+    let updated_config = config::KaiConfig {
+        repositories_folder: Some(repository_path.clone()),
+        ..current_config.clone()
+    };
+    if let Err(error) = updated_config.save(config_path) {
+        println!(
+            "{} {}",
+            Red.paint("Failed to save config:"),
+            Red.paint(error.to_string())
+        );
+    } else {
+        println!(
+            "{} {} ({})",
+            Green.paint("Repository folder added:"),
+            repository_path.display(),
+            repository_path.file_name().unwrap().to_string_lossy()
+        );
+        fs::create_dir_all(repository_path).unwrap_or_else(|error| {
+            println!(
+                "{} {}",
+                Red.paint("Failed to create repository folder:"),
+                Red.paint(error.to_string())
+            );
+        });
     }
 }
