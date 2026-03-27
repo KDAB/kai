@@ -39,11 +39,12 @@ pub fn run(source_path: &std::path::Path, current_config: &config::KaiConfig) {
                 .source_repositories
                 .as_ref()
                 .map(|repos| repos.iter().fold(String::new(), |acc, r| {
-                    let entry = format!("  - {} ({})", r.url, r.name.as_deref().unwrap_or("Unnamed"));
+                    let entry =
+                        format!(" - {} ({})", r.url, r.name.as_deref().unwrap_or("Unnamed"));
                     if acc.is_empty() {
                         entry
                     } else {
-                        format!("{}\n{}", acc, entry)
+                        format!("{}\n {}", acc, entry)
                     }
                 }))
                 .unwrap_or_else(|| "None".to_string())
