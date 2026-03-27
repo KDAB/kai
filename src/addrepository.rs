@@ -1,18 +1,19 @@
 /****************************************************************************
- **
- ** This file is part of the KAI project.
- **
- ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
- **
- ** SPDX-License-Identifier: MIT
- **
- ****************************************************************************/
+**
+** This file is part of the KAI project.
+**
+** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+**
+** SPDX-License-Identifier: MIT
+**
+****************************************************************************/
 
 use std::path::PathBuf;
 
 use crate::{config, repo};
 use ansi_term::Colour::{Green, Red};
 use cliclack::input;
+use cliclack::spinner;
 use url::Url;
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, url: &String) {
@@ -37,14 +38,23 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, ur
             .interact()
             .expect("Failed to read input");
         let repo_name = repository_name.clone();
-        let repo_url = repo::Repo {
+        let clone_path = current_config
+            .repositories_folder
+            .as_ref()
+            .map(|folder| folder.join(&repository_name))
+            .unwrap_or_else(|| PathBuf::from(&repository_name));
+        let repo = repo::Repo {
             url: parsed_url.clone(),
             name: Some(repository_name),
             enabled: true,
-            path: PathBuf::from(""), // TODO: define path if needed in the future
+            path: clone_path,
         };
 
-        list_repositories.push(repo_url);
+        let spinner = spinner();
+        spinner.start("Installing...");
+        repo.clone_repository().expect("Failed to clone repository");
+        spinner.stop("Installation complete");
+        list_repositories.push(repo);
         let updated_config = config::KaiConfig {
             source_repositories: Some(list_repositories),
             ..current_config.clone()

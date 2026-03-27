@@ -22,7 +22,6 @@ pub struct Repo {
 }
 
 impl Repo {
-    #[allow(dead_code)]
     pub fn clone_repository(&self) -> std::io::Result<()> {
         println!(
             "{} {} to {}",
