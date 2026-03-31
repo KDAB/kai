@@ -7,7 +7,7 @@ build = "build.rs"
 [dependencies]
 ansi_term = "0.12"
 clap = { version = "4.5.57", features = ["derive"] }
-cliclack = "0.3.8"
+cliclack = "0.5.2"
 inquire = "0.7"
 log = "0.4"
 env_logger = "0.11"
