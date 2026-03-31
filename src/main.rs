@@ -228,7 +228,7 @@ fn parse_commandline_and_process(
     }
 }
 
-pub fn extract_current_project_path(
+fn extract_current_project_path(
     args: &Cli,
     default_project_path: Option<std::path::PathBuf>,
 ) -> std::path::PathBuf {
