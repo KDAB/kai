@@ -92,7 +92,8 @@ fn main() {
 
     // Parse command line.
     let args = Cli::parse();
-    if args.global {
+
+    let parse_commandline_and_process_global = || {
         let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
         debug!(
             "{} {}",
@@ -100,13 +101,17 @@ fn main() {
             global_path.display()
         );
         parse_commandline_and_process(
-            source_path,
+            &source_path,
             &args,
             current_config,
             &config_path,
             &global_path,
             true,
         )
+    };
+
+    if args.global {
+        parse_commandline_and_process_global();
     } else if args.command.is_some()
         && matches!(
             args.command,
@@ -114,7 +119,7 @@ fn main() {
         )
     {
         parse_commandline_and_process(
-            source_path,
+            &source_path,
             &args,
             current_config,
             &config_path,
@@ -135,9 +140,11 @@ fn main() {
         )
     {
         changerepositoriesfolder::run(current_config, &config_path);
+    } else if utils::define_deployment_location() == utils::InstallType::Global {
+        parse_commandline_and_process_global();
     } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
         parse_commandline_and_process(
-            source_path,
+            &source_path,
             &args,
             current_config,
             &config_path,
@@ -186,7 +193,7 @@ fn check_project_path(
 }
 
 fn parse_commandline_and_process(
-    source_path: std::path::PathBuf,
+    source_path: &std::path::Path,
     args: &Cli,
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
@@ -202,7 +209,7 @@ fn parse_commandline_and_process(
         }
         Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Update {}) => {
-            updatetool::run(&source_path, project_path, global);
+            updatetool::run(source_path, project_path, global);
         }
         Some(commandlineoptions::Commands::List {}) => {
             utils::list_installed_deployments(project_path, global);
@@ -223,7 +230,7 @@ fn parse_commandline_and_process(
             }
         },
         None => {
-            installtool::run(&source_path, project_path, global);
+            installtool::run(source_path, project_path, global);
         }
     }
 }

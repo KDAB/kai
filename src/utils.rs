@@ -442,3 +442,29 @@ pub fn check_folder_is_writable(repository_path: &std::path::Path) -> bool {
     }
     true
 }
+
+
+#[derive(Debug, PartialEq, Clone, Eq)]
+pub enum InstallType {
+    Local,
+    Global,
+}
+
+pub fn define_deployment_location() -> InstallType {
+    select(
+        Blue.paint("Do you want to deploy files into a project or globally into your HOME folder?")
+            .to_string(),
+    )
+    .item(
+        InstallType::Local,
+        "Local (project)",
+        "Deploy files into a project folder.",
+    )
+    .item(
+        InstallType::Global,
+        "Global (HOME)",
+        "Deploy files globally into your HOME folder.",
+    )
+    .interact()
+    .unwrap_or(InstallType::Local)
+}
