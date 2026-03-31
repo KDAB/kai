@@ -388,6 +388,10 @@ pub fn define_repository_folder(
 
     let repository_path = std::path::PathBuf::from(project_path);
 
+    if !check_folder_is_writable(&repository_path) {
+        return;
+    }
+
     let updated_config = config::KaiConfig {
         repositories_folder: Some(repository_path.clone()),
         ..current_config.clone()
@@ -413,4 +417,28 @@ pub fn define_repository_folder(
             );
         });
     }
+}
+
+pub fn check_folder_is_writable(repository_path: &std::path::Path) -> bool {
+    let metadata = match repository_path.metadata() {
+        Ok(p) => p,
+        Err(err) => {
+            println!(
+                "{} {}: {}",
+                Red.paint("Failed to get metadata for:"),
+                Red.paint(repository_path.display().to_string()),
+                err
+            );
+            return false;
+        }
+    };
+    if metadata.permissions().readonly() {
+        println!(
+            "{} {}",
+            Red.paint("The specified path is not writable:"),
+            Red.paint(repository_path.display().to_string())
+        );
+        return false;
+    }
+    true
 }

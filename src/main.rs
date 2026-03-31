@@ -253,5 +253,8 @@ fn extract_current_project_path(
             default_path = std::path::PathBuf::from(args.path.clone().unwrap());
         }
     }
+    if !utils::check_folder_is_writable(&default_path) {
+        return std::path::PathBuf::new();
+    }
     default_path
 }
