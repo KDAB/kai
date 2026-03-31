@@ -76,13 +76,22 @@ impl KaiConfig {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use tempfile::{TempDir, tempdir};
     use url::Url;
 
     use crate::config::KaiConfig;
     use crate::repo::Repo;
+
+    fn test_path(root: &TempDir, name: &str) -> PathBuf {
+        root.path().join(name)
+    }
+
     #[test]
     fn test_load_default_config() {
-        let config = KaiConfig::load(&Some("/foo/bar/baz/config.toml".into()));
+        let temp_dir = tempdir().unwrap();
+        let config = KaiConfig::load(&Some(test_path(&temp_dir, "config.toml")));
         assert!(config.last_project_path.is_none());
         assert!(config.project_history_paths.is_none());
         assert!(config.source_repositories.is_none());
@@ -90,15 +99,18 @@ mod tests {
 
     #[test]
     fn test_save_and_load_config_repositories_none() {
+        let temp_dir = tempdir().unwrap();
         let config = KaiConfig {
-            last_project_path: Some("/foo/bar".into()),
-            project_history_paths: Some(vec!["/foo/bar".into(), "/foo/baz".into()]),
+            last_project_path: Some(test_path(&temp_dir, "bar")),
+            project_history_paths: Some(vec![
+                test_path(&temp_dir, "bar"),
+                test_path(&temp_dir, "baz"),
+            ]),
             source_repositories: None,
             repositories_folder: None,
         };
 
-        let temp_dir = tempfile::tempdir().unwrap();
-        let config_file_path = temp_dir.path().join("config.toml");
+        let config_file_path = test_path(&temp_dir, "config.toml");
 
         config.save(&Some(config_file_path.clone())).unwrap();
 
@@ -116,20 +128,24 @@ mod tests {
 
     #[test]
     fn test_save_and_load_config_repositories() {
+        let temp_dir = tempdir().unwrap();
+        let repo_path = test_path(&temp_dir, "kdab");
         let config = KaiConfig {
-            last_project_path: Some("/foo/bar".into()),
-            project_history_paths: Some(vec!["/foo/bar".into(), "/foo/baz".into()]),
+            last_project_path: Some(test_path(&temp_dir, "bar")),
+            project_history_paths: Some(vec![
+                test_path(&temp_dir, "bar"),
+                test_path(&temp_dir, "baz"),
+            ]),
             source_repositories: Some(vec![Repo {
-                url: Url::from_file_path("/foo/kdab").unwrap(),
+                url: Url::from_file_path(&repo_path).unwrap(),
                 enabled: false,
                 name: Some("KDAB repo".into()),
-                path: "/foo/kdab".into(),
+                path: repo_path.clone(),
             }]),
-            repositories_folder: Some("/foo/kdab2".into()),
+            repositories_folder: Some(test_path(&temp_dir, "kdab2")),
         };
 
-        let temp_dir = tempfile::tempdir().unwrap();
-        let config_file_path = temp_dir.path().join("config.toml");
+        let config_file_path = test_path(&temp_dir, "config.toml");
 
         config.save(&Some(config_file_path.clone())).unwrap();
 
@@ -148,7 +164,7 @@ mod tests {
         );
         assert_eq!(
             loaded_config.source_repositories.as_ref().unwrap()[0].url,
-            Url::from_file_path("/foo/kdab").unwrap()
+            Url::from_file_path(repo_path).unwrap()
         );
     }
 }
