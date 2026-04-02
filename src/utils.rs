@@ -8,6 +8,7 @@
  **
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
+use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
@@ -335,6 +336,41 @@ pub fn select_tool(
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
             tooltype::ToolType::Claude // default value
+        }
+    }
+}
+
+pub fn select_multi_tool(
+    existing_tools: Option<Vec<tooltype::ToolType>>,
+    list_tools: Option<Vec<tooltype::ToolType>>,
+) -> Vec<tooltype::ToolType> {
+    let mut selector = multiselect("Pick a deployment type:");
+    let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
+    for tool in current_list_tools {
+        if existing_tools
+            .as_ref()
+            .is_some_and(|tools| tools.contains(&tool))
+        {
+            continue;
+        }
+        selector = selector.item(tool, tool.description(), "");
+    }
+    match selector.interact() {
+        Ok(selected) => {
+            println!(
+                "{} {}",
+                Blue.paint("✓ deployment selected:"),
+                selected
+                    .iter()
+                    .map(|t| t.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            selected
+        }
+        Err(error) => {
+            println!("{} {}", Red.paint("Failed to read input:"), error);
+            vec![tooltype::ToolType::Claude] // default value
         }
     }
 }

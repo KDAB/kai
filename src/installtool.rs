@@ -45,16 +45,18 @@ pub fn run(source_path: &Path, project_path: &Path, global: bool) {
                 };
             }
 
-            let tool_selected = utils::select_tool(None, None);
+            let tool_selected = utils::select_multi_tool(None, None);
 
-            let import_element = deploy::Context {
-                source_path: source_path.to_path_buf(),
-                tool_type: tool_selected,
-                element_selected,
-                project_path: project_path.to_path_buf(),
-            };
+            tool_selected.iter().for_each(|tool| {
+                let import_element = deploy::Context {
+                    source_path: source_path.to_path_buf(),
+                    tool_type: *tool,
+                    element_selected: element_selected.clone(),
+                    project_path: project_path.to_path_buf(),
+                };
+                import_element.deploy_elements_from_tool(global);
+            });
             println!("{}", Green.paint("Deploying Done."));
-            import_element.deploy_elements_from_tool(global);
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
