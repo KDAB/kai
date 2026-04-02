@@ -15,3 +15,13 @@ pub trait Selectable {
 pub trait Deployable {
     fn deploy(&self, destination_file_path: &std::path::Path, destination_path: &std::path::Path);
 }
+
+pub trait Displayable {
+    fn name(&self) -> &str;
+    fn type_name() -> &'static str;
+}
+
+pub trait SelectableItem: Clone + PartialEq + Eq + Displayable {
+    fn format_label(&self) -> String;
+    fn empty() -> Self;
+}

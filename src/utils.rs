@@ -20,7 +20,12 @@ use std::{
 };
 use walkdir::WalkDir;
 
-use crate::{config, repo::Repo, tooltype};
+use crate::{
+    config,
+    repo::Repo,
+    tooltype,
+    traits::{Displayable, SelectableItem},
+};
 
 // ---------------------------------------------------------------------------
 // Filesystem path completer for inquire prompts
@@ -502,4 +507,34 @@ pub fn copy_recursively(
         fs::copy(source, destination)?;
     }
     Ok(())
+}
+
+pub fn display_selected_items<T: Displayable>(items: &[T]) {
+    println!(
+        "{}",
+        Blue.paint(format!(
+            "✓ {} selected: {}",
+            T::type_name(),
+            items.iter().fold(String::new(), |acc, item| {
+                if acc.is_empty() {
+                    item.name().to_string()
+                } else {
+                    format!("{}, {}", acc, item.name())
+                }
+            })
+        ))
+    );
+}
+
+pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
+    let mut selector = multiselect(prompt);
+    for item in items {
+        selector = selector.item(item.clone(), item.format_label(), "");
+    }
+    selector = selector.item(T::empty(), "All of the above", "");
+    match selector.interact() {
+        Ok(selected) if selected.contains(&T::empty()) => Ok(items.to_vec()),
+        Ok(selected) => Ok(selected),
+        Err(error) => Err(error.to_string()),
+    }
 }

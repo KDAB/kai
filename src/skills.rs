@@ -7,10 +7,9 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::traits::{Deployable, Selectable};
+use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
 use crate::{deploytype::DeployType, utils};
 use ansi_term::Colour::{Blue, Red};
-use cliclack::multiselect;
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -62,29 +61,12 @@ impl Selectable for Skills {
                 );
                 debug!("{:?}", skills.list_skills);
 
-                let mut selector = multiselect("Which skills do you want to deploy:");
-                for skill in &skills.list_skills {
-                    selector = selector.item(
-                        skill.clone(),
-                        format!("{} ({})", skill.description, skill.name),
-                        "",
-                    );
-                }
-                match selector.interact() {
+                match utils::select_from_list(
+                    &skills.list_skills,
+                    "Which skills do you want to deploy:",
+                ) {
                     Ok(selected) => {
-                        println!(
-                            "{}",
-                            Blue.paint(format!(
-                                "✓ skills selected: {}",
-                                selected
-                                    .iter()
-                                    .fold(String::new(), |acc, s| if acc.is_empty() {
-                                        s.name.as_str().to_string()
-                                    } else {
-                                        format!("{}, {}", acc, s.name.as_str())
-                                    })
-                            ))
-                        );
+                        utils::display_selected_items(&selected);
                         Skills {
                             list_skills: selected,
                         }
@@ -161,6 +143,26 @@ pub struct Skill {
     pub sub_folder_name: String,
     pub description: String,
     pub skill_folder_path: std::path::PathBuf,
+}
+
+impl Displayable for Skill {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn type_name() -> &'static str {
+        "skills"
+    }
+}
+
+impl SelectableItem for Skill {
+    fn format_label(&self) -> String {
+        format!("{} ({})", self.description, self.name)
+    }
+
+    fn empty() -> Self {
+        Skill::new()
+    }
 }
 
 impl Skill {

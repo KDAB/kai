@@ -8,11 +8,10 @@
 **
 ****************************************************************************/
 
-use crate::traits::Selectable;
+use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
 use crate::utils;
-use crate::{deploytype::DeployType, traits::Deployable};
+use crate::deploytype::DeployType;
 use ansi_term::Colour::{Blue, Red};
-use cliclack::multiselect;
 use log::debug;
 use std::fs;
 use toml::Table;
@@ -49,29 +48,9 @@ impl Selectable for Commands {
                 );
                 debug!("{:?}", commands.list_commands);
 
-                let mut selector = multiselect("Which commands do you want to deploy:");
-                for command in &commands.list_commands {
-                    selector = selector.item(
-                        command.clone(),
-                        format!("{} ({})", command.description, command.name),
-                        "",
-                    );
-                }
-                match selector.interact() {
+                match utils::select_from_list(&commands.list_commands, "Which commands do you want to deploy:") {
                     Ok(selected) => {
-                        println!(
-                            "{}",
-                            Blue.paint(format!(
-                                "✓ commands selected: {}",
-                                selected
-                                    .iter()
-                                    .fold(String::new(), |acc, s| if acc.is_empty() {
-                                        s.name.as_str().to_string()
-                                    } else {
-                                        format!("{}, {}", acc, s.name.as_str())
-                                    })
-                            ))
-                        );
+                        utils::display_selected_items(&selected);
                         Commands {
                             list_commands: selected,
                         }
@@ -167,6 +146,26 @@ pub struct Command {
     pub description: String,
     #[allow(dead_code)]
     pub path: std::path::PathBuf,
+}
+
+impl Displayable for Command {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn type_name() -> &'static str {
+        "commands"
+    }
+}
+
+impl SelectableItem for Command {
+    fn format_label(&self) -> String {
+        format!("{} ({})", self.description, self.name)
+    }
+
+    fn empty() -> Self {
+        Command::new()
+    }
 }
 
 impl Command {

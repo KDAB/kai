@@ -10,11 +10,10 @@
 use crate::{
     deploytype::DeployType,
     skills::Skills,
-    traits::{Deployable, Selectable},
+    traits::{Deployable, Displayable, Selectable, SelectableItem},
     utils,
 };
 use ansi_term::Colour::{Blue, Red};
-use cliclack::multiselect;
 use log::debug;
 use serde::Deserialize;
 use std::fs;
@@ -78,39 +77,13 @@ impl Selectable for Agents {
                     agents.list_agents.len()
                 );
                 debug!("{:?}", agents.list_agents);
-                let mut selector = multiselect("Which agents do you want to deploy:");
-                for agent in &agents.list_agents {
-                    selector = selector.item(
-                        agent.clone(),
-                        format!(
-                            "{} ({}) [skill: {}]",
-                            agent.description,
-                            agent.name,
-                            agent
-                                .skills
-                                .as_ref()
-                                .map(|s| s
-                                    .list_skills
-                                    .iter()
-                                    .map(|skill| skill.name.as_str())
-                                    .collect::<Vec<_>>()
-                                    .join(", "))
-                                .unwrap_or_else(|| "No Skills".to_string())
-                        ),
-                        "",
-                    );
-                }
-                match selector.interact() {
+
+                match utils::select_from_list(
+                    &agents.list_agents,
+                    "Which agents do you want to deploy:",
+                ) {
                     Ok(selected) => {
-                        println!(
-                            "{} {}",
-                            Blue.paint("✓ agents selected:"),
-                            selected
-                                .iter()
-                                .map(|a| a.name.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        );
+                        utils::display_selected_items(&selected);
                         Agents {
                             list_agents: selected,
                         }
@@ -175,6 +148,39 @@ pub struct Agent {
     pub path: std::path::PathBuf,
     // Skills can be optional
     pub skills: Option<Skills>,
+}
+
+impl Displayable for Agent {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn type_name() -> &'static str {
+        "agents"
+    }
+}
+
+impl SelectableItem for Agent {
+    fn format_label(&self) -> String {
+        format!(
+            "{} ({}) [skill: {}]",
+            self.description,
+            self.name,
+            self.skills
+                .as_ref()
+                .map(|s| s
+                    .list_skills
+                    .iter()
+                    .map(|skill| skill.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "))
+                .unwrap_or_else(|| "No Skills".to_string())
+        )
+    }
+
+    fn empty() -> Self {
+        Agent::new()
+    }
 }
 
 impl Agent {
