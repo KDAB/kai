@@ -46,8 +46,11 @@ pub fn run(source_path: &Path, project_path: &Path, global: bool) {
             }
 
             let tool_selected = utils::select_multi_tool(None, None);
+            if tool_selected.is_err() {
+                return;
+            }
 
-            tool_selected.iter().for_each(|tool| {
+            tool_selected.unwrap().iter().for_each(|tool| {
                 let import_element = deploy::Context {
                     source_path: source_path.to_path_buf(),
                     tool_type: *tool,

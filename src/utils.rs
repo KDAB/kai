@@ -312,7 +312,7 @@ pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<t
 pub fn select_tool(
     existing_tools: Option<Vec<tooltype::ToolType>>,
     list_tools: Option<Vec<tooltype::ToolType>>,
-) -> tooltype::ToolType {
+) -> anyhow::Result<tooltype::ToolType> {
     let mut selector = select("Pick a deployment type:");
     let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
     for tool in current_list_tools {
@@ -331,11 +331,11 @@ pub fn select_tool(
                 Blue.paint("✓ deployment selected:"),
                 selected.as_str()
             );
-            selected
+            Ok(selected)
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
-            tooltype::ToolType::Claude // default value
+            Err(anyhow::anyhow!("Failed to read input: {}", error))
         }
     }
 }
@@ -343,7 +343,7 @@ pub fn select_tool(
 pub fn select_multi_tool(
     existing_tools: Option<Vec<tooltype::ToolType>>,
     list_tools: Option<Vec<tooltype::ToolType>>,
-) -> Vec<tooltype::ToolType> {
+) -> anyhow::Result<Vec<tooltype::ToolType>> {
     let mut selector = multiselect("Pick a deployment type:");
     let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
     for tool in current_list_tools {
@@ -366,11 +366,11 @@ pub fn select_multi_tool(
                     .collect::<Vec<_>>()
                     .join(", ")
             );
-            selected
+            Ok(selected)
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
-            vec![tooltype::ToolType::Claude] // default value
+            Err(anyhow::anyhow!("Failed to read input: {}", error))
         }
     }
 }

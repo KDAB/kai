@@ -44,20 +44,33 @@ fn convert_items(
 ) {
     // Define which tool do you will use
     let tool_from_selected = utils::select_tool(None, existing_tools.clone());
+    if tool_from_selected.is_err() {
+        return;
+    }
+
     println!(
         "{} {}",
         Blue.paint("✓ deployment to convert:"),
-        tool_from_selected.as_str()
+        tool_from_selected.as_ref().unwrap().as_str()
     );
 
     // Define to which tool you want to convert.
     let tool_to_selected = utils::select_tool(existing_tools, None);
+    if tool_to_selected.is_err() {
+        return;
+    }
+    let tool_to_selected = tool_to_selected.unwrap();
     println!(
         "{} {}",
         Blue.paint("✓ deployment selected:"),
         tool_to_selected.as_str()
     );
-    convert_to_new_tool(tool_from_selected, tool_to_selected, project_path, global);
+    convert_to_new_tool(
+        tool_from_selected.unwrap(),
+        tool_to_selected,
+        project_path,
+        global,
+    );
 }
 
 fn convert_to_new_tool(
