@@ -122,14 +122,14 @@ impl Autocomplete for FilePathCompleter {
 
 /// Prompt for a filesystem path with Tab-completion.
 /// Optionally pre-fill a default value.
-pub fn input_path(prompt: &str, default: Option<&str>) -> String {
+pub fn input_path(prompt: &str, default: Option<&str>) -> Result<String, anyhow::Error> {
     let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
     let result = if let Some(d) = default {
-        builder.with_default(d).prompt()
+        Ok(builder.with_default(d).prompt()?)
     } else {
-        builder.prompt()
+        Ok(builder.prompt()?)
     };
-    result.expect("Failed to read input")
+    result.map_err(|e: inquire::error::InquireError| anyhow::anyhow!(e))
 }
 
 // Add generated file which contains OUT_DIR info from build.rs
@@ -397,10 +397,17 @@ pub fn define_repository_folder(
         }
     };
 
-    let project_path: String =
-        input_path("Define repository folder:", Some(&result.to_string_lossy()));
+    let project_path = input_path("Define repository folder:", Some(&result.to_string_lossy()));
+    if project_path.is_err() {
+        println!(
+            "{} {}",
+            Red.paint("Failed to read repository folder path:"),
+            Red.paint(project_path.err().unwrap().to_string())
+        );
+        return;
+    }
 
-    let repository_path = std::path::PathBuf::from(project_path);
+    let repository_path = std::path::PathBuf::from(project_path.unwrap());
 
     if !check_folder_is_writable(&repository_path) {
         return;
@@ -463,7 +470,7 @@ pub enum InstallType {
     Global,
 }
 
-pub fn define_deployment_location() -> InstallType {
+pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
     select(
         Blue.paint("Do you want to deploy files into a project or globally into your HOME folder?")
             .to_string(),
@@ -479,7 +486,7 @@ pub fn define_deployment_location() -> InstallType {
         "Deploy files globally into your HOME folder.",
     )
     .interact()
-    .unwrap_or(InstallType::Local)
+    .map_err(|e| anyhow::anyhow!(e))
 }
 
 pub fn copy_recursively(

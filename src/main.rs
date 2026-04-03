@@ -140,26 +140,32 @@ fn main() {
         )
     {
         changerepositoriesfolder::run(current_config, &config_path);
-    } else if utils::define_deployment_location() == utils::InstallType::Global {
-        parse_commandline_and_process_global();
-    } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
-        parse_commandline_and_process(
-            &source_path,
-            &args,
-            current_config,
-            &config_path,
-            &project_path,
-            false,
-        )
+    } else if let Ok(install_type) = utils::define_deployment_location() {
+        if install_type == utils::InstallType::Global {
+            parse_commandline_and_process_global();
+        } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
+            parse_commandline_and_process(
+                &source_path,
+                &args,
+                current_config,
+                &config_path,
+                &project_path,
+                false,
+            )
+        }
     }
 }
-
 fn check_project_path(
     config_path: &Option<std::path::PathBuf>,
     current_config: &config::KaiConfig,
     args: &Cli,
 ) -> Option<std::path::PathBuf> {
     let project_path = extract_current_project_path(args, current_config.last_project_path.clone());
+    if project_path.is_err() {
+        return None;
+    }
+    let project_path = project_path.unwrap();
+
     match Path::new(&project_path).exists() {
         true => {
             println!(
@@ -238,7 +244,7 @@ fn parse_commandline_and_process(
 fn extract_current_project_path(
     args: &Cli,
     default_project_path: Option<std::path::PathBuf>,
-) -> std::path::PathBuf {
+) -> anyhow::Result<std::path::PathBuf> {
     // Use by default current path.
     let current_dir = env::current_dir().ok();
     let current_dir_str = current_dir
@@ -248,12 +254,17 @@ fn extract_current_project_path(
         default_project_path.unwrap_or_else(|| std::path::PathBuf::from(current_dir_str));
     match args.path.is_none() {
         true => {
-            let project_path: String = utils::input_path(
+            let project_path = utils::input_path(
                 "What is your project path?",
                 Some(&default_path.to_string_lossy()),
             );
-
-            default_path = project_path.into();
+            if project_path.is_err() {
+                return Err(anyhow::anyhow!(
+                    "Failed to read project path: {}",
+                    project_path.err().unwrap()
+                ));
+            }
+            default_path = project_path.unwrap().into();
         }
         false => {
             // Get value from command line.
@@ -261,7 +272,10 @@ fn extract_current_project_path(
         }
     }
     if !utils::check_folder_is_writable(&default_path) {
-        return std::path::PathBuf::new();
+        return Err(anyhow::anyhow!(
+            "Folder is not writable: {}",
+            default_path.display()
+        ));
     }
-    default_path
+    Ok(default_path)
 }
