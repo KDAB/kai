@@ -492,6 +492,7 @@ pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
 pub fn copy_recursively(
     source: &std::path::Path,
     destination: &std::path::Path,
+    type_name: &str,
 ) -> std::io::Result<()> {
     if source.is_dir() {
         create_dir_all(destination)?;
@@ -500,18 +501,19 @@ pub fn copy_recursively(
             let file_type = entry.file_type()?;
             let dest_path = destination.join(entry.file_name());
             debug!(
-                "Copying file skill {} to {}",
+                "Copying {} {} to {}",
+                type_name,
                 entry.path().display(),
                 dest_path.display()
             );
             if file_type.is_dir() {
-                copy_recursively(&entry.path(), &dest_path)?;
+                copy_recursively(&entry.path(), &dest_path, type_name)?;
             } else {
-                fs::copy(entry.path(), dest_path)?;
+                copy_file(&entry.path(), &dest_path, type_name)?;
             }
         }
     } else {
-        fs::copy(source, destination)?;
+        copy_file(source, destination, type_name)?;
     }
     Ok(())
 }
