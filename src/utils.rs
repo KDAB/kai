@@ -229,12 +229,12 @@ pub fn get_source_path(config_fallback: Option<&str>) -> std::path::PathBuf {
 }
 
 pub fn copy_file(
-    path: &std::path::PathBuf,
-    destination_path: &std::path::PathBuf,
+    path: &std::path::Path,
+    destination_path: &std::path::Path,
     type_name: &str,
 ) -> std::io::Result<()> {
     match fs::copy(path, destination_path) {
-        Ok(_f) => {
+        Ok(_) => {
             debug!("Copy of {type_name} {}", destination_path.display());
             Ok(())
         }
