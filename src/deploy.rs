@@ -149,6 +149,9 @@ impl Context {
                 .as_ref()
                 .unwrap()
                 .deploy(&dest_file, destination_path);
+            if self.tool_type == ToolType::Gemini {
+                utils::adapt_agents_for_gemini(&dest_file);
+            }
         }
         if self.element_selected.commands.is_some()
             && let Some(dest_file) =

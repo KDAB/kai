@@ -15,21 +15,12 @@ use crate::{
 };
 use ansi_term::Colour::{Blue, Red};
 use log::debug;
-use serde::Deserialize;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agents {
     pub list_agents: Vec<Agent>,
-}
-
-#[derive(Deserialize, Debug)]
-struct HeaderInfo {
-    description: String,
-    // Skills can be optional
-    skills: Option<Vec<String>>,
-    name: String,
 }
 
 impl Deployable for Agents {
@@ -241,7 +232,7 @@ impl Agent {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
-        let result = YamlFrontMatter::parse::<HeaderInfo>(&content)
+        let result = YamlFrontMatter::parse::<utils::AgentFrontMatter>(&content)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         debug!("Parsed YAML front matter: {:?}", result.metadata);

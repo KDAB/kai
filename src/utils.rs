@@ -12,6 +12,7 @@ use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
+use serde::Deserialize;
 use std::{
     env,
     fs::{self, create_dir_all},
@@ -19,9 +20,11 @@ use std::{
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
+use yaml_front_matter::YamlFrontMatter;
 
 use crate::{
     config,
+    deploytype::DeployType,
     repo::Repo,
     tooltype,
     traits::{Displayable, SelectableItem},
@@ -235,6 +238,40 @@ pub fn copy_file(
 ) -> std::io::Result<()> {
     match fs::copy(path, destination_path) {
         Ok(_) => {
+            debug!("Copy of {type_name} {}", destination_path.display());
+            Ok(())
+        }
+        Err(err) => {
+            println!(
+                "{} {type_name} {err} to {}",
+                Red.paint("Impossible to copy"),
+                destination_path.display()
+            );
+            Err(err)
+        }
+    }
+}
+
+pub fn copy_file_with_transform(
+    path: &std::path::Path,
+    destination_path: &std::path::Path,
+    type_name: &str,
+    transform: Option<&dyn Fn(&str) -> String>,
+) -> std::io::Result<()> {
+    let result = if let Some(transform_fn) = transform {
+        let content = fs::read_to_string(path).map_err(|e| {
+            std::io::Error::new(
+                e.kind(),
+                format!("{}: failed to read as UTF-8: {e}", path.display()),
+            )
+        })?;
+        let transformed = transform_fn(&content);
+        fs::write(destination_path, transformed)
+    } else {
+        fs::copy(path, destination_path).map(|_| ())
+    };
+    match result {
+        Ok(()) => {
             debug!("Copy of {type_name} {}", destination_path.display());
             Ok(())
         }
@@ -516,6 +553,181 @@ pub fn copy_recursively(
         copy_file(source, destination, type_name)?;
     }
     Ok(())
+}
+
+/// Slugify a string: lowercase, replace non-alphanumeric chars with hyphens,
+/// and collapse runs of hyphens (including leading/trailing) into one.
+fn slugify(s: &str) -> String {
+    let slug: String = s
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    slug.split('-')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// Parsed agent/skill frontmatter metadata.
+#[derive(Deserialize, Debug)]
+pub(crate) struct AgentFrontMatter {
+    pub name: String,
+    pub description: String,
+    #[serde(default)]
+    pub skills: Option<Vec<String>>,
+}
+
+/// Transform agent frontmatter for Gemini compatibility:
+/// - Slugify the `name` field
+/// - Remove unrecognized keys (`skills`)
+pub fn transform_frontmatter_for_gemini(content: &str) -> String {
+    let document = match YamlFrontMatter::parse::<AgentFrontMatter>(content) {
+        Ok(doc) => doc,
+        Err(e) => {
+            debug!("Failed to parse agent frontmatter: {e}");
+            return content.to_string();
+        }
+    };
+
+    let slugified_name = slugify(&document.metadata.name);
+
+    let mut output = format!(
+        "---\nname: {slugified_name}\ndescription: {}\n---\n{}",
+        document.metadata.description, document.content
+    );
+    if content.ends_with('\n') && !output.ends_with('\n') {
+        output.push('\n');
+    }
+    output
+}
+
+/// Post-process deployed agent files in a directory for Gemini compatibility.
+pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
+    let Ok(entries) = fs::read_dir(dest_agents_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file() {
+            if let Ok(content) = fs::read_to_string(&path) {
+                let transformed = transform_frontmatter_for_gemini(&content);
+                if transformed != content {
+                    debug!("Adapting agent for Gemini: {}", path.display());
+                    if let Err(err) = fs::write(&path, &transformed) {
+                        debug!("Failed to write adapted agent {}: {err}", path.display());
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether this tool/path combination requires Gemini agent adaptation.
+pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> bool {
+    *tool == tooltype::ToolType::Gemini && path.starts_with(DeployType::Agent.path_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_slugify_spaces_and_caps() {
+        assert_eq!(slugify("Code Review Strict"), "code-review-strict");
+    }
+
+    #[test]
+    fn test_slugify_already_slug() {
+        assert_eq!(slugify("code-review-strict"), "code-review-strict");
+    }
+
+    #[test]
+    fn test_transform_frontmatter_slugifies_name_and_strips_skills() {
+        let input = "\
+---
+name: 'Code Review Strict'
+description: Highly critical style review for code changes
+skills: [review-cpp, review-qt, review-rust]
+---
+
+# Body content
+";
+        let expected = "\
+---
+name: code-review-strict
+description: Highly critical style review for code changes
+---
+
+# Body content
+";
+        assert_eq!(transform_frontmatter_for_gemini(input), expected);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_no_skills_key() {
+        let input = "\
+---
+name: 'My Agent'
+description: A simple agent
+---
+
+# Body
+";
+        let expected = "\
+---
+name: my-agent
+description: A simple agent
+---
+
+# Body
+";
+        assert_eq!(transform_frontmatter_for_gemini(input), expected);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_already_valid() {
+        let input = "\
+---
+name: my-agent
+description: A simple agent
+---
+
+# Body
+";
+        assert_eq!(transform_frontmatter_for_gemini(input), input);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_multiline_skills() {
+        let input = "\
+---
+name: 'Code Review Strict'
+description: A review agent
+skills:
+  - review-cpp
+  - review-qt
+---
+
+# Body
+";
+        let expected = "\
+---
+name: code-review-strict
+description: A review agent
+---
+
+# Body
+";
+        assert_eq!(transform_frontmatter_for_gemini(input), expected);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_no_frontmatter() {
+        let input = "# Just a markdown file\nNo frontmatter here.\n";
+        let result = transform_frontmatter_for_gemini(input);
+        assert_eq!(result, input);
+    }
 }
 
 pub fn display_selected_items<T: Displayable>(items: &[T]) {

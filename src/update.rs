@@ -16,7 +16,7 @@ use crate::{
 };
 use ansi_term::Colour::{Green, Red};
 use log::debug;
-use std::{collections::HashMap, fs};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct UpdateContext {
@@ -138,7 +138,19 @@ impl Update {
                         original_path.display()
                     );
                 } else {
-                    match fs::copy(original_path, tool_path.join(file)) {
+                    let dest = tool_path.join(file);
+                    let transform: Option<&dyn Fn(&str) -> String> =
+                        if utils::is_gemini_agent(tool, file) {
+                            Some(&utils::transform_frontmatter_for_gemini)
+                        } else {
+                            None
+                        };
+                    match utils::copy_file_with_transform(
+                        &original_path,
+                        &dest,
+                        "file",
+                        transform,
+                    ) {
                         Ok(_) => debug!("File {} updated successfully", file.display()),
                         Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                     };

@@ -25,12 +25,6 @@ impl Default for Skills {
     }
 }
 
-#[derive(Deserialize, Debug)]
-struct HeaderInfo {
-    description: String,
-    name: String,
-}
-
 impl Deployable for Skills {
     fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
         self.list_skills.iter().for_each(|skill| {
@@ -129,7 +123,7 @@ impl Skills {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
-        let result = YamlFrontMatter::parse::<HeaderInfo>(&content)
+        let result = YamlFrontMatter::parse::<utils::AgentFrontMatter>(&content)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         debug!("Parsed YAML front matter: {:?}", result.metadata);
