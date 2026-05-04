@@ -609,14 +609,12 @@ pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_file() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                let transformed = transform_frontmatter_for_gemini(&content);
-                if transformed != content {
-                    debug!("Adapting agent for Gemini: {}", path.display());
-                    if let Err(err) = fs::write(&path, &transformed) {
-                        debug!("Failed to write adapted agent {}: {err}", path.display());
-                    }
+        if path.is_file() && let Ok(content) = fs::read_to_string(&path) {
+            let transformed = transform_frontmatter_for_gemini(&content);
+            if transformed != content {
+                debug!("Adapting agent for Gemini: {}", path.display());
+                if let Err(err) = fs::write(&path, &transformed) {
+                    debug!("Failed to write adapted agent {}: {err}", path.display());
                 }
             }
         }
@@ -626,6 +624,36 @@ pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
 /// Whether this tool/path combination requires Gemini agent adaptation.
 pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> bool {
     *tool == tooltype::ToolType::Gemini && path.starts_with(DeployType::Agent.path_str())
+}
+
+pub fn display_selected_items<T: Displayable>(items: &[T]) {
+    println!(
+        "{}",
+        Blue.paint(format!(
+            "✓ {} selected: {}",
+            T::type_name(),
+            items.iter().fold(String::new(), |acc, item| {
+                if acc.is_empty() {
+                    item.name().to_string()
+                } else {
+                    format!("{}, {}", acc, item.name())
+                }
+            })
+        ))
+    );
+}
+
+pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
+    let mut selector = multiselect(prompt);
+    for item in items {
+        selector = selector.item(item.clone(), item.format_label(), "");
+    }
+    selector = selector.item(T::empty(), "All of the above", "");
+    match selector.interact() {
+        Ok(selected) if selected.contains(&T::empty()) => Ok(items.to_vec()),
+        Ok(selected) => Ok(selected),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -727,35 +755,5 @@ description: A review agent
         let input = "# Just a markdown file\nNo frontmatter here.\n";
         let result = transform_frontmatter_for_gemini(input);
         assert_eq!(result, input);
-    }
-}
-
-pub fn display_selected_items<T: Displayable>(items: &[T]) {
-    println!(
-        "{}",
-        Blue.paint(format!(
-            "✓ {} selected: {}",
-            T::type_name(),
-            items.iter().fold(String::new(), |acc, item| {
-                if acc.is_empty() {
-                    item.name().to_string()
-                } else {
-                    format!("{}, {}", acc, item.name())
-                }
-            })
-        ))
-    );
-}
-
-pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
-    let mut selector = multiselect(prompt);
-    for item in items {
-        selector = selector.item(item.clone(), item.format_label(), "");
-    }
-    selector = selector.item(T::empty(), "All of the above", "");
-    match selector.interact() {
-        Ok(selected) if selected.contains(&T::empty()) => Ok(items.to_vec()),
-        Ok(selected) => Ok(selected),
-        Err(error) => Err(error.to_string()),
     }
 }
