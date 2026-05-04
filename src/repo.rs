@@ -31,16 +31,24 @@ impl Repo {
         );
         match Repository::clone(self.url.as_str(), &self.path) {
             Ok(_) => Ok(()),
-            Err(e) => panic!("failed to clone: {e}"),
+            Err(e) => Err(std::io::Error::other(format!(
+                "Failed to clone repository: {}",
+                e
+            ))),
         }
     }
 
     #[allow(dead_code)]
     pub fn update_repository(&self) -> std::io::Result<()> {
-        let repo = Repository::open(&self.path).expect("Failed to open repository");
-        let mut remote = repo.find_remote("origin").expect("Failed to find remote");
+        let repo = Repository::open(&self.path)
+            .map_err(|e| std::io::Error::other(format!("Failed to open repository: {}", e)))?;
+        let mut remote = repo
+            .find_remote("origin")
+            .map_err(|e| std::io::Error::other(format!("Failed to find remote: {}", e)))?;
         // Make sure that "main" branch exists before fetching
-        let branches = repo.branches(None).expect("Failed to list branches");
+        let branches = repo
+            .branches(None)
+            .map_err(|e| std::io::Error::other(format!("Failed to list branches: {}", e)))?;
         let main_branch_exists = branches
             .filter_map(|b| b.ok())
             .any(|(branch, _)| branch.name().unwrap_or(None) == Some("main"));
@@ -54,7 +62,7 @@ impl Repo {
         }
         remote
             .fetch(&["main"], None, None)
-            .expect("Failed to fetch");
+            .map_err(|e| std::io::Error::other(format!("Failed to fetch: {}", e)))?;
         Ok(())
     }
 }

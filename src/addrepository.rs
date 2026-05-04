@@ -52,7 +52,15 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, ur
 
         let spinner = spinner();
         spinner.start("Installing...");
-        repo.clone_repository().expect("Failed to clone repository");
+        if let Err(error) = repo.clone_repository() {
+            spinner.stop("Installation failed");
+            println!(
+                "{} {}",
+                Red.paint("Failed to clone repository:"),
+                Red.paint(error.to_string())
+            );
+            return;
+        }
         spinner.stop("Installation complete");
         list_repositories.push(repo);
         let updated_config = config::KaiConfig {
