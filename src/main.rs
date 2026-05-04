@@ -68,28 +68,6 @@ fn main() {
             .paint(format!("{}", source_path.display()))
     );
 
-    if current_config.repositories_folder.is_none()
-        || current_config
-            .repositories_folder
-            .as_ref()
-            .unwrap()
-            .as_os_str()
-            .is_empty()
-    {
-        utils::define_repository_folder(current_config, &config_path);
-    } else {
-        println!(
-            "{} {}",
-            Blue.paint("✓ Repositories folder:"),
-            Purple.italic().paint(
-                current_config
-                    .repositories_folder
-                    .as_ref()
-                    .map_or("".to_string(), |p| p.display().to_string())
-            )
-        );
-    }
-
     // Parse command line.
     let args = Cli::parse();
 
@@ -206,6 +184,28 @@ fn parse_commandline_and_process(
     project_path: &std::path::PathBuf,
     global: bool,
 ) {
+    if current_config.repositories_folder.is_none()
+        || current_config
+            .repositories_folder
+            .as_ref()
+            .unwrap()
+            .as_os_str()
+            .is_empty()
+    {
+        utils::define_repository_folder(current_config, config_path);
+    } else {
+        println!(
+            "{} {}",
+            Blue.paint("✓ Repositories folder:"),
+            Purple.italic().paint(
+                current_config
+                    .repositories_folder
+                    .as_ref()
+                    .map_or("".to_string(), |p| p.display().to_string())
+            )
+        );
+    }
+
     match &args.command {
         Some(commandlineoptions::Commands::Remove {}) => {
             removetool::run(project_path, global);
