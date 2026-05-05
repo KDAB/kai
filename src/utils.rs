@@ -509,19 +509,11 @@ pub enum InstallType {
 
 pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
     select(
-        Blue.paint("Do you want to deploy files into a project or globally into your HOME folder?")
+        Blue.paint("Local or global in your HOME folder?")
             .to_string(),
     )
-    .item(
-        InstallType::Local,
-        "Local (project)",
-        "Deploy files into a project folder.",
-    )
-    .item(
-        InstallType::Global,
-        "Global (HOME)",
-        "Deploy files globally into your HOME folder.",
-    )
+    .item(InstallType::Local, "Local (project)", "Project folder")
+    .item(InstallType::Global, "Global (HOME)", "HOME folder")
     .interact()
     .map_err(|e| anyhow::anyhow!(e))
 }
@@ -609,7 +601,9 @@ pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_file() && let Ok(content) = fs::read_to_string(&path) {
+        if path.is_file()
+            && let Ok(content) = fs::read_to_string(&path)
+        {
             let transformed = transform_frontmatter_for_gemini(&content);
             if transformed != content {
                 debug!("Adapting agent for Gemini: {}", path.display());
