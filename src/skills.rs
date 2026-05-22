@@ -160,7 +160,6 @@ impl SelectableItem for Skill {
 }
 
 impl Skill {
-    #[allow(dead_code)]
     pub fn new() -> Self {
         Skill {
             name: String::default(),
@@ -175,14 +174,16 @@ impl Deployable for Skill {
     fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
         let mut dest_folder = std::path::PathBuf::from(destination_file_path);
         dest_folder.push(&self.sub_folder_name);
-        utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill").unwrap_or_else(|err| {
-            println!(
-                "{} {} {}",
-                Red.paint("Impossible to copy skill folder for skill"),
-                self.name,
-                err
-            );
-        });
+        utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill").unwrap_or_else(
+            |err| {
+                println!(
+                    "{} {} {}",
+                    Red.paint("Impossible to copy skill folder for skill"),
+                    self.name,
+                    err
+                );
+            },
+        );
     }
 }
 

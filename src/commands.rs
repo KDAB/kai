@@ -8,9 +8,9 @@
 **
 ****************************************************************************/
 
+use crate::deploytype::DeployType;
 use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
 use crate::utils;
-use crate::deploytype::DeployType;
 use ansi_term::Colour::{Blue, Red};
 use log::debug;
 use std::fs;
@@ -48,7 +48,10 @@ impl Selectable for Commands {
                 );
                 debug!("{:?}", commands.list_commands);
 
-                match utils::select_from_list(&commands.list_commands, "Which commands do you want to deploy:") {
+                match utils::select_from_list(
+                    &commands.list_commands,
+                    "Which commands do you want to deploy:",
+                ) {
                     Ok(selected) => {
                         utils::display_selected_items(&selected);
                         Commands {
@@ -144,7 +147,6 @@ impl Commands {
 pub struct Command {
     pub name: String,
     pub description: String,
-    #[allow(dead_code)]
     pub path: std::path::PathBuf,
 }
 
@@ -169,7 +171,6 @@ impl SelectableItem for Command {
 }
 
 impl Command {
-    #[allow(dead_code)]
     pub fn new() -> Self {
         Command {
             name: String::default(),

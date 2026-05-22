@@ -153,7 +153,7 @@ impl Update {
                             if utils::is_codex_agent(tool, file) {
                                 utils::adapt_agents_for_codex(dest.parent().unwrap_or(&dest));
                             }
-                        }
+                        },
                         Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                     };
                 }
