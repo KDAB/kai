@@ -24,13 +24,7 @@ pub fn run(project_path: &std::path::Path, global: bool) {
             "{}",
             Blue.paint(format!(
                 "Existing deployments found: {}.",
-                existing_tools
-                    .iter()
-                    .fold(String::new(), |acc, s| if acc.is_empty() {
-                        s.as_str().to_string()
-                    } else {
-                        format!("{}, {}", acc, s.as_str())
-                    })
+                utils::join_info_tool_type(existing_tools.clone())
             ))
         );
     }

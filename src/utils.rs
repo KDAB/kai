@@ -422,6 +422,16 @@ pub fn select_tool(
     }
 }
 
+pub fn join_info_tool_type(list_tools: Vec<tooltype::ToolType>) -> String {
+    list_tools.iter().fold(String::new(), |acc, s| {
+        if acc.is_empty() {
+            s.as_str().to_string()
+        } else {
+            format!("{}, {}", acc, s.as_str())
+        }
+    })
+}
+
 pub fn select_multi_tool(
     existing_tools: Option<Vec<tooltype::ToolType>>,
     list_tools: Option<Vec<tooltype::ToolType>>,

@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::{confirm, select};
+use cliclack::{confirm, multiselect};
 
 use crate::utils;
 
@@ -24,13 +24,7 @@ pub fn run(project_path: &std::path::PathBuf, global: bool) {
     println!(
         "{} {}.",
         Blue.paint("Existing tools found:"),
-        existing_tools
-            .iter()
-            .fold(String::new(), |acc, s| if acc.is_empty() {
-                s.as_str().to_string()
-            } else {
-                format!("{}, {}", acc, s.as_str())
-            })
+        utils::join_info_tool_type(existing_tools.clone())
     );
     utils::list_installed_deployments(project_path, global);
     let should_continue = confirm(Blue.paint("Do you want removing these tools?").to_string())
@@ -41,30 +35,40 @@ pub fn run(project_path: &std::path::PathBuf, global: bool) {
         return;
     }
 
-    let mut selector = select("Pick a tool type:");
+    let mut selector = multiselect("Pick a tool type:");
     for tool in existing_tools {
         selector = selector.item(tool, tool.description(), "");
     }
     match selector.interact() {
         Ok(selected) => {
-            println!("{} {}", Blue.paint("✓ tool selected:"), selected.as_str());
-            let mut tool_path = std::path::PathBuf::from(&project_path);
-            tool_path.push(selected.tool_path(global));
-            if tool_path.exists() {
-                match std::fs::remove_dir_all(&tool_path) {
-                    Ok(_) => {
-                        println!("{} {}", Green.paint("✓ tool removed:"), selected.as_str());
+            println!(
+                "{} {}",
+                Blue.paint("✓ tool selected:"),
+                utils::join_info_tool_type(selected.clone())
+            );
+            for deploy_type in selected {
+                let mut tool_path = std::path::PathBuf::from(&project_path);
+                tool_path.push(deploy_type.tool_path(global));
+                if tool_path.exists() {
+                    match std::fs::remove_dir_all(&tool_path) {
+                        Ok(_) => {
+                            println!(
+                                "{} {}",
+                                Green.paint("✓ tool removed:"),
+                                deploy_type.as_str()
+                            );
+                        }
+                        Err(err) => {
+                            println!("{} {}", Red.paint("Error removing tool directory:"), err);
+                        }
                     }
-                    Err(err) => {
-                        println!("{} {}", Red.paint("Error removing tool directory:"), err);
-                    }
+                } else {
+                    println!(
+                        "{} {}",
+                        Red.paint("Tool path does not exist:"),
+                        tool_path.display()
+                    );
                 }
-            } else {
-                println!(
-                    "{} {}",
-                    Red.paint("Tool path does not exist:"),
-                    tool_path.display()
-                );
             }
         }
         Err(error) => {
