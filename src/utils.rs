@@ -12,7 +12,7 @@ use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     env,
     fs::{self, create_dir_all},
@@ -397,6 +397,7 @@ pub fn select_tool(
         }
         let hint = match tool {
             tooltype::ToolType::OpenCode => "deploys to .claude/ — works with both OpenCode & Claude CLI",
+            tooltype::ToolType::Codex => "agents converted to TOML format, commands not supported",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -432,6 +433,7 @@ pub fn select_multi_tool(
         }
         let hint = match tool {
             tooltype::ToolType::OpenCode => "deploys to .claude/ — works with both OpenCode & Claude CLI",
+            tooltype::ToolType::Codex => "agents converted to TOML format, commands not supported",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -659,6 +661,74 @@ pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> boo
     *tool == tooltype::ToolType::Gemini && path.starts_with(DeployType::Agent.path_str())
 }
 
+/// Convert an agent markdown file (YAML frontmatter + body) to a Codex TOML agent file.
+/// Codex agents are TOML files with name, description, and developer_instructions keys.
+fn transform_agent_for_codex(content: &str) -> String {
+    #[derive(Serialize)]
+    struct CodexAgent<'a> {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        description: Option<&'a str>,
+        developer_instructions: &'a str,
+    }
+
+    let document = match YamlFrontMatter::parse::<AgentFrontMatter>(content) {
+        Ok(doc) => doc,
+        Err(e) => {
+            debug!("Failed to parse agent frontmatter for Codex: {e}");
+            return toml::to_string(&CodexAgent {
+                name: None,
+                description: None,
+                developer_instructions: content,
+            })
+            .expect("serializing strings to TOML cannot fail");
+        }
+    };
+
+    let slugified_name = slugify(&document.metadata.name);
+    toml::to_string(&CodexAgent {
+        name: Some(&slugified_name),
+        description: Some(&document.metadata.description),
+        developer_instructions: document.content.trim(),
+    })
+    .expect("serializing strings to TOML cannot fail")
+}
+
+/// Post-process deployed agent files in a directory for Codex compatibility:
+/// converts each .md agent to a .toml file and removes the original .md file.
+pub fn adapt_agents_for_codex(dest_agents_dir: &std::path::Path) {
+    let Ok(entries) = fs::read_dir(dest_agents_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_file()
+            && path.extension().is_some_and(|ext| ext == "md")
+            && let Ok(content) = fs::read_to_string(&path)
+        {
+            let transformed = transform_agent_for_codex(&content);
+            let mut toml_path = path.clone();
+            toml_path.set_extension("toml");
+            debug!(
+                "Converting agent to Codex format: {} -> {}",
+                path.display(),
+                toml_path.display()
+            );
+            if let Err(err) = fs::write(&toml_path, &transformed) {
+                debug!("Failed to write Codex agent {}: {err}", toml_path.display());
+            } else {
+                let _ = fs::remove_file(&path);
+            }
+        }
+    }
+}
+
+/// Whether this tool/path combination requires Codex agent adaptation.
+pub fn is_codex_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> bool {
+    *tool == tooltype::ToolType::Codex && path.starts_with(DeployType::Agent.path_str())
+}
+
 pub fn display_selected_items<T: Displayable>(items: &[T]) {
     println!(
         "{}",
@@ -810,5 +880,62 @@ description: A review agent
             .is_symlink());
         assert_eq!(fs::read_to_string(destination).unwrap(), "new content");
         assert!(!old_target.exists());
+    }
+
+    #[test]
+    fn test_transform_agent_for_codex() {
+        let input = "\
+---
+name: 'Code Review Strict'
+description: Highly critical style review for code changes
+skills: [review-cpp, review-qt, review-rust]
+---
+
+# Body content
+";
+        let result = transform_agent_for_codex(input);
+        let parsed: toml::Value = toml::from_str(&result).unwrap();
+        assert_eq!(parsed["name"].as_str(), Some("code-review-strict"));
+        assert_eq!(
+            parsed["description"].as_str(),
+            Some("Highly critical style review for code changes")
+        );
+        assert_eq!(
+            parsed["developer_instructions"].as_str(),
+            Some("# Body content")
+        );
+    }
+
+    #[test]
+    fn test_transform_agent_for_codex_escapes_all_toml_string_characters() {
+        let input = r#"---
+name: Escape Test
+description: |-
+  Windows path C:\repo
+  second "line"
+---
+
+Keep C:\repo and \t literal.
+Triple quotes: """
+"#;
+        let result = transform_agent_for_codex(input);
+        let parsed: toml::Value = toml::from_str(&result).unwrap();
+
+        assert_eq!(
+            parsed["description"].as_str(),
+            Some("Windows path C:\\repo\nsecond \"line\"")
+        );
+        assert_eq!(
+            parsed["developer_instructions"].as_str(),
+            Some("Keep C:\\repo and \\t literal.\nTriple quotes: \"\"\"")
+        );
+    }
+
+    #[test]
+    fn test_transform_agent_for_codex_no_frontmatter() {
+        let input = "# Just a markdown file\nNo frontmatter here.\n";
+        let result = transform_agent_for_codex(input);
+        let parsed: toml::Value = toml::from_str(&result).unwrap();
+        assert_eq!(parsed["developer_instructions"].as_str(), Some(input));
     }
 }

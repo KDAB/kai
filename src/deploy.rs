@@ -152,8 +152,13 @@ impl Context {
             if self.tool_type == ToolType::Gemini {
                 utils::adapt_agents_for_gemini(&dest_file);
             }
+            if self.tool_type == ToolType::Codex {
+                utils::adapt_agents_for_codex(&dest_file);
+            }
         }
+        // Codex CLI does not support custom slash commands — skip command deployment.
         if self.element_selected.commands.is_some()
+            && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
                 Context::get_destination_folder(destination_path, DeployType::Command)
         {
