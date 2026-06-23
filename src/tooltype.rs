@@ -12,6 +12,7 @@ pub enum ToolType {
     Claude,
     Gemini,
     Copilot,
+    OpenCode,
 }
 
 impl ToolType {
@@ -26,6 +27,7 @@ impl ToolType {
                     ".github"
                 }
             }
+            ToolType::OpenCode => ".claude",
         }
     }
 
@@ -34,6 +36,7 @@ impl ToolType {
             ToolType::Claude => "claude",
             ToolType::Gemini => "gemini",
             ToolType::Copilot => "copilot",
+            ToolType::OpenCode => "opencode",
         }
     }
 
@@ -42,11 +45,17 @@ impl ToolType {
             ToolType::Claude => "Claude CLI",
             ToolType::Gemini => "Gemini CLI",
             ToolType::Copilot => "GitHub Copilot",
+            ToolType::OpenCode => "OpenCode (Claude Code-compatible)",
         }
     }
 
     pub fn all() -> &'static [ToolType] {
-        &[ToolType::Claude, ToolType::Gemini, ToolType::Copilot]
+        &[
+            ToolType::Claude,
+            ToolType::Gemini,
+            ToolType::Copilot,
+            ToolType::OpenCode,
+        ]
     }
 }
 
@@ -60,6 +69,8 @@ mod tests {
         assert_eq!(tooltype::ToolType::Gemini.tool_path(false), ".gemini");
         assert_eq!(tooltype::ToolType::Copilot.tool_path(false), ".github");
         assert_eq!(tooltype::ToolType::Copilot.tool_path(true), ".copilot");
+        assert_eq!(tooltype::ToolType::OpenCode.tool_path(false), ".claude");
+        assert_eq!(tooltype::ToolType::OpenCode.tool_path(true), ".claude");
     }
 
     #[test]
@@ -67,5 +78,6 @@ mod tests {
         assert_eq!(tooltype::ToolType::Claude.as_str(), "claude");
         assert_eq!(tooltype::ToolType::Gemini.as_str(), "gemini");
         assert_eq!(tooltype::ToolType::Copilot.as_str(), "copilot");
+        assert_eq!(tooltype::ToolType::OpenCode.as_str(), "opencode");
     }
 }

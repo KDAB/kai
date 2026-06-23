@@ -300,11 +300,23 @@ pub fn copy_file_with_transform(
 
 pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
+    let mut seen_paths: std::collections::HashSet<std::path::PathBuf> =
+        std::collections::HashSet::new();
     for tool in tooltype::ToolType::all() {
         let mut tool_path = project_path.to_path_buf();
         tool_path.push(tool.tool_path(global));
         if tool_path.exists() {
+            if !seen_paths.insert(tool_path.clone()) {
+                continue;
+            }
             println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+            // If .claude exists and this is OpenCode, also mention Claude
+            if *tool == tooltype::ToolType::OpenCode {
+                println!(
+                    "  {}",
+                    Green.paint("Note: deploys to .claude/ — works with both OpenCode and Claude CLI")
+                );
+            }
 
             get_files_in_directory(&tool_path)
                 .unwrap_or_else(|err| {
@@ -353,11 +365,18 @@ pub fn copy_item_files(
 
 pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<tooltype::ToolType> {
     let mut existing_tools = Vec::new();
+    let mut seen_paths: std::collections::HashSet<std::path::PathBuf> =
+        std::collections::HashSet::new();
     for tool in tooltype::ToolType::all() {
         let mut destination_path = std::path::PathBuf::from(project_path);
         destination_path.push(tool.tool_path(global));
         if destination_path.exists() {
-            existing_tools.push(*tool);
+            if seen_paths.insert(destination_path) {
+                // Path newly seen — first tool in all() that matches it
+                existing_tools.push(*tool);
+            }
+            // If the path was already seen (e.g., .claude shared by Claude and OpenCode),
+            // skip to avoid duplicate entries for the same directory.
         }
     }
     existing_tools
@@ -376,7 +395,11 @@ pub fn select_tool(
         {
             continue;
         }
-        selector = selector.item(tool, tool.description(), "");
+        let hint = match tool {
+            tooltype::ToolType::OpenCode => "deploys to .claude/ — works with both OpenCode & Claude CLI",
+            _ => "",
+        };
+        selector = selector.item(tool, tool.description(), hint);
     }
     match selector.interact() {
         Ok(selected) => {
@@ -407,7 +430,11 @@ pub fn select_multi_tool(
         {
             continue;
         }
-        selector = selector.item(tool, tool.description(), "");
+        let hint = match tool {
+            tooltype::ToolType::OpenCode => "deploys to .claude/ — works with both OpenCode & Claude CLI",
+            _ => "",
+        };
+        selector = selector.item(tool, tool.description(), hint);
     }
     match selector.interact() {
         Ok(selected) => {
