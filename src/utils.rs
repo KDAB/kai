@@ -236,6 +236,7 @@ pub fn copy_file(
     destination_path: &std::path::Path,
     type_name: &str,
 ) -> std::io::Result<()> {
+    remove_destination_symlink(destination_path)?;
     match fs::copy(path, destination_path) {
         Ok(_) => {
             debug!("Copy of {type_name} {}", destination_path.display());
@@ -249,6 +250,15 @@ pub fn copy_file(
             );
             Err(err)
         }
+    }
+}
+
+fn remove_destination_symlink(path: &std::path::Path) -> std::io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => fs::remove_file(path),
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
     }
 }
 
@@ -266,8 +276,10 @@ pub fn copy_file_with_transform(
             )
         })?;
         let transformed = transform_fn(&content);
+        remove_destination_symlink(destination_path)?;
         fs::write(destination_path, transformed)
     } else {
+        remove_destination_symlink(destination_path)?;
         fs::copy(path, destination_path).map(|_| ())
     };
     match result {
@@ -749,5 +761,27 @@ description: A review agent
         let input = "# Just a markdown file\nNo frontmatter here.\n";
         let result = transform_frontmatter_for_gemini(input);
         assert_eq!(result, input);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_copy_file_replaces_destination_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source.md");
+        let old_target = temp.path().join("missing.md");
+        let destination = temp.path().join("destination.md");
+        fs::write(&source, "new content").unwrap();
+        symlink(&old_target, &destination).unwrap();
+
+        copy_file(&source, &destination, "test file").unwrap();
+
+        assert!(!fs::symlink_metadata(&destination)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read_to_string(destination).unwrap(), "new content");
+        assert!(!old_target.exists());
     }
 }
