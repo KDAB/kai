@@ -20,7 +20,11 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
     for repo in list_repositories.as_ref().unwrap() {
-        selector = selector.item(repo, repo.url.as_str(), "");
+        selector = selector.item(
+            repo,
+            repo.name.as_ref().map_or("", |name| name.as_str()),
+            repo.url.as_str(),
+        );
     }
 
     match selector.interact() {
