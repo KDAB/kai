@@ -20,6 +20,14 @@ To build the project, run:
 cargo b
 ```
 
+## How to install kai
+
+To install the project in ~/.cargo/bin
+
+```bash
+cargo install --path .
+```
+
 ## Kai: Source Directory Setup
 
 ### Directory Location
