@@ -9,7 +9,7 @@
  ****************************************************************************/
 use crate::config;
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
+use cliclack::{confirm, multiselect};
 use std::path::PathBuf;
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
@@ -19,12 +19,22 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         return;
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
+    let should_remove_source = confirm(Blue.paint("Do you want to remove sources?").to_string())
+        .interact()
+        .unwrap_or(false);
+
     for repo in list_repositories.as_ref().unwrap() {
-        selector = selector.item(
-            repo,
-            repo.name.as_ref().map_or("", |name| name.as_str()),
-            repo.url.as_str(),
-        );
+        selector = selector.item(repo, repo.name.as_ref().map_or("", |name| name.as_str()),
+            repo.url.as_str());
+        if should_remove_source {
+            std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
+                println!(
+                    "{} {}",
+                    Red.paint("Failed to remove repository source directory:"),
+                    Red.paint(err.to_string())
+                );
+            });
+        }
     }
 
     match selector.interact() {
@@ -42,6 +52,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                         })
                 ))
             );
+
             let selected_repositories: Vec<String> =
                 selected.iter().map(|m| m.url.to_string()).collect();
             let mut new_list_repositories = list_repositories.clone().unwrap_or_default();
