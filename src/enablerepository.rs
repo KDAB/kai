@@ -19,7 +19,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         println!("{}", Red.paint("No repositories found. Nothing to enable."));
         return;
     }
-    let mut selector = multiselect("Which repositories do you want to enable:");
+    let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
     for repo in list_repositories.as_ref().unwrap() {
         selector = selector.item(repo, repo.url.as_str(), "");
@@ -30,19 +30,26 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
     selector = selector.initial_values(selected_repositories);
     match selector.interact() {
         Ok(selected) => {
-            println!(
-                "{}",
-                Blue.paint(format!(
-                    "repository enabled: {}.",
-                    selected
-                        .iter()
-                        .fold(String::new(), |acc, s| if acc.is_empty() {
-                            s.url.as_str().to_string()
-                        } else {
-                            format!("{}, {}", acc, s.url.as_str())
-                        })
-                ))
-            );
+            if selected.is_empty() {
+                println!(
+                    "{}",
+                    Blue.paint("No repository selected. All repositories will be disabled.")
+                );
+            } else {
+                println!(
+                    "{}",
+                    Blue.paint(format!(
+                        "repository enabled: {}.",
+                        selected
+                            .iter()
+                            .fold(String::new(), |acc, s| if acc.is_empty() {
+                                s.url.as_str().to_string()
+                            } else {
+                                format!("{}, {}", acc, s.url.as_str())
+                            })
+                    ))
+                );
+            }
             let selected_repositories: Vec<String> =
                 selected.iter().map(|m| m.url.to_string()).collect();
             let mut updated_repositories = list_repositories.clone().unwrap_or_default();
@@ -59,6 +66,8 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                     Red.paint("Failed to save config:"),
                     Red.paint(error.to_string())
                 );
+            } else if selected.is_empty() {
+                println!("{}", Green.paint("All repositories disabled"));
             } else {
                 println!("{}", Green.paint("Repositories enabled"));
             }
