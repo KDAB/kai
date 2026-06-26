@@ -146,18 +146,12 @@ impl Update {
                         } else {
                             None
                         };
-                    match utils::copy_file_with_transform(
-                        &original_path,
-                        &dest,
-                        "file",
-                        transform,
-                    ) {
+                    match utils::copy_file_with_transform(&original_path, &dest, "file", transform)
+                    {
                         Ok(_) => {
                             debug!("File {} updated successfully", file.display());
                             if utils::is_codex_agent(tool, file) {
-                                utils::adapt_agents_for_codex(
-                                    &dest.parent().unwrap_or(&dest).to_path_buf(),
-                                );
+                                utils::adapt_agents_for_codex(dest.parent().unwrap_or(&dest));
                             }
                         }
                         Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
