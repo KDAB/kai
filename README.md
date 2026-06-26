@@ -4,6 +4,8 @@ This application enables the deployment of agents, skills, and commands directly
 - Claude CLI
 - Gemini CLI
 - Copilot
+- opencode: OpenCode (Claude Code-compatible)
+- codex: OpenAI Codex CLI
 
 
 ## Requirements
