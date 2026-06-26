@@ -28,6 +28,7 @@ mod removetool;
 mod repo;
 mod settings;
 mod skills;
+mod tools;
 mod tooltype;
 mod traits;
 mod update;
@@ -104,6 +105,13 @@ fn main() {
             &std::path::PathBuf::new(),
             false,
         )
+    } else if args.command.is_some()
+        && matches!(
+            args.command,
+            Some(commandlineoptions::Commands::Tools { .. })
+        )
+    {
+        tools::run();
     } else if args.command.is_some()
         && matches!(
             args.command,
@@ -221,6 +229,7 @@ fn parse_commandline_and_process(
             utils::list_installed_deployments(project_path, global);
         }
         Some(commandlineoptions::Commands::Settings {}) => { /*nothing */ }
+        Some(commandlineoptions::Commands::Tools {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
             commandlineoptions::SourceSubCommands::Add { url } => {
                 addrepository::run(current_config, config_path, url);
