@@ -140,7 +140,11 @@ impl Context {
             return;
         }
 
+        // Codex CLI does not load agent definition files; custom agents are brought
+        // in via its `/import` command from a Claude Code setup. Skip agent
+        // deployment for Codex and deploy agents to the Claude target instead.
         if self.element_selected.agents.is_some()
+            && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
                 Context::get_destination_folder(destination_path, DeployType::Agent)
         {
@@ -151,9 +155,6 @@ impl Context {
                 .deploy(&dest_file, destination_path);
             if self.tool_type == ToolType::Gemini {
                 utils::adapt_agents_for_gemini(&dest_file);
-            }
-            if self.tool_type == ToolType::Codex {
-                utils::adapt_agents_for_codex(&dest_file);
             }
         }
         // Codex CLI does not support custom slash commands — skip command deployment.

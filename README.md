@@ -4,8 +4,8 @@ This application enables the deployment of agents, skills, and commands directly
 - Claude CLI
 - Gemini CLI
 - Copilot
-- opencode: OpenCode (Claude Code-compatible)
-- codex: OpenAI Codex CLI
+- OpenCode (deploys to `.claude/`, compatible with the Claude CLI layout)
+- OpenAI Codex (see [Codex support](#codex-support) for what is and isn't deployed)
 
 
 ## Requirements
@@ -70,6 +70,41 @@ To install into your global directory (`$HOME/`) instead of a project path:
 ```bash
 cargo r -- --global
 ```
+
+## Codex support
+
+OpenAI Codex does not use the same on-disk layout as the Claude CLI, so kai
+treats the three deployment types differently for the Codex target:
+
+- **Skills** are deployed natively to `.codex/skills/<name>/` (globally
+  `~/.codex/skills/`). Codex discovers them automatically; they appear in the
+  interactive TUI under the `/skills` entry and the model can load them on its
+  own. Bundled skill files (for example a skill's `scripts/` folder) are copied
+  alongside `SKILL.md`. Skills that shell out to such files should resolve them
+  via an absolute `SKILL_DIR`, because the session's working directory is the
+  target project, not the skill folder.
+- **Commands** are **not** deployed. Codex has no equivalent of Claude's custom
+  slash commands, so command deployment is skipped for the Codex target.
+- **Agents** are **not** deployed to `.codex/`. Codex does not load agent
+  definition files from any directory — there is no `.codex/agents/*.toml`
+  loader. Writing such files has no effect (they never appear in the TUI), so
+  kai does not create them.
+
+### Getting your agents into Codex
+
+Because Codex cannot read standalone agent files, bring agents in through
+Codex's built-in **`/import`** command instead:
+
+1. Deploy your agents to the **Claude** target with kai (this writes
+   `~/.claude/agents/` or `<project>/.claude/agents/`).
+2. Start Codex and run `/import`.
+3. In the "Import from Claude Code" menu, select **Agents** (you can also import
+   Instructions `CLAUDE.md → AGENTS.md`, Settings, MCP servers, and Slash
+   commands at the same time).
+
+Codex converts the imported agents into its own internal format. Your existing
+Claude Code setup is not modified by the import. Re-run `/import` after updating
+the Claude deployment to pick up changes.
 
 ## How to show debug information
 

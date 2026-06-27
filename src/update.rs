@@ -61,7 +61,7 @@ impl Update {
             let mut file_to_be_updated_list = Vec::new();
             let mut update_skills: Vec<Skills> = Vec::new();
             files.iter().for_each(|file| {
-                let source_file = source_path_for_deployed_file(tool, file);
+                let source_file = file.to_path_buf();
                 let original_path = self.source_path.join(&source_file);
                 // Check if the file is an agent and check skills.
                 if source_file.starts_with(DeployType::Agent.path_str())
@@ -150,10 +150,7 @@ impl Update {
                     {
                         Ok(_) => {
                             debug!("File {} updated successfully", file.display());
-                            if utils::is_codex_agent(tool, file) {
-                                utils::adapt_agents_for_codex(dest.parent().unwrap_or(&dest));
-                            }
-                        },
+                        }
                         Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                     };
                 }
@@ -163,28 +160,9 @@ impl Update {
     }
 }
 
-fn source_path_for_deployed_file(
-    tool: &tooltype::ToolType,
-    deployed_file: &std::path::Path,
-) -> std::path::PathBuf {
-    let mut source_file = deployed_file.to_path_buf();
-    if *tool == tooltype::ToolType::Codex
-        && deployed_file.starts_with(DeployType::Agent.path_str())
-        && deployed_file
-            .extension()
-            .is_some_and(|extension| extension == "toml")
-    {
-        source_file.set_extension("md");
-    }
-    source_file
-}
-
 #[cfg(test)]
 mod tests {
     use crate::update::Update;
-    use crate::{tooltype::ToolType, update::source_path_for_deployed_file};
-    use std::{fs, path::Path};
-    use tempfile::tempdir;
 
     #[test]
     fn test_default_context_value() {
@@ -192,53 +170,5 @@ mod tests {
         assert!(context.project_path.as_os_str().is_empty());
         assert!(context.tool_type.is_empty());
         assert!(context.source_path.as_os_str().is_empty());
-    }
-
-    #[test]
-    fn codex_toml_agent_maps_to_markdown_source() {
-        assert_eq!(
-            source_path_for_deployed_file(&ToolType::Codex, Path::new("agents/reviewer.toml")),
-            Path::new("agents/reviewer.md")
-        );
-        assert_eq!(
-            source_path_for_deployed_file(&ToolType::Codex, Path::new("skills/reviewer.toml")),
-            Path::new("skills/reviewer.toml")
-        );
-    }
-
-    #[test]
-    fn list_files_finds_codex_agent_markdown_source() {
-        let temp = tempdir().unwrap();
-        let source = temp.path().join("source");
-        let project = temp.path().join("project");
-        fs::create_dir_all(source.join("agents")).unwrap();
-        fs::create_dir_all(project.join(".codex/agents")).unwrap();
-        fs::write(
-            source.join("agents/reviewer.md"),
-            "---\nname: Reviewer\ndescription: Reviews code\n---\n\nReview carefully.\n",
-        )
-        .unwrap();
-        fs::write(project.join(".codex/agents/reviewer.toml"), "").unwrap();
-
-        let update = Update {
-            source_path: source,
-            project_path: project.clone(),
-            tool_type: vec![ToolType::Codex],
-        };
-        let files = update.list_files_in_tool(false);
-
-        assert_eq!(
-            files[&ToolType::Codex].update_files,
-            vec![Path::new("agents/reviewer.md").to_path_buf()]
-        );
-
-        update.update_tools(&files, false);
-        let deployed = fs::read_to_string(project.join(".codex/agents/reviewer.toml")).unwrap();
-        let parsed: toml::Value = toml::from_str(&deployed).unwrap();
-        assert_eq!(
-            parsed["developer_instructions"].as_str(),
-            Some("Review carefully.")
-        );
-        assert!(!project.join(".codex/agents/reviewer.md").exists());
     }
 }
