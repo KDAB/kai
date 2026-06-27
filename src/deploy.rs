@@ -16,7 +16,7 @@ use crate::skills::Skills;
 use crate::traits::Deployable;
 use crate::utils;
 use crate::{deploytype::DeployType, tooltype::ToolType};
-use ansi_term::Colour::Red;
+use ansi_term::Colour::{Red, Yellow};
 use log::debug;
 #[derive(Debug, Clone)]
 pub struct Items {
@@ -117,6 +117,31 @@ impl Context {
                 || self.element_selected.skills.is_some())
     }
 
+    fn has_deployable_items_for_tool(&self) -> bool {
+        self.tool_type != ToolType::Codex || self.element_selected.skills.is_some()
+    }
+
+    fn warn_about_unsupported_codex_items(&self) {
+        if self.tool_type != ToolType::Codex {
+            return;
+        }
+
+        if self.element_selected.agents.is_some() {
+            println!(
+                "{}",
+                Yellow.paint(
+                    "Codex does not load deployed agent files; deploy agents to Claude and import them in Codex with /import."
+                )
+            );
+        }
+        if self.element_selected.commands.is_some() {
+            println!(
+                "{}",
+                Yellow.paint("Codex does not support deployed slash commands; skipping commands.")
+            );
+        }
+    }
+
     fn get_destination_folder(
         destination_path: &std::path::Path,
         deploy_type: DeployType,
@@ -181,13 +206,20 @@ impl Context {
         }
     }
 
-    pub fn deploy_elements_from_tool(&self, global: bool) {
+    pub fn deploy_elements_from_tool(&self, global: bool) -> bool {
         if self.is_valid() {
+            self.warn_about_unsupported_codex_items();
+            if !self.has_deployable_items_for_tool() {
+                println!("{}", Yellow.paint("Nothing deployable selected for Codex."));
+                return false;
+            }
             let mut destination_path = self.project_path.clone();
             destination_path.push(self.tool_type.tool_path(global));
             self.copy_files(&destination_path);
+            true
         } else {
             println!("{}", Red.paint("Context is not valid for deploying."));
+            false
         }
     }
 }
@@ -195,7 +227,9 @@ impl Context {
 #[cfg(test)]
 mod tests {
     use crate::{
+        agents::Agents,
         deploy::{Context, Items},
+        skills::{Skill, Skills},
         tooltype::ToolType,
     };
 
@@ -217,5 +251,56 @@ mod tests {
         assert!(items.agents.is_none());
         assert!(items.commands.is_none());
         assert!(items.skills.is_none());
+    }
+
+    #[test]
+    fn codex_agents_only_does_not_create_empty_deployment_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        std::fs::create_dir_all(&project_path).unwrap();
+        let context = Context {
+            source_path: temp.path().join("source"),
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: Some(Agents::new()),
+                commands: None,
+                skills: None,
+            },
+            tool_type: ToolType::Codex,
+        };
+
+        assert!(!context.deploy_elements_from_tool(false));
+        assert!(!project_path.join(".codex").exists());
+    }
+
+    #[test]
+    fn codex_mixed_selection_still_deploys_skills() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let skill_path = temp.path().join("source/skills/example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
+
+        let context = Context {
+            source_path: temp.path().join("source"),
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: Some(Agents::new()),
+                commands: None,
+                skills: Some(Skills {
+                    list_skills: vec![Skill {
+                        name: "example".to_string(),
+                        sub_folder_name: "example".to_string(),
+                        description: "Example".to_string(),
+                        skill_folder_path: skill_path,
+                    }],
+                }),
+            },
+            tool_type: ToolType::Codex,
+        };
+
+        assert!(context.deploy_elements_from_tool(false));
+        assert!(project_path.join(".codex/skills/example/SKILL.md").exists());
+        assert!(!project_path.join(".codex/agents").exists());
     }
 }

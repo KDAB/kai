@@ -50,16 +50,23 @@ pub fn run(source_path: &Path, project_path: &Path, global: bool) {
                 return;
             }
 
-            tool_selected.unwrap().iter().for_each(|tool| {
-                let import_element = deploy::Context {
-                    source_path: source_path.to_path_buf(),
-                    tool_type: *tool,
-                    element_selected: element_selected.clone(),
-                    project_path: project_path.to_path_buf(),
-                };
-                import_element.deploy_elements_from_tool(global);
-            });
-            println!("{}", Green.paint("Deploying Done."));
+            let deployed_any = tool_selected
+                .unwrap()
+                .iter()
+                .fold(false, |deployed_any, tool| {
+                    let import_element = deploy::Context {
+                        source_path: source_path.to_path_buf(),
+                        tool_type: *tool,
+                        element_selected: element_selected.clone(),
+                        project_path: project_path.to_path_buf(),
+                    };
+                    import_element.deploy_elements_from_tool(global) || deployed_any
+                });
+            if deployed_any {
+                println!("{}", Green.paint("Deploying Done."));
+            } else {
+                println!("{}", Green.paint("No files deployed."));
+            }
         }
         Err(error) => {
             println!("{} {}", Red.paint("Failed to read input:"), error);
