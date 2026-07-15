@@ -312,7 +312,33 @@ pub fn list_repositories(repositories: &Option<Vec<Repo>>) {
                 f.name.as_deref().unwrap_or("No name defined"),
                 if f.enabled { "enabled" } else { "disabled" }
             );
+
+            display_lists_files(f, DeployType::Agent, "Agents");
+            display_lists_files(f, DeployType::Skill, "Skills");
+            display_lists_files(f, DeployType::Command, "Commands");
         });
+    }
+}
+
+fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
+    let mut agents_folder = f.path.clone();
+    agents_folder.push(deploy_type.path_str());
+
+    if agents_folder.exists() {
+        println!("  - {}", Green.paint(type_str));
+        get_files_in_directory(&agents_folder)
+            .unwrap_or_else(|err| {
+                println!(
+                    "{} {}",
+                    Red.paint("Error reading repository directory:"),
+                    err
+                );
+                Vec::new()
+            })
+            .iter()
+            .for_each(|file| {
+                println!("    - {}", file.display());
+            });
     }
 }
 
