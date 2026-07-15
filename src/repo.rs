@@ -7,10 +7,12 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
+use crate::utils;
 use ansi_term::Colour::Green;
-use git2::Repository;
+use cliclack::{input, password};
+use git2::{Cred, CredentialType, FetchOptions, RemoteCallbacks, Repository, build::RepoBuilder};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use url::Url;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -29,18 +31,24 @@ pub struct Repo {
 }
 
 impl Repo {
-    pub fn clone_repository(&self) -> std::io::Result<()> {
+    pub fn clone_repository(&self) -> Result<(), git2::Error> {
         println!(
             "{} {} to {}",
             Green.paint("Cloning repository from"),
             self.url,
             self.path.display()
         );
-        match Repository::clone(self.url.as_str(), &self.path) {
-            Ok(_) => Ok(()),
-            Err(e) => Err(std::io::Error::other(format!(
-                "Failed to clone repository: {e}"
-            ))),
+        let git_config = git2::Config::open_default()?;
+        let path_existed_before_clone = self.path.exists();
+        match clone_with_callbacks(self.url.as_str(), &self.path, &git_config, false) {
+            Ok(()) => Ok(()),
+            Err(error) if error.code() == git2::ErrorCode::Auth => {
+                if !path_existed_before_clone && self.path.exists() {
+                    let _ = std::fs::remove_dir_all(&self.path);
+                }
+                clone_with_callbacks(self.url.as_str(), &self.path, &git_config, true)
+            }
+            Err(error) => Err(error),
         }
     }
 
@@ -78,4 +86,165 @@ impl Repo {
             .map_err(|e| std::io::Error::other(format!("Failed to fetch: {e}")))?;
         Ok(())
     }
+}
+
+fn clone_with_callbacks(
+    url: &str,
+    path: &Path,
+    git_config: &git2::Config,
+    interactive: bool,
+) -> Result<(), git2::Error> {
+    let mut prompted_for_username = false;
+    let mut prompted_for_ssh_key = false;
+    let mut prompted_for_userpass = false;
+    let mut cached_username: Option<String> = None;
+    let mut cached_ssh_key: Option<(String, PathBuf, Option<String>)> = None;
+    let mut cached_userpass: Option<(String, String)> = None;
+    let mut callbacks = RemoteCallbacks::new();
+    callbacks.credentials(move |url, username_from_url, allowed_types| {
+        if !interactive
+            && let Ok(cred) = Cred::credential_helper(git_config, url, username_from_url)
+        {
+            return Ok(cred);
+        }
+
+        if allowed_types.contains(CredentialType::USERNAME) {
+            if let Some(username) = username_from_url {
+                cached_username = Some(username.to_string());
+                if let Ok(cred) = Cred::username(username) {
+                    return Ok(cred);
+                }
+            }
+
+            if let Some(username) = &cached_username
+                && let Ok(cred) = Cred::username(username)
+            {
+                return Ok(cred);
+            }
+
+            if interactive && !prompted_for_username {
+                prompted_for_username = true;
+                let username: String = input("Git username:")
+                    .default_input(cached_username.as_deref().unwrap_or("git"))
+                    .interact()
+                    .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
+                cached_username = Some(username);
+
+                if let Some(username) = &cached_username {
+                    return Cred::username(username);
+                }
+            }
+        }
+
+        if allowed_types.contains(CredentialType::SSH_KEY) {
+            if let Some((username, private_key_path, passphrase)) = &cached_ssh_key {
+                return Cred::ssh_key(
+                    username,
+                    None,
+                    Path::new(private_key_path),
+                    passphrase.as_deref(),
+                );
+            }
+
+            if interactive && !prompted_for_ssh_key {
+                prompted_for_ssh_key = true;
+                let default_username = cached_username
+                    .clone()
+                    .or_else(|| username_from_url.map(ToString::to_string))
+                    .unwrap_or_else(|| "git".to_string());
+                let username = if let Some(username) = &cached_username {
+                    username.clone()
+                } else {
+                    let prompted_username: String = input("Git SSH username:")
+                        .default_input(&default_username)
+                        .interact()
+                        .expect("git2::Error::from_str(\"Authentication canceled by user\")");
+                    cached_username = Some(prompted_username.clone());
+                    prompted_username
+                };
+                let private_key_path =
+                    utils::input_path("SSH private key path:", Some("~/.ssh/id_rsa"))
+                        .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
+                let passphrase = password("SSH key passphrase (leave empty if none):")
+                    .allow_empty()
+                    .interact()
+                    .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
+
+                let passphrase = if passphrase.is_empty() {
+                    None
+                } else {
+                    Some(passphrase)
+                };
+                let private_key_path = utils::expand_tilde_path(&private_key_path);
+                cached_ssh_key = Some((username, private_key_path, passphrase));
+
+                if let Some((username, private_key_path, passphrase)) = &cached_ssh_key {
+                    return Cred::ssh_key(
+                        username,
+                        None,
+                        Path::new(private_key_path),
+                        passphrase.as_deref(),
+                    );
+                }
+            }
+
+            let ssh_username = cached_username
+                .as_deref()
+                .or(username_from_url)
+                .unwrap_or("git");
+            if let Ok(cred) = Cred::ssh_key_from_agent(ssh_username) {
+                return Ok(cred);
+            }
+        }
+
+        if allowed_types.contains(CredentialType::USER_PASS_PLAINTEXT) {
+            if let Some((username, password)) = &cached_userpass {
+                return Cred::userpass_plaintext(username, password);
+            }
+
+            if interactive && !prompted_for_userpass {
+                prompted_for_userpass = true;
+                let default_username = cached_username
+                    .clone()
+                    .or_else(|| username_from_url.map(ToString::to_string))
+                    .unwrap_or_else(|| "git".to_string());
+                let username = if let Some(username) = &cached_username {
+                    username.clone()
+                } else {
+                    let prompted_username: String = input("Git username:")
+                        .default_input(&default_username)
+                        .interact()
+                        .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
+                    cached_username = Some(prompted_username.clone());
+                    prompted_username
+                };
+                let password = password("Git password or token:")
+                    .interact()
+                    .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
+                cached_userpass = Some((username, password));
+
+                if let Some((username, password)) = &cached_userpass {
+                    return Cred::userpass_plaintext(username, password);
+                }
+            }
+        }
+
+        if !interactive
+            && allowed_types.contains(CredentialType::DEFAULT)
+            && let Ok(cred) = Cred::default()
+        {
+            return Ok(cred);
+        }
+
+        Err(git2::Error::from_str(
+            "Authentication failed: no supported credential source found",
+        ))
+    });
+
+    let mut fetch_options = FetchOptions::new();
+    fetch_options.remote_callbacks(callbacks);
+
+    let mut builder = RepoBuilder::new();
+    builder.fetch_options(fetch_options);
+    builder.clone(url, path).map(|_| ())
 }

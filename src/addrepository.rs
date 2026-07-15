@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use crate::{config, repo};
 use ansi_term::Colour::{Green, Red};
 use cliclack::{input, spinner};
+use git2::ErrorCode;
 use url::Url;
 
 pub fn run(
@@ -99,17 +100,46 @@ pub fn run(
             path: clone_path,
             repo_type,
         };
-
         if repo.repo_type == repo::RepoType::External {
             let spinner = spinner();
             spinner.start("Installing...");
-            if let Err(error) = repo.clone_repository() {
+
+            let result = repo.clone_repository();
+            if let Err(error) = result {
                 spinner.stop("Installation failed");
                 println!(
-                    "{} {}",
-                    Red.paint("Failed to clone repository:"),
-                    Red.paint(error.to_string())
+                    "{} code={:?}, class={:?}",
+                    Red.paint("git2 details:"),
+                    error.code(),
+                    error.class()
                 );
+                match error.code() {
+                    ErrorCode::Auth => {
+                        println!(
+                            "{}",
+                            Red.paint(
+                                "Authentication failed. Configure credentials (SSH agent/key or HTTPS token) and retry."
+                            )
+                        );
+                        if error.class() == git2::ErrorClass::Ssh {
+                            println!(
+                                "{}",
+                                Red.paint(
+                                    "SSH authentication failed. Make sure your SSH key is loaded in ssh-agent and the remote accepts that key."
+                                )
+                            );
+                        }
+                    }
+                    ErrorCode::Certificate => {
+                        println!(
+                            "{}",
+                            Red.paint(
+                                "TLS certificate validation failed. Check corporate CA/proxy settings for git/libgit2."
+                            )
+                        );
+                    }
+                    _ => {}
+                }
                 return Err(std::io::Error::other("Failed to clone repository"));
             }
             spinner.stop("Installation complete");

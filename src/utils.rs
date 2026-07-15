@@ -340,6 +340,16 @@ fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
     }
 }
 
+pub fn expand_tilde_path(path: &str) -> PathBuf {
+    if let Some(stripped) = path.strip_prefix("~/")
+        && let Some(home) = dirs::home_dir()
+    {
+        return home.join(stripped);
+    }
+
+    PathBuf::from(path)
+}
+
 pub fn copy_item_files(dest_file: &std::path::Path, items: &[std::path::PathBuf], item_type: &str) {
     let dest_file_clone = dest_file.to_path_buf();
     items.iter().for_each(|path| {
