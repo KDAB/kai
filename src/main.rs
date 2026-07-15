@@ -10,7 +10,7 @@
 
 use ansi_term::Colour::{Blue, Green, Purple, Red};
 use log::debug;
-use std::{env, path::Path};
+use std::env;
 mod addrepository;
 mod agents;
 mod changerepositoriesfolder;
@@ -91,53 +91,44 @@ fn main() {
 
     if args.global {
         parse_commandline_and_process_global();
-    } else if args.command.is_some()
-        && matches!(
-            args.command,
-            Some(commandlineoptions::Commands::Source { .. })
-        )
-    {
-        parse_commandline_and_process(
+        return;
+    }
+
+    match args.command.as_ref() {
+        Some(commandlineoptions::Commands::Source { .. }) => parse_commandline_and_process(
             &source_path,
             &args,
             current_config,
             &config_path,
             &std::path::PathBuf::new(),
             false,
-        )
-    } else if args.command.is_some()
-        && matches!(
-            args.command,
-            Some(commandlineoptions::Commands::Tools { .. })
-        )
-    {
-        tools::run();
-    } else if args.command.is_some()
-        && matches!(
-            args.command,
-            Some(commandlineoptions::Commands::Settings { .. })
-        )
-    {
-        settings::run(&source_path, current_config);
-    } else if args.command.is_some()
-        && matches!(
-            args.command,
-            Some(commandlineoptions::Commands::ChangeRepositoriesFolder { .. })
-        )
-    {
-        changerepositoriesfolder::run(current_config, &config_path);
-    } else if let Ok(install_type) = utils::define_deployment_location() {
-        if install_type == utils::InstallType::Global {
-            parse_commandline_and_process_global();
-        } else if let Some(project_path) = check_project_path(&config_path, current_config, &args) {
-            parse_commandline_and_process(
-                &source_path,
-                &args,
-                current_config,
-                &config_path,
-                &project_path,
-                false,
-            )
+        ),
+        Some(commandlineoptions::Commands::Tools { .. }) => {
+            tools::run();
+        }
+        Some(commandlineoptions::Commands::Settings { .. }) => {
+            settings::run(&source_path, current_config);
+        }
+        Some(commandlineoptions::Commands::ChangeRepositoriesFolder { .. }) => {
+            changerepositoriesfolder::run(current_config, &config_path);
+        }
+        _ => {
+            if let Ok(install_type) = utils::define_deployment_location() {
+                if install_type == utils::InstallType::Global {
+                    parse_commandline_and_process_global();
+                } else if let Some(project_path) =
+                    check_project_path(&config_path, current_config, &args)
+                {
+                    parse_commandline_and_process(
+                        &source_path,
+                        &args,
+                        current_config,
+                        &config_path,
+                        &project_path,
+                        false,
+                    )
+                }
+            }
         }
     }
 }
@@ -146,13 +137,13 @@ fn check_project_path(
     current_config: &config::KaiConfig,
     args: &Cli,
 ) -> Option<std::path::PathBuf> {
-    let project_path = extract_current_project_path(args, current_config.last_project_path.clone());
-    if project_path.is_err() {
-        return None;
-    }
-    let project_path = project_path.unwrap();
+    let project_path =
+        match extract_current_project_path(args, current_config.last_project_path.clone()) {
+            Ok(path) => path,
+            Err(_) => return None,
+        };
 
-    match Path::new(&project_path).exists() {
+    match project_path.exists() {
         true => {
             println!(
                 "{} {}",
