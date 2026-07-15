@@ -482,7 +482,7 @@ pub fn define_repository_folder(
 ) -> std::io::Result<()> {
     let current_dir = env::current_dir().ok();
 
-    let result = match current_config.repositories_folder {
+    let result = match current_config.repository_folder {
         Some(ref path) => path,
         None => {
             let current_dir_str = current_dir
@@ -507,7 +507,7 @@ pub fn define_repository_folder(
     }
 
     let updated_config = config::KaiConfig {
-        repositories_folder: Some(repository_path.clone()),
+        repository_folder: Some(repository_path.clone()),
         ..current_config.clone()
     };
     if let Err(error) = updated_config.save(config_path) {

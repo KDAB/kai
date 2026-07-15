@@ -56,7 +56,7 @@ pub fn run(source_path: &std::path::Path, current_config: &config::KaiConfig) {
         Blue.paint("Repositories folders:"),
         Purple.italic().paint(
             current_config
-                .repositories_folder
+                .repository_folder
                 .as_ref()
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "None".to_string())

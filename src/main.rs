@@ -183,9 +183,9 @@ fn parse_commandline_and_process(
     project_path: &std::path::PathBuf,
     global: bool,
 ) {
-    if current_config.repositories_folder.is_none()
+    if current_config.repository_folder.is_none()
         || current_config
-            .repositories_folder
+            .repository_folder
             .as_ref()
             .unwrap()
             .as_os_str()
@@ -202,10 +202,10 @@ fn parse_commandline_and_process(
     } else {
         println!(
             "{} {}",
-            Blue.paint("✓ Repositories folder:"),
+            Blue.paint("✓ Repository folder:"),
             Purple.italic().paint(
                 current_config
-                    .repositories_folder
+                    .repository_folder
                     .as_ref()
                     .map_or("".to_string(), |p| p.display().to_string())
             )

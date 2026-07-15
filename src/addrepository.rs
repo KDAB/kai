@@ -39,7 +39,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, ur
             .expect("Failed to read input");
         let repo_name = repository_name.clone();
         let clone_path = current_config
-            .repositories_folder
+            .repository_folder
             .as_ref()
             .map(|folder| folder.join(&repository_name))
             .unwrap_or_else(|| PathBuf::from(&repository_name));

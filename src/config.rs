@@ -21,7 +21,7 @@ pub struct KaiConfig {
     // Source repositories.
     pub source_repositories: Option<Vec<Repo>>,
     // Folder where repositiories are cloned.
-    pub repositories_folder: Option<PathBuf>,
+    pub repository_folder: Option<PathBuf>,
 }
 
 impl KaiConfig {
@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn test_save_and_load_config_repositories_none() {
+    fn test_save_and_load_config_repository_none() {
         let temp_dir = tempdir().unwrap();
         let config = KaiConfig {
             last_project_path: Some(test_path(&temp_dir, "bar")),
@@ -107,7 +107,7 @@ mod tests {
                 test_path(&temp_dir, "baz"),
             ]),
             source_repositories: None,
-            repositories_folder: None,
+            repository_folder: None,
         };
 
         let config_file_path = test_path(&temp_dir, "config.toml");
@@ -127,7 +127,7 @@ mod tests {
     }
 
     #[test]
-    fn test_save_and_load_config_repositories() {
+    fn test_save_and_load_config_repository() {
         let temp_dir = tempdir().unwrap();
         let repo_path = test_path(&temp_dir, "kdab");
         let config = KaiConfig {
@@ -142,7 +142,7 @@ mod tests {
                 name: Some("KDAB repo".into()),
                 path: repo_path.clone(),
             }]),
-            repositories_folder: Some(test_path(&temp_dir, "kdab2")),
+            repository_folder: Some(test_path(&temp_dir, "kdab2")),
         };
 
         let config_file_path = test_path(&temp_dir, "config.toml");
