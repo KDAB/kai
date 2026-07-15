@@ -19,7 +19,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         return;
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
-    let should_remove_source = confirm(Blue.paint("Do you want to remove sources?").to_string())
+    let should_remove_source = confirm(Blue.paint("Do you want to remove sources?"))
         .interact()
         .unwrap_or(false);
 

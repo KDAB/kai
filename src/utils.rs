@@ -451,13 +451,7 @@ pub fn define_repository_folder(
 
     let result = match current_config.repository_folder {
         Some(ref path) => path,
-        None => {
-            let current_dir_str = current_dir
-                .as_ref()
-                .and_then(|p| p.to_str().map(|s| s.to_string()))
-                .unwrap_or(".".to_string());
-            &std::path::PathBuf::from(current_dir_str)
-        }
+        None => &current_dir.unwrap_or_else(|| PathBuf::from(".")),
     };
 
     let project_path = input_path("Define repository folder:", Some(&result.to_string_lossy()));
@@ -516,14 +510,11 @@ pub enum InstallType {
 }
 
 pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
-    select(
-        Blue.paint("Local or global in your HOME folder?")
-            .to_string(),
-    )
-    .item(InstallType::Local, "Local (project)", "Project folder")
-    .item(InstallType::Global, "Global (HOME)", "HOME folder")
-    .interact()
-    .map_err(|e| anyhow::anyhow!(e))
+    select(Blue.paint("Local or global in your HOME folder?"))
+        .item(InstallType::Local, "Local (project)", "Project folder")
+        .item(InstallType::Global, "Global (HOME)", "HOME folder")
+        .interact()
+        .map_err(|e| anyhow::anyhow!(e))
 }
 
 pub fn copy_recursively(

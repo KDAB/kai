@@ -316,11 +316,8 @@ fn extract_current_project_path(
 ) -> anyhow::Result<std::path::PathBuf> {
     // Use by default current path.
     let current_dir = env::current_dir().ok();
-    let current_dir_str = current_dir
-        .and_then(|p| p.to_str().map(|s| s.to_string()))
-        .unwrap_or(".".to_string());
-    let mut default_path: std::path::PathBuf =
-        default_project_path.unwrap_or_else(|| std::path::PathBuf::from(current_dir_str));
+    let mut default_path: std::path::PathBuf = default_project_path
+        .unwrap_or_else(|| current_dir.unwrap_or_else(|| std::path::PathBuf::from(".")));
     match args.path.is_none() {
         true => {
             let project_path = utils::input_path(

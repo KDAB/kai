@@ -39,7 +39,7 @@ impl KaiConfig {
             println!(
                 "{} {}",
                 Red.paint("Failed to read config file:"),
-                Red.paint(config_path.display().to_string())
+                Red.paint(config_path.to_string_lossy())
             );
             return Self::default();
         };

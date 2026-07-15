@@ -106,7 +106,7 @@ pub fn run(
     let should_continue = if autoconfirm {
         true
     } else {
-        confirm(Blue.paint("Do you want to continue?").to_string())
+        confirm(Blue.paint("Do you want to continue?"))
             .interact()
             .unwrap_or(false)
     };

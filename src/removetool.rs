@@ -27,7 +27,7 @@ pub fn run(project_path: &std::path::PathBuf, global: bool) {
         utils::join_info_tool_type(existing_tools.clone())
     );
     utils::list_installed_deployments(project_path, global);
-    let should_continue = confirm(Blue.paint("Do you want removing these tools?").to_string())
+    let should_continue = confirm(Blue.paint("Do you want removing these tools?"))
         .interact()
         .unwrap_or(false);
     if !should_continue {

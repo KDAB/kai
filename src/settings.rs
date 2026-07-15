@@ -19,9 +19,8 @@ pub fn run(current_config: &config::KaiConfig) {
             current_config
                 .last_project_path
                 .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "None".to_string())
-                .to_string()
+                .map(|p| p.to_string_lossy())
+                .unwrap_or_else(|| std::borrow::Cow::Borrowed("None"))
         )
     );
     println!(
@@ -41,7 +40,6 @@ pub fn run(current_config: &config::KaiConfig) {
                     }
                 }))
                 .unwrap_or_else(|| "None".to_string())
-                .to_string()
         )
     );
     println!(
@@ -51,8 +49,8 @@ pub fn run(current_config: &config::KaiConfig) {
             current_config
                 .repository_folder
                 .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "None".to_string())
+                .map(|p| p.to_string_lossy())
+                .unwrap_or_else(|| std::borrow::Cow::Borrowed("None"))
         )
     );
 }

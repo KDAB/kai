@@ -11,12 +11,9 @@ use crate::{config, utils};
 use ansi_term::Colour::{Blue, Red};
 use cliclack::confirm;
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<std::path::PathBuf>) {
-    let should_continue = confirm(
-        Blue.paint("Do you want change the repository folder?")
-            .to_string(),
-    )
-    .interact()
-    .unwrap_or(false);
+    let should_continue = confirm(Blue.paint("Do you want change the repository folder?"))
+        .interact()
+        .unwrap_or(false);
     if !should_continue {
         println!("{}", Red.paint("Update cancelled by user."));
         return;
