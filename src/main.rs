@@ -191,7 +191,14 @@ fn parse_commandline_and_process(
             .as_os_str()
             .is_empty()
     {
-        utils::define_repository_folder(current_config, config_path);
+        if let Err(error) = utils::define_repository_folder(current_config, config_path) {
+            println!(
+                "{} {}",
+                Red.paint("Failed to read repository folder path:"),
+                Red.paint(error.to_string())
+            );
+            return;
+        }
     } else {
         println!(
             "{} {}",

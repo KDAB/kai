@@ -479,7 +479,7 @@ pub fn select_multi_tool(
 pub fn define_repository_folder(
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
-) {
+) -> std::io::Result<()> {
     let current_dir = env::current_dir().ok();
 
     let result = match current_config.repositories_folder {
@@ -495,18 +495,15 @@ pub fn define_repository_folder(
 
     let project_path = input_path("Define repository folder:", Some(&result.to_string_lossy()));
     if project_path.is_err() {
-        println!(
-            "{} {}",
-            Red.paint("Failed to read repository folder path:"),
-            Red.paint(project_path.err().unwrap().to_string())
-        );
-        return;
+        return Err(std::io::Error::other(
+            project_path.err().unwrap().to_string(),
+        ));
     }
 
     let repository_path = std::path::PathBuf::from(project_path.unwrap());
 
     if !check_folder_is_writable(&repository_path) {
-        return;
+        return Err(std::io::Error::other("Repository folder is not writable"));
     }
 
     let updated_config = config::KaiConfig {
@@ -514,11 +511,7 @@ pub fn define_repository_folder(
         ..current_config.clone()
     };
     if let Err(error) = updated_config.save(config_path) {
-        println!(
-            "{} {}",
-            Red.paint("Failed to save config:"),
-            Red.paint(error.to_string())
-        );
+        return Err(std::io::Error::other(error.to_string()));
     } else {
         println!(
             "{} {} ({})",
@@ -526,14 +519,11 @@ pub fn define_repository_folder(
             repository_path.display(),
             repository_path.file_name().unwrap().to_string_lossy()
         );
-        fs::create_dir_all(repository_path).unwrap_or_else(|error| {
-            println!(
-                "{} {}",
-                Red.paint("Failed to create repository folder:"),
-                Red.paint(error.to_string())
-            );
-        });
+        if let Err(error) = fs::create_dir_all(repository_path) {
+            return Err(std::io::Error::other(error.to_string()));
+        }
     }
+    Ok(())
 }
 
 pub fn check_folder_is_writable(repository_path: &std::path::Path) -> bool {
