@@ -104,10 +104,7 @@ impl Agents {
             .unwrap()
             .deploy(dest_file.as_path(), destination_path);
     }
-    pub fn load_agents(
-        &mut self,
-        source_path: &std::path::Path,
-    ) -> std::io::Result<()> {
+    fn load_agents(&mut self, source_path: &std::path::Path) -> std::io::Result<()> {
         let mut agents_path = std::path::PathBuf::from(source_path);
         agents_path.push(DeployType::Agent.path_str());
 

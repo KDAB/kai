@@ -85,10 +85,7 @@ impl Skills {
             list_skills: Vec::<Skill>::default(),
         }
     }
-    pub fn load_skills(
-        &mut self,
-        source_path: &std::path::Path,
-    ) -> std::io::Result<()> {
+    fn load_skills(&mut self, source_path: &std::path::Path) -> std::io::Result<()> {
         let mut skills_path = std::path::PathBuf::from(source_path);
         skills_path.push(DeployType::Skill.path_str());
         for entry in fs::read_dir(&skills_path)? {

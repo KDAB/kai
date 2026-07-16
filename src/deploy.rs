@@ -109,7 +109,7 @@ impl Context {
             project_path: std::path::PathBuf::default(),
         }
     }
-    pub fn is_valid(&self) -> bool {
+    fn is_valid(&self) -> bool {
         !self.source_path.as_os_str().is_empty()
             && !self.project_path.as_os_str().is_empty()
             && (self.element_selected.agents.is_some()

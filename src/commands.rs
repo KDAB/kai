@@ -86,10 +86,7 @@ impl Commands {
             list_commands: Vec::<Command>::default(),
         }
     }
-    pub fn load_commands(
-        &mut self,
-        source_path: &std::path::Path,
-    ) -> std::io::Result<()> {
+    fn load_commands(&mut self, source_path: &std::path::Path) -> std::io::Result<()> {
         let mut commands_path = std::path::PathBuf::from(source_path);
         commands_path.push(DeployType::Command.path_str());
 
@@ -104,7 +101,7 @@ impl Commands {
         Ok(())
     }
 
-    pub fn load_toml_command(
+    fn load_toml_command(
         command_path: &std::path::Path,
         name: std::ffi::OsString,
     ) -> std::io::Result<Command> {
@@ -117,7 +114,7 @@ impl Commands {
     }
     // TODO pub fn load_md_command(...) In the future
 
-    pub fn parse_description(path: &std::path::Path) -> String {
+    fn parse_description(path: &std::path::Path) -> String {
         debug!("Parsing description from: {}", path.display());
 
         match fs::read_to_string(path) {
