@@ -54,7 +54,6 @@ fn main() {
         );
         return;
     }
-    let current_config = &config::KaiConfig::load(&config_path);
 
     // Verify if user has set the KAI_SOURCE_PATH environment variable.
     let source_path = utils::get_source_path(None);
@@ -72,6 +71,7 @@ fn main() {
     // Parse command line.
     let args = Cli::parse();
 
+    let current_config = &config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
         let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
         debug!(
