@@ -7,6 +7,11 @@ This application enables the deployment of agents, skills, and commands directly
 - OpenCode (deploys to `.claude/`, compatible with the Claude CLI layout)
 - OpenAI Codex (see [Codex support](#codex-support) for what is and isn't deployed)
 
+You can use this command:
+
+```bash
+cargo r -- --tools
+```
 
 ## Requirements
 
@@ -159,29 +164,23 @@ cargo r <project_path> list
 ## Add repository
 
 ```
-cargo r add-repository <url>
+cargo r source add <url>
 ```
 This command allows to add repository.
 
 ## Remove repositories
 
 ```
-cargo r remove-repositories
+cargo r source remove
 ```
 This command allows to remove repositories.
 
 ## List repositories
 
 ```
-cargo r list-repositories
+cargo r source list
 ```
 This command allows to list repositories
-
-To list deployments from your global directory (`$HOME/`):
-
-```bash
-cargo r -- --global list 
-```
 
 ## Enable/disable repositories
 
