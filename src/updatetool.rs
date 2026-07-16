@@ -8,11 +8,11 @@
 **
 ****************************************************************************/
 
-use crate::{tooltype, update, utils};
+use crate::{repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 pub fn run(
-    source_path: &std::path::Path,
+    repositories: &[repo::Repo],
     project_path: &std::path::Path,
     global: bool,
     agent: Option<String>,
@@ -75,14 +75,14 @@ pub fn run(
     let context = update::Update {
         tool_type: selected_tools,
         project_path: project_path.to_path_buf(),
-        source_path: source_path.to_path_buf(),
+        repositories: repositories.to_vec(),
     };
     let files_to_update = context.list_files_in_tool(global);
     files_to_update.iter().for_each(|(tool, files)| {
         println!(
             "{} {}",
             Blue.paint("These files will be deployed:"),
-            tool.description()
+            Green.paint(tool.description()),
         );
         let mut tool_path = project_path.to_path_buf();
         tool_path.push(tool.tool_path(global));
@@ -114,7 +114,7 @@ pub fn run(
         println!("{}", Red.paint("Update cancelled by user."));
         return;
     }
-    context.update_tools(&files_to_update, global);
+    context.update_tools(&files_to_update, global)
 }
 
 fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {
@@ -137,14 +137,14 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
                         .fold(String::new(), |acc, s| if acc.is_empty() {
                             s.as_str().to_string()
                         } else {
-                            format!("{}, {}", acc, s.as_str())
+                            format!("{acc}, {}", s.as_str())
                         })
                 ))
             );
             selected.iter().map(|m| **m).collect()
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
             Vec::new()
         }
     }

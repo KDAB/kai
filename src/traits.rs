@@ -7,9 +7,11 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-
+use crate::repo;
 pub trait Selectable {
-    fn select(source_path: &std::path::Path) -> Self;
+    fn select(repositories: &[repo::Repo]) -> Option<Self>
+    where
+        Self: Sized;
 }
 
 pub trait Deployable {

@@ -9,6 +9,7 @@
 ****************************************************************************/
 use crate::{
     deploytype::DeployType,
+    repo,
     skills::Skills,
     traits::{Deployable, Displayable, Selectable, SelectableItem},
     utils,
@@ -44,46 +45,48 @@ impl Deployable for Agents {
 }
 
 impl Selectable for Agents {
-    fn select(source_path: &std::path::Path) -> Self {
+    fn select(repositories: &[repo::Repo]) -> Option<Self> {
         let mut agents = Agents::new();
-        debug!(
-            "Loading agents from: {}",
-            &source_path.display()
-        );
-        match agents.load_agents(source_path) {
-            Err(e) => {
-                println!(
-                    "{} {}: {}",
-                    Red.paint("Failed to load agents from path"),
-                    &source_path.display(),
-                    e
-                );
-                Agents::new()
-            }
-            Ok(_) => {
-                println!(
-                    "{} {} ({} agents)",
-                    Blue.paint("✓ agents loaded from path"),
-                    &source_path.display(),
-                    agents.list_agents.len()
-                );
-                debug!("{:?}", agents.list_agents);
+        if repositories.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No source repositories found in config. Aborting.")
+            );
+            return None;
+        }
 
-                match utils::select_from_list(
-                    &agents.list_agents,
-                    "Which agents do you want to deploy:",
-                ) {
-                    Ok(selected) => {
-                        utils::display_selected_items(&selected);
-                        Agents {
-                            list_agents: selected,
-                        }
-                    }
-                    Err(error) => {
-                        println!("{} {}", Red.paint("Failed to read input:"), error);
-                        Agents::new()
-                    }
+        repositories
+            .iter()
+            .filter(|repo| repo.enabled)
+            .for_each(|repo| {
+                debug!("Loading agents from: {}", &repo.path.display());
+                if agents.load_agents(&repo.path).is_ok() {
+                    println!(
+                        "{} {} ({} agents)",
+                        Blue.paint("✓ agents loaded from path"),
+                        &repo.path.display(),
+                        agents.list_agents.len()
+                    );
                 }
+            });
+
+        if agents.list_agents.is_empty() {
+            println!("{}", Red.paint("No agents found in enabled repositories."));
+            return None;
+        }
+
+        debug!("{:?}", agents.list_agents);
+
+        match utils::select_from_list(&agents.list_agents, "Which agents do you want to deploy:") {
+            Ok(selected) => {
+                utils::display_selected_items(&selected);
+                Some(Agents {
+                    list_agents: selected,
+                })
+            }
+            Err(error) => {
+                println!("{} {}", Red.paint("Failed to read input:"), error);
+                None
             }
         }
     }
@@ -104,8 +107,8 @@ impl Agents {
             .unwrap()
             .deploy(dest_file.as_path(), destination_path);
     }
-    fn load_agents(&mut self, source_path: &std::path::Path) -> std::io::Result<()> {
-        let mut agents_path = std::path::PathBuf::from(source_path);
+    fn load_agents(&mut self, current_agent_path: &std::path::Path) -> std::io::Result<()> {
+        let mut agents_path = std::path::PathBuf::from(current_agent_path);
         agents_path.push(DeployType::Agent.path_str());
 
         for entry in fs::read_dir(&agents_path)? {
@@ -114,7 +117,7 @@ impl Agents {
             let mut agent_path = agents_path.to_path_buf();
             agent_path.push(name);
 
-            let agent = Agents::load_agent(&agent_path, source_path)?;
+            let agent = Agents::load_agent(&agent_path, current_agent_path)?;
             self.list_agents.push(agent);
         }
         Ok(())
@@ -122,9 +125,9 @@ impl Agents {
 
     fn load_agent(
         agent_path: &std::path::Path,
-        source_path: &std::path::Path,
+        current_agent_path: &std::path::Path,
     ) -> std::io::Result<Agent> {
-        let agent = Agent::load_agent(agent_path, source_path)?;
+        let agent = Agent::load_agent(agent_path, current_agent_path)?;
         Ok(agent)
     }
 }
@@ -182,12 +185,12 @@ impl Agent {
     }
     pub fn load_agent(
         agent_path: &std::path::Path,
-        source_path: &std::path::Path,
+        repository_path: &std::path::Path,
     ) -> std::io::Result<Agent> {
         let mut agent = Agent::new();
         debug!("Loading agent from file: {}", agent_path.display());
         let (description, skills, name) = Agent::parse_header_information(agent_path)?;
-        let skills = skills.map(|s| Agent::load_skills(s, source_path, &name));
+        let skills = skills.map(|s| Agent::load_skills(s, repository_path, &name));
         agent.path = agent_path.to_path_buf();
         agent.name = name;
         agent.description = description;
@@ -196,19 +199,19 @@ impl Agent {
     }
     fn load_skills(
         skill_names: Vec<String>,
-        source_path: &std::path::Path,
+        repository_path: &std::path::Path,
         agent_name: &str,
     ) -> Skills {
         let mut skills = Skills::new();
-        let base_skills_path = source_path.join(DeployType::Skill.path_str());
+        let base_skills_path = repository_path.join(DeployType::Skill.path_str());
 
         skill_names.iter().for_each(|skill_name| {
             let skill_path = base_skills_path.join(skill_name);
 
             debug!("Loading skill {skill_name} for agent {agent_name}");
             debug!(
-                "Loading source_path {} for skill_path {}",
-                source_path.display(),
+                "Loading repository_path {} for skill_path {}",
+                repository_path.display(),
                 skill_path.display()
             );
             match Skills::load_skill(skill_path.as_path(), skill_name.into()) {

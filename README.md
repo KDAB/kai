@@ -35,6 +35,28 @@ cargo install --path .
 
 ## Kai: Source Directory Setup
 
+### External Repositories
+
+Since version 0.3, KAI relies exclusively on external repositories.
+It fetches agents/commands/skills from external repositories, instead of assuming they are part of the same repository.
+
+Each repository is expected to have the following folders (though not all are required):
+
+- agents
+- commands
+- skills
+
+
+To get started, you need to add a new repository.
+
+For example, to add the agent-skills repository from The Qt Company:
+
+```bash
+cargo run -- source add https://github.com/TheQtCompanyRnD/agent-skills
+```
+
+After adding the repository, KAI will allow you to install Agents, Skills, or Commands from it.
+
 ### Directory Location
 
 Kai requires the path to the source directory, which contains:
@@ -43,14 +65,7 @@ Kai requires the path to the source directory, which contains:
 - Commands
 - Skills
 
-### Export the Path
-
-Set the environment variable using:
-
-
-```bash
-export KAI_SOURCE_PATH=<path> 
-```
+### Settings
 
 Kai also stores your settings in a local configuration file:
 
@@ -157,7 +172,7 @@ This command allows to remove deployment in project path.
 To remove from your global directory (`$HOME/`):
 
 ```bash
-cargo r -- --global remove 
+cargo r -- --global remove
 ```
 
 ## List AI tool and files list
@@ -166,6 +181,12 @@ To show which deployments are installed in the project directory, run:
 
 ```bash
 cargo r <project_path> list
+```
+
+To list deployments from your global directory (`$HOME/`):
+
+```bash
+cargo r -- --global list
 ```
 
 ## Add repository
@@ -194,4 +215,3 @@ This command allows to list repositories
 ```
 cargo r source enable
 ```
-

@@ -135,9 +135,6 @@ pub fn input_path(prompt: &str, default: Option<&str>) -> Result<String, anyhow:
     result.map_err(|e: inquire::error::InquireError| anyhow::anyhow!(e))
 }
 
-// Add generated file which contains OUT_DIR info from build.rs
-include!(concat!(env!("OUT_DIR"), "/pwd.rs"));
-
 pub fn show_banner() {
     let banner = "
 \x1b[36m██\x1b[90m╗  \x1b[36m██\x1b[90m╗\x1b[36m██████\x1b[90m╗  \x1b[36m█████\x1b[90m╗ \x1b[36m██████\x1b[90m╗      \x1b[36m█████\x1b[90m╗ \x1b[36m██\x1b[90m╗\x1b[0m\n\
@@ -199,36 +196,6 @@ pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::pat
 
     files.sort();
     Ok(files)
-}
-
-pub fn get_source_path(config_fallback: Option<&str>) -> std::path::PathBuf {
-    debug!("Compile folder is: {}", PWD);
-
-    if let Some(env_path) = env::var_os("KAI_SOURCE_PATH") {
-        let path = std::path::PathBuf::from(&env_path);
-        if path.exists() {
-            return path;
-        }
-    }
-
-    if let Some(path) = config_fallback {
-        let config_path = std::path::PathBuf::from(path);
-        if config_path.exists() {
-            return config_path;
-        }
-    }
-
-    let source_path_from_build = std::path::PathBuf::from(PWD);
-    if !source_path_from_build.exists() {
-        println!(
-                "{}",
-                Red.paint(
-                    "Could not find source path and KAI_SOURCE_PATH is not defined. Please set this environment variable."
-                ));
-        return std::path::PathBuf::new();
-    }
-
-    source_path_from_build
 }
 
 pub fn copy_file(
@@ -427,7 +394,7 @@ pub fn join_info_tool_type(list_tools: Vec<tooltype::ToolType>) -> String {
         if acc.is_empty() {
             s.as_str().to_string()
         } else {
-            format!("{}, {}", acc, s.as_str())
+            format!("{acc}, {}", s.as_str())
         }
     })
 }
@@ -502,7 +469,7 @@ pub fn define_repository_folder(
 
     let repository_path = std::path::PathBuf::from(project_path.unwrap());
 
-    if !check_folder_is_writable(&repository_path) {
+    if check_folder_is_writable(&repository_path).is_err() {
         return Err(std::io::Error::other("Repository folder is not writable"));
     }
 
@@ -526,28 +493,20 @@ pub fn define_repository_folder(
     Ok(())
 }
 
-pub fn check_folder_is_writable(repository_path: &std::path::Path) -> bool {
+pub fn check_folder_is_writable(repository_path: &std::path::Path) -> std::io::Result<()> {
     let metadata = match repository_path.metadata() {
         Ok(p) => p,
         Err(err) => {
-            println!(
-                "{} {}: {}",
-                Red.paint("Failed to get metadata for:"),
-                Red.paint(repository_path.display().to_string()),
-                err
-            );
-            return false;
+            return Err(err);
         }
     };
     if metadata.permissions().readonly() {
-        println!(
-            "{} {}",
-            Red.paint("The specified path is not writable:"),
-            Red.paint(repository_path.display().to_string())
-        );
-        return false;
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "Path is not writable",
+        ));
     }
-    true
+    Ok(())
 }
 
 #[derive(Debug, PartialEq, Clone, Eq)]
@@ -579,8 +538,7 @@ pub fn copy_recursively(
             let file_type = entry.file_type()?;
             let dest_path = destination.join(entry.file_name());
             debug!(
-                "Copying {} {} to {}",
-                type_name,
+                "Copying {type_name} {} to {}",
                 entry.path().display(),
                 dest_path.display()
             );

@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
-use crate::{deploytype::DeployType, utils};
+use crate::{deploytype::DeployType, repo, utils};
 use ansi_term::Colour::{Blue, Red};
 use log::debug;
 use serde::Deserialize;
@@ -34,42 +34,47 @@ impl Deployable for Skills {
 }
 
 impl Selectable for Skills {
-    fn select(source_path: &std::path::Path) -> Self {
-        let mut skills = Skills::new();
-        match skills.load_skills(source_path) {
-            Err(e) => {
-                println!(
-                    "{} {}: {}",
-                    Red.paint("Failed to load skills from path"),
-                    &source_path.display(),
-                    e
-                );
-                Skills::new()
-            }
-            Ok(_) => {
-                println!(
-                    "{} {} ({} skills)",
-                    Blue.paint("✓ skills loaded from path"),
-                    &source_path.display(),
-                    skills.list_skills.len()
-                );
-                debug!("{:?}", skills.list_skills);
+    fn select(repositories: &[repo::Repo]) -> Option<Self> {
+        if repositories.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No source repositories found in config. Aborting.")
+            );
+            return None;
+        }
 
-                match utils::select_from_list(
-                    &skills.list_skills,
-                    "Which skills do you want to deploy:",
-                ) {
-                    Ok(selected) => {
-                        utils::display_selected_items(&selected);
-                        Skills {
-                            list_skills: selected,
-                        }
-                    }
-                    Err(error) => {
-                        println!("{} {error}", Red.paint("Failed to read input:"));
-                        Skills::new()
-                    }
+        let mut skills = Skills::new();
+        repositories
+            .iter()
+            .filter(|repo| repo.enabled)
+            .for_each(|repo| {
+                if skills.load_skills(&repo.path).is_ok() {
+                    println!(
+                        "{} {} ({} skills)",
+                        Blue.paint("✓ skills loaded from path"),
+                        &repo.path.display(),
+                        skills.list_skills.len()
+                    );
                 }
+            });
+
+        if skills.list_skills.is_empty() {
+            println!("{}", Red.paint("No skills found in enabled repositories."));
+            return None;
+        }
+
+        debug!("{:?}", skills.list_skills);
+
+        match utils::select_from_list(&skills.list_skills, "Which skills do you want to deploy:") {
+            Ok(selected) => {
+                utils::display_selected_items(&selected);
+                Some(Skills {
+                    list_skills: selected,
+                })
+            }
+            Err(error) => {
+                println!("{} {error}", Red.paint("Failed to read input:"));
+                None
             }
         }
     }
@@ -85,8 +90,8 @@ impl Skills {
             list_skills: Vec::<Skill>::default(),
         }
     }
-    fn load_skills(&mut self, source_path: &std::path::Path) -> std::io::Result<()> {
-        let mut skills_path = std::path::PathBuf::from(source_path);
+    fn load_skills(&mut self, repository_path: &std::path::Path) -> std::io::Result<()> {
+        let mut skills_path = std::path::PathBuf::from(repository_path);
         skills_path.push(DeployType::Skill.path_str());
         for entry in fs::read_dir(&skills_path)? {
             let entry = entry?;

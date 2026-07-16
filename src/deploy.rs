@@ -84,11 +84,13 @@ impl Items {
             skills: None,
         }
     }
+    pub fn is_empty(&self) -> bool {
+        self.agents.is_none() && self.commands.is_none() && self.skills.is_none()
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct Context {
-    pub source_path: std::path::PathBuf,
     pub project_path: std::path::PathBuf,
     pub element_selected: Items,
     pub tool_type: ToolType,
@@ -103,15 +105,13 @@ impl Default for Context {
 impl Context {
     pub fn new() -> Self {
         Context {
-            source_path: std::path::PathBuf::default(),
             element_selected: Items::default(),
             tool_type: ToolType::Claude,
             project_path: std::path::PathBuf::default(),
         }
     }
     fn is_valid(&self) -> bool {
-        !self.source_path.as_os_str().is_empty()
-            && !self.project_path.as_os_str().is_empty()
+        !self.project_path.as_os_str().is_empty()
             && (self.element_selected.agents.is_some()
                 || self.element_selected.commands.is_some()
                 || self.element_selected.skills.is_some())
@@ -158,7 +158,7 @@ impl Context {
     fn copy_files(&self, destination_path: &std::path::Path) {
         debug!(
             "Copying files from {} to {}",
-            self.source_path.display(),
+            self.project_path.display(),
             destination_path.display()
         );
         if utils::create_folder(destination_path).is_err() {
@@ -236,7 +236,6 @@ mod tests {
     #[test]
     fn test_default_context_value() {
         let context = Context::new();
-        assert!(context.source_path.as_os_str().is_empty());
         assert!(context.project_path.as_os_str().is_empty());
         assert_eq!(context.tool_type, ToolType::Claude);
         assert!(context.element_selected.agents.is_none());
@@ -259,7 +258,6 @@ mod tests {
         let project_path = temp.path().join("project");
         std::fs::create_dir_all(&project_path).unwrap();
         let context = Context {
-            source_path: temp.path().join("source"),
             project_path: project_path.clone(),
             element_selected: Items {
                 agents: Some(Agents::new()),
@@ -282,7 +280,6 @@ mod tests {
         std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
 
         let context = Context {
-            source_path: temp.path().join("source"),
             project_path: project_path.clone(),
             element_selected: Items {
                 agents: Some(Agents::new()),

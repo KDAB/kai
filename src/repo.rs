@@ -32,8 +32,7 @@ impl Repo {
         match Repository::clone(self.url.as_str(), &self.path) {
             Ok(_) => Ok(()),
             Err(e) => Err(std::io::Error::other(format!(
-                "Failed to clone repository: {}",
-                e
+                "Failed to clone repository: {e}"
             ))),
         }
     }

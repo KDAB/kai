@@ -11,6 +11,7 @@ use crate::traits::Deployable;
 use crate::{
     agents::Agent,
     deploytype::DeployType,
+    repo,
     skills::{Skill, Skills},
     tooltype, utils,
 };
@@ -26,7 +27,7 @@ pub struct UpdateContext {
 
 #[derive(Debug, Clone)]
 pub struct Update {
-    pub source_path: std::path::PathBuf,
+    pub repositories: Vec<repo::Repo>,
     pub project_path: std::path::PathBuf,
     pub tool_type: Vec<tooltype::ToolType>,
 }
@@ -42,7 +43,7 @@ impl Update {
         Update {
             project_path: std::path::PathBuf::new(),
             tool_type: Vec::new(),
-            source_path: std::path::PathBuf::new(),
+            repositories: Vec::new(),
         }
     }
 
@@ -55,30 +56,30 @@ impl Update {
             tool_path.push(tool.tool_path(global));
 
             let files = utils::get_files_in_directory(&tool_path).unwrap_or_else(|err| {
-                println!("{} {}", Red.paint("Error reading tool directory:"), err);
+                println!("{} {err}", Red.paint("Error reading tool directory:"));
                 Vec::new()
             });
             let mut file_to_be_updated_list = Vec::new();
             let mut update_skills: Vec<Skills> = Vec::new();
             files.iter().for_each(|file| {
                 let source_file = file.to_path_buf();
-                let original_path = self.source_path.join(&source_file);
-                // Check if the file is an agent and check skills.
-                if source_file.starts_with(DeployType::Agent.path_str())
-                    && let Ok(agent) =
-                        Agent::load_agent(&original_path, &self.source_path)
-                {
-                    debug!(
-                        "File {} is an agent file and will be updated. {} with skills {:?}",
-                        agent.name, agent.description, agent.skills
-                    );
-                    if let Some(skills) = agent.skills.clone() {
-                        update_skills.push(skills);
+                self.repositories.iter().for_each(|repo| {
+                    if repo.enabled {
+                        let original_path = repo.path.join(&source_file);
+                        if original_path.exists() {
+                            file_to_be_updated_list.push(source_file.clone());
+                            if source_file.starts_with(DeployType::Agent.path_str()) && let Ok(agent) = Agent::load_agent(&original_path, &repo.path) {
+                                    debug!(
+                                        "File {} is an agent file and will be updated. {} with skills {:?}",
+                                        agent.name, agent.description, agent.skills
+                                    );
+                                    if let Some(skills) = agent.skills.clone() {
+                                        update_skills.push(skills);
+                                    }
+                            }
+                        }
                     }
-                }
-                if original_path.exists() {
-                    file_to_be_updated_list.push(source_file);
-                }
+                });
             });
             all_files.insert(
                 *tool,
@@ -97,7 +98,6 @@ impl Update {
         global: bool,
     ) {
         debug!("Updating tools: {:?}", self.tool_type);
-        debug!("Original path {}", self.source_path.display());
         files_to_update.iter().for_each(|(tool, files)| {
             debug!("Updating tool: {}", tool.as_str());
             let mut tool_path = self.project_path.clone();
@@ -112,7 +112,7 @@ impl Update {
                         tool.as_str(),
                         skill.skill_folder_path.display()
                     );
-                    skill.deploy(&tool_path, &self.source_path);
+                    skill.deploy(&tool_path, std::path::Path::new(""));
                 });
             });
 
@@ -122,37 +122,46 @@ impl Update {
                     tool.as_str(),
                     file.display()
                 );
-                let original_path = self.source_path.join(file);
-                debug!(
-                    "Copying file from {} to {}",
-                    original_path.display(),
-                    tool_path.join(file).display()
-                );
-                if !original_path.exists() {
-                    println!(
-                        "{} {}",
-                        Red.paint("This file does not exist in source:"),
-                        file.display()
-                    );
+                for repo in self.repositories.iter().filter(|r| r.enabled) {
+                    let original_path = repo.path.join(file);
                     debug!(
-                        "Original file does not exist: {}. It's skipped.",
+                        "Checking if file exists in repository {}: {}",
+                        repo.path.display(),
                         original_path.display()
                     );
-                } else {
-                    let dest = tool_path.join(file);
-                    let transform: Option<&dyn Fn(&str) -> String> =
-                        if utils::is_gemini_agent(tool, file) {
-                            Some(&utils::transform_frontmatter_for_gemini)
-                        } else {
-                            None
+                    if original_path.exists() {
+                        let dest = tool_path.join(file);
+                        let transform: Option<&dyn Fn(&str) -> String> =
+                            if utils::is_gemini_agent(tool, file) {
+                                Some(&utils::transform_frontmatter_for_gemini)
+                            } else {
+                                None
+                            };
+                        match utils::copy_file_with_transform(
+                            &original_path,
+                            &dest,
+                            "file",
+                            transform,
+                        ) {
+                            Ok(_) => {
+                                debug!("File {} updated successfully", file.display());
+                            }
+                            Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
                         };
-                    match utils::copy_file_with_transform(&original_path, &dest, "file", transform)
-                    {
-                        Ok(_) => {
-                            debug!("File {} updated successfully", file.display());
-                        }
-                        Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
-                    };
+
+                        debug!(
+                            "File {} exists in repository {}. It will be updated.",
+                            file.display(),
+                            repo.path.display()
+                        );
+                        break;
+                    } else {
+                        debug!(
+                            "File {} does not exist in repository {}.",
+                            file.display(),
+                            repo.path.display()
+                        );
+                    }
                 }
             });
         });
@@ -169,6 +178,6 @@ mod tests {
         let context = Update::new();
         assert!(context.project_path.as_os_str().is_empty());
         assert!(context.tool_type.is_empty());
-        assert!(context.source_path.as_os_str().is_empty());
+        assert!(context.repositories.is_empty());
     }
 }

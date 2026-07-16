@@ -24,8 +24,11 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         .unwrap_or(false);
 
     for repo in list_repositories.as_ref().unwrap() {
-        selector = selector.item(repo, repo.name.as_ref().map_or("", |name| name.as_str()),
-            repo.url.as_str());
+        selector = selector.item(
+            repo,
+            repo.name.as_ref().map_or("", |name| name.as_str()),
+            repo.url.as_str(),
+        );
         if should_remove_source {
             std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
                 println!(
@@ -48,7 +51,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                         .fold(String::new(), |acc, s| if acc.is_empty() {
                             s.url.as_str().to_string()
                         } else {
-                            format!("{}, {}", acc, s.url.as_str())
+                            format!("{acc}, {}", s.url.as_str())
                         })
                 ))
             );
@@ -78,7 +81,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             }
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
         }
     }
 }

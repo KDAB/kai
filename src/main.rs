@@ -54,19 +54,34 @@ fn main() {
         );
         return;
     }
-
-    // Verify if user has set the KAI_SOURCE_PATH environment variable.
-    let source_path = utils::get_source_path(None);
-    if source_path.as_os_str().is_empty() {
-        return;
+    let mut current_config = config::KaiConfig::load(&config_path);
+    if current_config.source_repositories.is_none()
+        || current_config
+            .source_repositories
+            .as_ref()
+            .unwrap()
+            .is_empty()
+    {
+        println!(
+            "{}",
+            Red.paint("No source repositories found in config. Create one now.")
+        );
+        if check_existing_repository_path(&current_config, &config_path).is_err() {
+            return;
+        } else {
+            // Reload config after defining repository folder.
+            current_config = config::KaiConfig::load(&config_path);
+        }
+        if addrepository::run(&current_config, &config_path, "").is_err() {
+            println!(
+                "{}",
+                Red.paint("Failed to add a source repository. Aborting.")
+            );
+            return;
+        }
+        current_config = config::KaiConfig::load(&config_path);
     }
-    println!(
-        "{} {}",
-        Blue.paint("✓ KAI_SOURCE_PATH:"),
-        Purple
-            .italic()
-            .paint(format!("{}", source_path.display()))
-    );
+    let repositories = current_config.source_repositories.as_ref().unwrap();
 
     // Parse command line.
     let args = Cli::parse();
@@ -80,9 +95,9 @@ fn main() {
             global_path.display()
         );
         parse_commandline_and_process(
-            &source_path,
+            repositories,
             &args,
-            current_config,
+            &current_config,
             &config_path,
             &global_path,
             true,
@@ -91,14 +106,12 @@ fn main() {
 
     if args.global {
         parse_commandline_and_process_global();
-        return;
     }
-
     match args.command.as_ref() {
         Some(commandlineoptions::Commands::Source { .. }) => parse_commandline_and_process(
-            &source_path,
+            repositories,
             &args,
-            current_config,
+            &current_config,
             &config_path,
             &std::path::PathBuf::new(),
             false,
@@ -107,7 +120,7 @@ fn main() {
             tools::run();
         }
         Some(commandlineoptions::Commands::Settings { .. }) => {
-            settings::run(&source_path, current_config);
+            settings::run(current_config);
         }
         Some(commandlineoptions::Commands::ChangeRepositoriesFolder { .. }) => {
             changerepositoriesfolder::run(current_config, &config_path);
@@ -120,7 +133,7 @@ fn main() {
                     check_project_path(&config_path, current_config, &args)
                 {
                     parse_commandline_and_process(
-                        &source_path,
+                        &repositories,
                         &args,
                         current_config,
                         &config_path,
@@ -132,6 +145,7 @@ fn main() {
         }
     }
 }
+
 fn check_project_path(
     config_path: &Option<std::path::PathBuf>,
     current_config: &config::KaiConfig,
@@ -176,40 +190,15 @@ fn check_project_path(
 }
 
 fn parse_commandline_and_process(
-    source_path: &std::path::Path,
+    repositories: &[repo::Repo],
     args: &Cli,
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
     project_path: &std::path::PathBuf,
     global: bool,
 ) {
-    if current_config.repository_folder.is_none()
-        || current_config
-            .repository_folder
-            .as_ref()
-            .unwrap()
-            .as_os_str()
-            .is_empty()
-    {
-        if let Err(error) = utils::define_repository_folder(current_config, config_path) {
-            println!(
-                "{} {}",
-                Red.paint("Failed to read repository folder path:"),
-                Red.paint(error.to_string())
-            );
-            return;
-        }
-    } else {
-        println!(
-            "{} {}",
-            Blue.paint("✓ Repository folder:"),
-            Purple.italic().paint(
-                current_config
-                    .repository_folder
-                    .as_ref()
-                    .map_or("".to_string(), |p| p.display().to_string())
-            )
-        );
+    if check_existing_repository_path(current_config, config_path).is_err() {
+        return;
     }
 
     match &args.command {
@@ -222,7 +211,7 @@ fn parse_commandline_and_process(
         Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Update { agent, autoconfirm }) => {
             updatetool::run(
-                source_path,
+                repositories,
                 project_path,
                 global,
                 agent.clone(),
@@ -236,7 +225,7 @@ fn parse_commandline_and_process(
         Some(commandlineoptions::Commands::Tools {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
             commandlineoptions::SourceSubCommands::Add { url } => {
-                addrepository::run(current_config, config_path, url);
+                let _ = addrepository::run(current_config, config_path, url);
             }
             commandlineoptions::SourceSubCommands::Remove {} => {
                 removerepositories::run(current_config, config_path);
@@ -249,9 +238,76 @@ fn parse_commandline_and_process(
             }
         },
         None => {
-            installtool::run(source_path, project_path, global);
+            if check_existing_repository_enabled(current_config, config_path).is_err() {
+                return;
+            }
+            installtool::run(repositories, project_path, global);
         }
     }
+}
+
+fn check_existing_repository_enabled(
+    current_config: &config::KaiConfig,
+    config_path: &Option<std::path::PathBuf>,
+) -> std::io::Result<()> {
+    let repositories = current_config.source_repositories.as_ref().unwrap();
+    let mut enabled_repositories = repositories
+        .iter()
+        .filter(|repo| repo.enabled)
+        .collect::<Vec<_>>();
+    if enabled_repositories.is_empty() {
+        println!(
+            "{}",
+            Red.paint("No enabled source repositories found. Enable one now.")
+        );
+        enablerepository::run(current_config, config_path);
+        // Reload config after enabling repository.
+        let updated_config = config::KaiConfig::load(config_path);
+        enabled_repositories = updated_config
+            .source_repositories
+            .as_ref()
+            .unwrap()
+            .iter()
+            .filter(|repo| repo.enabled)
+            .collect::<Vec<_>>();
+        if enabled_repositories.is_empty() {
+            return Err(std::io::Error::other(
+                "No enabled source repositories found after enabling.",
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn check_existing_repository_path(
+    current_config: &config::KaiConfig,
+    config_path: &Option<std::path::PathBuf>,
+) -> std::io::Result<()> {
+    if current_config.repository_folder.is_none()
+        || current_config
+            .repository_folder
+            .as_ref()
+            .unwrap()
+            .as_os_str()
+            .is_empty()
+    {
+        if utils::define_repository_folder(current_config, config_path).is_err() {
+            return Err(std::io::Error::other("Failed to define repository folder"));
+        }
+    } else {
+        println!(
+            "{} {}",
+            Blue.paint("✓ Repositories folder:"),
+            Purple.italic().paint(
+                current_config
+                    .repository_folder
+                    .as_ref()
+                    .map_or("".to_string(), |p| p.display().to_string())
+            )
+        );
+    }
+    Ok(())
 }
 
 fn extract_current_project_path(
@@ -284,11 +340,8 @@ fn extract_current_project_path(
             default_path = std::path::PathBuf::from(args.path.clone().unwrap());
         }
     }
-    if !utils::check_folder_is_writable(&default_path) {
-        return Err(anyhow::anyhow!(
-            "Folder is not writable: {}",
-            default_path.display()
-        ));
+    if let Err(error) = utils::check_folder_is_writable(&default_path) {
+        return Err(anyhow::anyhow!(error));
     }
     Ok(default_path)
 }

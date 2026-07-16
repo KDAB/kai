@@ -59,7 +59,7 @@ pub fn run(project_path: &std::path::PathBuf, global: bool) {
                             );
                         }
                         Err(err) => {
-                            println!("{} {}", Red.paint("Error removing tool directory:"), err);
+                            println!("{} {err}", Red.paint("Error removing tool directory:"));
                         }
                     }
                 } else {
@@ -72,7 +72,7 @@ pub fn run(project_path: &std::path::PathBuf, global: bool) {
             }
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
         }
     }
 }

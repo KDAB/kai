@@ -10,15 +10,8 @@
 use crate::config;
 use ansi_term::Colour::{Blue, Green, Purple};
 
-pub fn run(source_path: &std::path::Path, current_config: &config::KaiConfig) {
+pub fn run(current_config: &config::KaiConfig) {
     println!("{}", Green.paint("Current settings:"));
-    println!(
-        "{} {}",
-        Blue.paint("KAI_SOURCE_PATH:"),
-        Purple
-            .italic()
-            .paint(format!("{}", source_path.display()))
-    );
     println!(
         "{} {}",
         Blue.paint("Last project path:"),
@@ -44,7 +37,7 @@ pub fn run(source_path: &std::path::Path, current_config: &config::KaiConfig) {
                     if acc.is_empty() {
                         entry
                     } else {
-                        format!("{}\n {}", acc, entry)
+                        format!("{acc}\n {entry}")
                     }
                 }))
                 .unwrap_or_else(|| "None".to_string())

@@ -9,6 +9,7 @@
 ****************************************************************************/
 
 use crate::deploytype::DeployType;
+use crate::repo;
 use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
 use crate::utils;
 use ansi_term::Colour::{Blue, Red};
@@ -27,42 +28,53 @@ impl Default for Commands {
 }
 
 impl Selectable for Commands {
-    fn select(source_path: &std::path::Path) -> Self {
+    fn select(repositories: &[repo::Repo]) -> Option<Self> {
         let mut commands = Commands::new();
-        match commands.load_commands(source_path) {
-            Err(e) => {
-                println!(
-                    "{} {}: {}",
-                    Red.paint("Failed to load commands from path"),
-                    &source_path.display(),
-                    e
-                );
-                Commands::new()
-            }
-            Ok(_) => {
-                println!(
-                    "{} {} ({} commands)",
-                    Blue.paint("✓ commands loaded from path"),
-                    &source_path.display(),
-                    commands.list_commands.len()
-                );
-                debug!("{:?}", commands.list_commands);
+        if repositories.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No source repositories found in config. Aborting.")
+            );
+            return None;
+        }
 
-                match utils::select_from_list(
-                    &commands.list_commands,
-                    "Which commands do you want to deploy:",
-                ) {
-                    Ok(selected) => {
-                        utils::display_selected_items(&selected);
-                        Commands {
-                            list_commands: selected,
-                        }
-                    }
-                    Err(error) => {
-                        println!("{} {}", Red.paint("Failed to read input:"), error);
-                        Commands::new()
-                    }
+        repositories
+            .iter()
+            .filter(|repo| repo.enabled)
+            .for_each(|repo| {
+                if commands.load_commands(&repo.path).is_ok() {
+                    println!(
+                        "{} {} ({} commands)",
+                        Blue.paint("✓ commands loaded from path"),
+                        &repo.path.display(),
+                        commands.list_commands.len()
+                    );
                 }
+            });
+
+        if commands.list_commands.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No commands found in enabled repositories.")
+            );
+            return None;
+        }
+
+        debug!("{:?}", commands.list_commands);
+
+        match utils::select_from_list(
+            &commands.list_commands,
+            "Which commands do you want to deploy:",
+        ) {
+            Ok(selected) => {
+                utils::display_selected_items(&selected);
+                Some(Commands {
+                    list_commands: selected,
+                })
+            }
+            Err(error) => {
+                println!("{} {}", Red.paint("Failed to read input:"), error);
+                None
             }
         }
     }

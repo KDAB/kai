@@ -9,12 +9,12 @@
  ****************************************************************************/
 
 use crate::traits::Selectable;
-use crate::{agents, commands, deploy, deploytype, skills, utils};
+use crate::{agents, commands, deploy, deploytype, repo, skills, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::Path;
 
-pub fn run(source_path: &Path, project_path: &Path, global: bool) {
+pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) {
     // We can select deploy type.
     let mut selector = multiselect("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {
@@ -31,31 +31,32 @@ pub fn run(source_path: &Path, project_path: &Path, global: bool) {
                 );
                 match deploy_type {
                     deploytype::DeployType::Agent => {
-                        element_selected.agents =
-                            Some(agents::Agents::select(source_path));
+                        element_selected.agents = agents::Agents::select(repositories);
                     }
                     deploytype::DeployType::Skill => {
-                        element_selected.skills =
-                            Some(skills::Skills::select(source_path));
+                        element_selected.skills = skills::Skills::select(repositories);
                     }
                     deploytype::DeployType::Command => {
-                        element_selected.commands =
-                            Some(commands::Commands::select(source_path));
+                        element_selected.commands = commands::Commands::select(repositories);
                     }
                 };
             }
-
+            if element_selected.is_empty() {
+                println!(
+                    "{}",
+                    Red.paint("No elements selected for deployment. Operation cancelled.")
+                );
+                return;
+            }
             let tool_selected = utils::select_multi_tool(None, None);
             if tool_selected.is_err() {
                 return;
             }
-
             let deployed_any = tool_selected
                 .unwrap()
                 .iter()
                 .fold(false, |deployed_any, tool| {
                     let import_element = deploy::Context {
-                        source_path: source_path.to_path_buf(),
                         tool_type: *tool,
                         element_selected: element_selected.clone(),
                         project_path: project_path.to_path_buf(),
@@ -69,7 +70,7 @@ pub fn run(source_path: &Path, project_path: &Path, global: bool) {
             }
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
         }
     };
 }

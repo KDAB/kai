@@ -12,27 +12,50 @@ use std::path::PathBuf;
 
 use crate::{config, repo};
 use ansi_term::Colour::{Green, Red};
-use cliclack::input;
-use cliclack::spinner;
+use cliclack::{input, spinner};
 use url::Url;
 
-pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, url: &String) {
-    println!("{} {}", Green.paint("Adding repository:"), url);
+pub fn run(
+    current_config: &config::KaiConfig,
+    config_path: &Option<PathBuf>,
+    url: &str,
+) -> std::io::Result<()> {
+    let mut url = url.to_owned();
+    if url.is_empty() {
+        let repository_url: String = input("Define repository URL:")
+            .interact()
+            .expect("Failed to read input");
+        if repository_url.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No URL provided. Please provide a valid repository URL.")
+            );
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "No URL provided",
+            ));
+        }
+        url = repository_url;
+    }
+    println!("{} {url}", Green.paint("Adding repository:"));
     let mut list_repositories = if let Some(repositories) = &current_config.source_repositories {
         repositories.clone()
     } else {
         Vec::<repo::Repo>::new()
     };
-    let url = Url::parse(url);
+    let url = Url::parse(&url);
     if url.is_err() {
         println!("{} {}", Red.paint("Invalid URL:"), url.err().unwrap());
-        return;
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Invalid URL",
+        ));
     }
     let parsed_url = url.unwrap();
-    println!("{} {}", Green.paint("Parsed URL:"), parsed_url);
+    println!("{} {parsed_url}", Green.paint("Parsed URL:"));
 
     if list_repositories.iter().any(|repo| repo.url == parsed_url) {
-        println!("{} {}", Red.paint("Repository already exists:"), parsed_url);
+        println!("{} {parsed_url}", Red.paint("Repository already exists:"));
     } else {
         let repository_name: String = input("Define repository name:")
             .interact()
@@ -59,7 +82,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, ur
                 Red.paint("Failed to clone repository:"),
                 Red.paint(error.to_string())
             );
-            return;
+            return Err(std::io::Error::other("Failed to clone repository"));
         }
         spinner.stop("Installation complete");
         list_repositories.push(repo);
@@ -75,11 +98,10 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>, ur
             );
         } else {
             println!(
-                "{} {} ({})",
+                "{} {parsed_url} ({repo_name})",
                 Green.paint("Repository added:"),
-                parsed_url,
-                repo_name
             );
         }
     }
+    Ok(())
 }

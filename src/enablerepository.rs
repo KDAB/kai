@@ -45,7 +45,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                             .fold(String::new(), |acc, s| if acc.is_empty() {
                                 s.url.as_str().to_string()
                             } else {
-                                format!("{}, {}", acc, s.url.as_str())
+                                format!("{acc}, {}", s.url.as_str())
                             })
                     ))
                 );
@@ -73,7 +73,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             }
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
         }
     }
 }
