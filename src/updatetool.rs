@@ -15,6 +15,7 @@ pub fn run(
     source_path: &std::path::Path,
     project_path: &std::path::Path,
     global: bool,
+    agent: Option<String>,
 ) {
     let existing_tools = utils::check_current_tool(project_path, global);
     if existing_tools.is_empty() {
@@ -35,13 +36,40 @@ pub fn run(
             utils::join_info_tool_type(existing_tools.clone())
         ))
     );
-    let selected_tools = update_to_latest_tool(existing_tools);
-    if selected_tools.is_empty() {
-        println!(
-            "{}",
-            Red.paint("No deployments selected for updating. Operation cancelled.")
-        );
-        return;
+    let selected_tools: Vec<tooltype::ToolType>;
+    if let Some(agent_name) = &agent {
+        match tooltype::ToolType::from_str(agent_name) {
+            None => {
+                println!(
+                    "{} {}",
+                    Red.paint("Invalid agent name provided for update:"),
+                    agent_name
+                );
+                return;
+            }
+            Some(tool) => {
+                if !existing_tools.contains(&tool) {
+                    println!(
+                        "{} {}",
+                        Red.paint(
+                            "The specified agent is not present in the existing deployments:"
+                        ),
+                        agent_name
+                    );
+                }
+                println!("{} {}", Blue.paint("Updating specific agent:"), agent_name);
+                selected_tools = vec![tool];
+            }
+        }
+    } else {
+        selected_tools = update_to_latest_tool(existing_tools);
+        if selected_tools.is_empty() {
+            println!(
+                "{}",
+                Red.paint("No deployments selected for updating. Operation cancelled.")
+            );
+            return;
+        }
     }
     let context = update::Update {
         tool_type: selected_tools,

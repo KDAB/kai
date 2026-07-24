@@ -62,7 +62,10 @@ pub enum Commands {
         arg_required_else_help = false,
         long_about = "Update installed agents/skills/commands to the latest version."
     )]
-    Update {},
+    Update {
+        #[arg(long = "agent", help = "Specify the agent to update")]
+        agent: Option<String>,
+    },
     #[command(
         arg_required_else_help = false,
         long_about = "Remove the installed agents/skills/commands from your project."

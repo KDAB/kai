@@ -222,8 +222,13 @@ fn parse_commandline_and_process(
             converttool::run(project_path, global);
         }
         Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
-        Some(commandlineoptions::Commands::Update {}) => {
-            updatetool::run(source_path, project_path, global);
+        Some(commandlineoptions::Commands::Update { agent }) => {
+            updatetool::run(
+                source_path,
+                project_path,
+                global,
+                agent.clone(),
+            );
         }
         Some(commandlineoptions::Commands::List {}) => {
             utils::list_installed_deployments(project_path, global);

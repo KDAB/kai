@@ -17,6 +17,22 @@ pub enum ToolType {
 }
 
 impl ToolType {
+    pub fn from_str(value: &str) -> Option<Self> {
+        if value.eq_ignore_ascii_case("claude") {
+            Some(ToolType::Claude)
+        } else if value.eq_ignore_ascii_case("gemini") {
+            Some(ToolType::Gemini)
+        } else if value.eq_ignore_ascii_case("copilot") {
+            Some(ToolType::Copilot)
+        } else if value.eq_ignore_ascii_case("opencode") {
+            Some(ToolType::OpenCode)
+        } else if value.eq_ignore_ascii_case("codex") {
+            Some(ToolType::Codex)
+        } else {
+            None
+        }
+    }
+
     pub fn tool_path(&self, global: bool) -> &'static str {
         match self {
             ToolType::Claude => ".claude",
@@ -87,5 +103,34 @@ mod tests {
         assert_eq!(tooltype::ToolType::Copilot.as_str(), "copilot");
         assert_eq!(tooltype::ToolType::OpenCode.as_str(), "opencode");
         assert_eq!(tooltype::ToolType::Codex.as_str(), "codex");
+    }
+
+    #[test]
+    fn test_tool_type_from_str() {
+        assert_eq!(
+            tooltype::ToolType::from_str("claude"),
+            Some(tooltype::ToolType::Claude)
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("gemini"),
+            Some(tooltype::ToolType::Gemini)
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("copilot"),
+            Some(tooltype::ToolType::Copilot)
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("opencode"),
+            Some(tooltype::ToolType::OpenCode)
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("codex"),
+            Some(tooltype::ToolType::Codex)
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("CoPiLoT"),
+            Some(tooltype::ToolType::Copilot)
+        );
+        assert_eq!(tooltype::ToolType::from_str("unknown"), None);
     }
 }
