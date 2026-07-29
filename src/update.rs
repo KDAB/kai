@@ -55,39 +55,49 @@ impl Update {
             let mut tool_path = self.project_path.clone();
             tool_path.push(tool.tool_path(global));
 
-            let files = utils::get_files_in_directory(&tool_path).unwrap_or_else(|err| {
-                println!("{} {err}", Red.paint("Error reading tool directory:"));
-                Vec::new()
-            });
-            let mut file_to_be_updated_list = Vec::new();
-            let mut update_skills: Vec<Skills> = Vec::new();
-            files.iter().for_each(|file| {
-                let source_file = file.to_path_buf();
-                self.repositories.iter().for_each(|repo| {
-                    if repo.enabled {
-                        let original_path = repo.path.join(&source_file);
-                        if original_path.exists() {
-                            file_to_be_updated_list.push(source_file.clone());
-                            if source_file.starts_with(DeployType::Agent.path_str()) && let Ok(agent) = Agent::load_agent(&original_path, &repo.path) {
-                                    debug!(
-                                        "File {} is an agent file and will be updated. {} with skills {:?}",
-                                        agent.name, agent.description, agent.skills
-                                    );
-                                    if let Some(skills) = agent.skills.clone() {
-                                        update_skills.push(skills);
-                                    }
+            match utils::get_files_in_directory(&tool_path) {
+                Ok(files) => {
+                    let mut file_to_be_updated_list = Vec::new();
+                    let mut update_skills: Vec<Skills> = Vec::new();
+                    for file in &files {
+                        let source_file = file.to_path_buf();
+                        for repo in self.repositories.iter().filter(|r| r.enabled) {
+                            let original_path = repo.path.join(&source_file);
+                            // Check if the file is an agent and collect associated skills.
+                            if source_file.starts_with(DeployType::Agent.path_str())
+                                && let Ok(agent) = Agent::load_agent(&original_path, &repo.path)
+                            {
+                                debug!(
+                                    "File {} is an agent file and will be updated. {} with skills {:?}",
+                                    agent.name, agent.description, agent.skills
+                                );
+                                if let Some(skills) = agent.skills.clone() {
+                                    update_skills.push(skills);
+                                }
+                            }
+                            if original_path.exists() {
+                                file_to_be_updated_list.push(source_file.clone());
+                                break;
                             }
                         }
                     }
-                });
-            });
-            all_files.insert(
-                *tool,
-                UpdateContext {
-                    update_files: file_to_be_updated_list,
-                    update_skills,
-                },
-            );
+                    all_files.insert(
+                        *tool,
+                        UpdateContext {
+                            update_files: file_to_be_updated_list,
+                            update_skills,
+                        },
+                    );
+                }
+                Err(err) => {
+                    println!(
+                        "{} {}: {}",
+                        Red.paint("Error reading tool directory"),
+                        tool_path.display(),
+                        err
+                    );
+                }
+            }
         });
         all_files
     }
