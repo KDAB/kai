@@ -50,6 +50,11 @@ pub enum SourceSubCommands {
         long_about = "Enable source repositories."
     )]
     Enable {},
+    #[command(
+        arg_required_else_help = false,
+        long_about = "Update source repositories."
+    )]
+    Update {},
 }
 
 #[derive(Debug, Subcommand)]

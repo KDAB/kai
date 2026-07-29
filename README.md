@@ -221,3 +221,9 @@ This command allows to list repositories
 ```
 cargo r source enable
 ```
+
+## Update repositories
+
+```
+cargo r source update
+```

@@ -32,6 +32,7 @@ mod tools;
 mod tooltype;
 mod traits;
 mod update;
+mod updaterepositories;
 mod updatetool;
 mod utils;
 use crate::commandlineoptions::Cli;
@@ -245,6 +246,9 @@ fn parse_commandline_and_process(
             }
             commandlineoptions::SourceSubCommands::Enable {} => {
                 enablerepository::run(current_config, config_path);
+            }
+            commandlineoptions::SourceSubCommands::Update {} => {
+                updaterepositories::run(current_config);
             }
         },
         None => {

@@ -44,31 +44,38 @@ impl Repo {
         }
     }
 
-    #[allow(dead_code)]
     pub fn update_repository(&self) -> std::io::Result<()> {
         let repo = Repository::open(&self.path)
-            .map_err(|e| std::io::Error::other(format!("Failed to open repository: {}", e)))?;
+            .map_err(|e| std::io::Error::other(format!("Failed to open repository: {e}")))?;
         let mut remote = repo
             .find_remote("origin")
-            .map_err(|e| std::io::Error::other(format!("Failed to find remote: {}", e)))?;
-        // Make sure that "main" branch exists before fetching
+            .map_err(|e| std::io::Error::other(format!("Failed to find remote: {e}")))?;
         let branches = repo
             .branches(None)
-            .map_err(|e| std::io::Error::other(format!("Failed to list branches: {}", e)))?;
-        let main_branch_exists = branches
+            .map_err(|e| std::io::Error::other(format!("Failed to list branches: {e}")))?;
+
+        // Find the default branch name if it is "main" or "master".
+        let main_branch_name = branches
             .filter_map(|b| b.ok())
-            .any(|(branch, _)| branch.name().unwrap_or(None) == Some("main"));
-        if !main_branch_exists {
+            .find_map(|(branch, _)| match branch.name().ok().flatten() {
+                Some("main") => Some("main"),
+                Some("master") => Some("master"),
+                _ => None,
+            });
+        let Some(main_branch_name) = main_branch_name else {
             println!(
-                "{} {} does not have a 'main' branch. Skipping update.",
+                "{} {} does not have a 'main' or 'master' branch. Skipping update.",
                 Green.paint("Repository"),
                 self.path.display()
             );
-            return Ok(());
-        }
+            return Err(std::io::Error::other(format!(
+                "Repository {} does not have a 'main' or 'master' branch.",
+                self.path.display()
+            )));
+        };
         remote
-            .fetch(&["main"], None, None)
-            .map_err(|e| std::io::Error::other(format!("Failed to fetch: {}", e)))?;
+            .fetch(&[main_branch_name], None, None)
+            .map_err(|e| std::io::Error::other(format!("Failed to fetch: {e}")))?;
         Ok(())
     }
 }
