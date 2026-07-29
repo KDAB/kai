@@ -30,7 +30,7 @@ impl Deployable for Agents {
         let agents = self
             .list_agents
             .iter()
-            .map(|a| (a.path.clone(), a.name.clone()))
+            .map(|a| a.path.clone())
             .collect::<Vec<_>>();
 
         utils::copy_item_files(destination_file_path, &agents, "agent");

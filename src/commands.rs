@@ -86,7 +86,7 @@ impl Deployable for Commands {
         let commands = self
             .list_commands
             .iter()
-            .map(|c| (c.path.clone(), c.name.clone()))
+            .map(|c| c.path.clone())
             .collect::<Vec<_>>();
 
         utils::copy_item_files(destination_file_path, &commands, "command");

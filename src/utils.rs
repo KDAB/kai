@@ -342,13 +342,9 @@ fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
     }
 }
 
-pub fn copy_item_files(
-    dest_file: &std::path::Path,
-    items: &[(std::path::PathBuf, String)],
-    item_type: &str,
-) {
+pub fn copy_item_files(dest_file: &std::path::Path, items: &[std::path::PathBuf], item_type: &str) {
     let dest_file_clone = dest_file.to_path_buf();
-    items.iter().for_each(|(path, _name)| {
+    items.iter().for_each(|path| {
         debug!("Copying {}: {}", item_type, path.display());
         let mut item_dest_file = dest_file_clone.clone();
         item_dest_file.push(path.file_name().unwrap());
