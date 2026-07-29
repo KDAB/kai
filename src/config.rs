@@ -49,7 +49,7 @@ impl KaiConfig {
 
     pub fn save(&self, config_file_path: &Option<PathBuf>) -> io::Result<()> {
         let Some(config_path) = config_file_path else {
-            return Ok(());
+            return Err(io::Error::other("Unable to determine config file path."));
         };
 
         if let Some(parent) = config_path.parent() {
