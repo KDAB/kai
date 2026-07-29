@@ -90,6 +90,7 @@ impl Skills {
             list_skills: Vec::<Skill>::default(),
         }
     }
+
     fn load_skills(&mut self, repository_path: &std::path::Path) -> std::io::Result<()> {
         let mut skills_path = std::path::PathBuf::from(repository_path);
         skills_path.push(DeployType::Skill.path_str());
@@ -97,7 +98,15 @@ impl Skills {
             let entry = entry?;
             let sub_folder_name = entry.file_name();
             let mut skill_path = skills_path.to_path_buf();
-            skill_path.push(sub_folder_name.to_str().unwrap());
+            skill_path.push(sub_folder_name.to_str().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!(
+                        "skill folder name is not valid UTF-8: {:?}",
+                        sub_folder_name
+                    ),
+                )
+            })?);
 
             let skill = Skills::load_skill(skill_path.as_path(), sub_folder_name)?;
             self.list_skills.push(skill);
