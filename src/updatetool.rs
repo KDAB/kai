@@ -16,6 +16,7 @@ pub fn run(
     project_path: &std::path::Path,
     global: bool,
     agent: Option<String>,
+    autoconfirm: bool,
 ) {
     let existing_tools = utils::check_current_tool(project_path, global);
     if existing_tools.is_empty() {
@@ -102,9 +103,13 @@ pub fn run(
         });
         println!("\n");
     });
-    let should_continue = confirm(Blue.paint("Do you want to continue?").to_string())
-        .interact()
-        .unwrap_or(false);
+    let should_continue = if autoconfirm {
+        true
+    } else {
+        confirm(Blue.paint("Do you want to continue?").to_string())
+            .interact()
+            .unwrap_or(false)
+    };
     if !should_continue {
         println!("{}", Red.paint("Update cancelled by user."));
         return;

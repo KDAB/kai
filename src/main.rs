@@ -220,12 +220,13 @@ fn parse_commandline_and_process(
             converttool::run(project_path, global);
         }
         Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
-        Some(commandlineoptions::Commands::Update { agent }) => {
+        Some(commandlineoptions::Commands::Update { agent, autoconfirm }) => {
             updatetool::run(
                 source_path,
                 project_path,
                 global,
                 agent.clone(),
+                *autoconfirm,
             );
         }
         Some(commandlineoptions::Commands::List {}) => {

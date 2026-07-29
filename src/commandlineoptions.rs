@@ -65,6 +65,8 @@ pub enum Commands {
     Update {
         #[arg(long = "agent", help = "Specify the agent to update")]
         agent: Option<String>,
+        #[arg(long = "yes", short = 'y', help = "Automatically confirm the update.")]
+        autoconfirm: bool,
     },
     #[command(
         arg_required_else_help = false,

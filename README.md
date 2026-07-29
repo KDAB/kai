@@ -139,6 +139,13 @@ cargo r <project_path> update
 
 It will only update the agents/skills/commands that were previously installed, including their dependencies, but it will not install new agents.
 
+```base
+cargo r <project_path> update -y
+
+```
+
+It will not ask confirm as last step.
+
 ## Remove deployment
 
 ```bash
