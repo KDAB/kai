@@ -361,7 +361,7 @@ pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<t
         destination_path.push(tool.tool_path(global));
         if destination_path.exists() && seen_paths.insert(destination_path) {
             // Path newly seen — first tool in all() that matches it
-            existing_tools.push(*tool);
+            existing_tools.push(tool.clone());
             // If the path was already seen (e.g., .claude shared by Claude and OpenCode),
             // skip to avoid duplicate entries for the same directory.
         }
@@ -409,7 +409,7 @@ pub fn select_tool(
     }
 }
 
-pub fn join_info_tool_type(list_tools: Vec<tooltype::ToolType>) -> String {
+pub fn join_info_tool_type(list_tools: &[tooltype::ToolType]) -> String {
     list_tools.iter().fold(String::new(), |acc, s| {
         if acc.is_empty() {
             s.as_str().to_string()
