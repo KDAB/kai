@@ -25,7 +25,7 @@ pub struct Cli {
     pub path: Option<String>,
 }
 
-#[derive(Debug, Parser)]
+#[derive(Debug, Subcommand)]
 #[command(author, version, about, long_about = None)]
 pub enum SourceSubCommands {
     #[command(arg_required_else_help = false, long_about = "Add source repository.")]
