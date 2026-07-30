@@ -125,14 +125,12 @@ impl Autocomplete for FilePathCompleter {
 
 /// Prompt for a filesystem path with Tab-completion.
 /// Optionally pre-fill a default value.
-pub fn input_path(prompt: &str, default: Option<&str>) -> Result<String, anyhow::Error> {
+pub fn input_path(prompt: &str, default: Option<&str>) -> anyhow::Result<String> {
     let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
-    let result = if let Some(d) = default {
-        Ok(builder.with_default(d).prompt()?)
-    } else {
-        Ok(builder.prompt()?)
-    };
-    result.map_err(|e: inquire::error::InquireError| anyhow::anyhow!(e))
+    Ok(match default {
+        Some(d) => builder.with_default(d).prompt()?,
+        None => builder.prompt()?,
+    })
 }
 
 pub fn show_banner() {
@@ -476,14 +474,10 @@ pub fn define_repository_folder(
         None => &current_dir.unwrap_or_else(|| PathBuf::from(".")),
     };
 
-    let project_path = input_path("Define repository folder:", Some(&result.to_string_lossy()));
-    if project_path.is_err() {
-        return Err(std::io::Error::other(
-            project_path.err().unwrap().to_string(),
-        ));
-    }
-
-    let repository_path = std::path::PathBuf::from(project_path.unwrap());
+    let repository_path: PathBuf =
+        input_path("Define repository folder:", Some(&result.to_string_lossy()))
+            .map_err(std::io::Error::other)?
+            .into();
 
     if check_folder_is_writable(&repository_path).is_err() {
         return Err(std::io::Error::other("Repository folder is not writable"));
@@ -510,12 +504,7 @@ pub fn define_repository_folder(
 }
 
 pub fn check_folder_is_writable(repository_path: &std::path::Path) -> std::io::Result<()> {
-    let metadata = match repository_path.metadata() {
-        Ok(p) => p,
-        Err(err) => {
-            return Err(err);
-        }
-    };
+    let metadata = repository_path.metadata()?;
     if metadata.permissions().readonly() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
