@@ -108,6 +108,7 @@ fn main() {
 
     if args.global {
         parse_commandline_and_process_global();
+        return;
     }
     match args.command.as_ref() {
         Some(commandlineoptions::Commands::Source { .. }) => parse_commandline_and_process(
