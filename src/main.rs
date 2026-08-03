@@ -99,7 +99,7 @@ fn main() {
         parse_commandline_and_process(
             repositories,
             &args,
-            &current_config,
+            current_config,
             &config_path,
             &global_path,
             true,
@@ -113,7 +113,7 @@ fn main() {
         Some(commandlineoptions::Commands::Source { .. }) => parse_commandline_and_process(
             repositories,
             &args,
-            &current_config,
+            current_config,
             &config_path,
             &std::path::PathBuf::new(),
             false,
@@ -135,7 +135,7 @@ fn main() {
                     check_project_path(&config_path, current_config, &args)
                 {
                     parse_commandline_and_process(
-                        &repositories,
+                        repositories,
                         &args,
                         current_config,
                         &config_path,
