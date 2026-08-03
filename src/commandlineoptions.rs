@@ -18,6 +18,7 @@ pub struct Cli {
     pub command: Option<Commands>,
     #[arg(
         long = "global",
+        short = 'g',
         help = "Use global path ($HOME/) instead of a project path"
     )]
     pub global: bool,

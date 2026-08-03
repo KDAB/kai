@@ -89,6 +89,10 @@ To install into your global directory (`$HOME/`) instead of a project path:
 
 ```bash
 cargo r -- --global
+
+or
+
+cargo r -- -g
 ```
 
 ## Codex support
