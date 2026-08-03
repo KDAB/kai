@@ -196,6 +196,12 @@ cargo r source add <url>
 ```
 This command allows to add repository.
 
+You can add local repository
+
+```
+cargo r source add --local <url>
+```
+
 ## Remove repositories
 
 ```

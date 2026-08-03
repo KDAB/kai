@@ -14,11 +14,18 @@ use std::path::PathBuf;
 use url::Url;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum RepoType {
+    External,
+    Local,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Repo {
     pub path: PathBuf,
     pub url: Url,
     pub name: Option<String>,
     pub enabled: bool,
+    pub repo_type: RepoType,
 }
 
 impl Repo {

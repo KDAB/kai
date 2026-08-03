@@ -19,6 +19,7 @@ pub fn run(
     current_config: &config::KaiConfig,
     config_path: &Option<PathBuf>,
     url: &str,
+    repo_type: repo::RepoType,
 ) -> std::io::Result<()> {
     let mut url = url.to_owned();
     if url.is_empty() {
@@ -43,15 +44,36 @@ pub fn run(
     } else {
         Vec::<repo::Repo>::new()
     };
-    let url = Url::parse(&url);
-    if url.is_err() {
-        println!("{} {}", Red.paint("Invalid URL:"), url.err().unwrap());
+    let mut new_url = Url::parse(&url);
+    if repo_type == repo::RepoType::External && new_url.is_err() {
+        println!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "Invalid URL",
         ));
+    } else if repo::RepoType::Local == repo_type && new_url.is_err() {
+        let path = PathBuf::from(&url);
+        if !path.exists() {
+            println!(
+                "{} {}",
+                Red.paint("Local path does not exist:"),
+                Red.paint(path.display().to_string())
+            );
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Local path does not exist",
+            ));
+        }
+        let local_url = Url::from_file_path(&path);
+        if local_url.is_err() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Failed to convert local path to URL",
+            ));
+        }
+        new_url = Ok(local_url.unwrap());
     }
-    let parsed_url = url.unwrap();
+    let parsed_url = new_url.unwrap();
     println!("{} {parsed_url}", Green.paint("Parsed URL:"));
 
     if list_repositories.iter().any(|repo| repo.url == parsed_url) {
@@ -61,30 +83,37 @@ pub fn run(
             .interact()
             .expect("Failed to read input");
         let repo_name = repository_name.clone();
-        let clone_path = current_config
-            .repository_folder
-            .as_ref()
-            .map(|folder| folder.join(&repository_name))
-            .unwrap_or_else(|| PathBuf::from(&repository_name));
+        let clone_path = if repo_type == repo::RepoType::External {
+            current_config
+                .repository_folder
+                .as_ref()
+                .map(|folder| folder.join(&repository_name))
+                .unwrap_or_else(|| PathBuf::from(&repository_name))
+        } else {
+            PathBuf::from(&url)
+        };
         let repo = repo::Repo {
             url: parsed_url.clone(),
             name: Some(repository_name),
             enabled: true,
             path: clone_path,
+            repo_type,
         };
 
-        let spinner = spinner();
-        spinner.start("Installing...");
-        if let Err(error) = repo.clone_repository() {
-            spinner.stop("Installation failed");
-            println!(
-                "{} {}",
-                Red.paint("Failed to clone repository:"),
-                Red.paint(error.to_string())
-            );
-            return Err(std::io::Error::other("Failed to clone repository"));
+        if repo.repo_type == repo::RepoType::External {
+            let spinner = spinner();
+            spinner.start("Installing...");
+            if let Err(error) = repo.clone_repository() {
+                spinner.stop("Installation failed");
+                println!(
+                    "{} {}",
+                    Red.paint("Failed to clone repository:"),
+                    Red.paint(error.to_string())
+                );
+                return Err(std::io::Error::other("Failed to clone repository"));
+            }
+            spinner.stop("Installation complete");
         }
-        spinner.stop("Installation complete");
         list_repositories.push(repo);
         let updated_config = config::KaiConfig {
             source_repositories: Some(list_repositories),

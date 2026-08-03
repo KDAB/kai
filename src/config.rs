@@ -141,6 +141,7 @@ mod tests {
                 enabled: false,
                 name: Some("KDAB repo".into()),
                 path: repo_path.clone(),
+                repo_type: crate::repo::RepoType::External,
             }]),
             repository_folder: Some(test_path(&temp_dir, "kdab2")),
         };

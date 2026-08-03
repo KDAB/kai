@@ -32,6 +32,8 @@ pub enum SourceSubCommands {
     Add {
         #[arg(help = "The URL of the source repository to add.")]
         url: String,
+        #[arg(long = "local", help = "Add local repository.")]
+        local: bool,
     },
     #[command(
         arg_required_else_help = false,

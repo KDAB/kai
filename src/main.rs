@@ -72,7 +72,8 @@ fn main() {
             // Reload config after defining repository folder.
             current_config = config::KaiConfig::load(&config_path);
         }
-        if addrepository::run(&current_config, &config_path, "").is_err() {
+        if addrepository::run(&current_config, &config_path, "", repo::RepoType::External).is_err()
+        {
             println!(
                 "{}",
                 Red.paint("Failed to add a source repository. Aborting.")
@@ -224,8 +225,17 @@ fn parse_commandline_and_process(
         Some(commandlineoptions::Commands::Settings {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Tools {}) => { /*nothing */ }
         Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
-            commandlineoptions::SourceSubCommands::Add { url } => {
-                let _ = addrepository::run(current_config, config_path, url);
+            commandlineoptions::SourceSubCommands::Add { url, local } => {
+                let _ = addrepository::run(
+                    current_config,
+                    config_path,
+                    url,
+                    if *local {
+                        repo::RepoType::Local
+                    } else {
+                        repo::RepoType::External
+                    },
+                );
             }
             commandlineoptions::SourceSubCommands::Remove {} => {
                 removerepositories::run(current_config, config_path);
