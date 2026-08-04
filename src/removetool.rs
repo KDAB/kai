@@ -31,7 +31,7 @@ pub fn run(project_path: &std::path::Path, global: bool) {
         .interact()
         .unwrap_or(false);
     if !should_continue {
-        println!("{}", Red.paint("Update cancelled by user."));
+        println!("{}", Red.paint("Remove cancelled by user."));
         return;
     }
 
