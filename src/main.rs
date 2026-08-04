@@ -197,7 +197,7 @@ fn parse_commandline_and_process(
     args: &Cli,
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
-    project_path: &std::path::PathBuf,
+    project_path: &std::path::Path,
     global: bool,
 ) {
     if check_existing_repository_path(current_config, config_path).is_err() {

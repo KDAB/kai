@@ -361,7 +361,7 @@ pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<t
         destination_path.push(tool.tool_path(global));
         if destination_path.exists() && seen_paths.insert(destination_path) {
             // Path newly seen — first tool in all() that matches it
-            existing_tools.push(tool.clone());
+            existing_tools.push(*tool);
             // If the path was already seen (e.g., .claude shared by Claude and OpenCode),
             // skip to avoid duplicate entries for the same directory.
         }
