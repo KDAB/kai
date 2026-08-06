@@ -326,11 +326,7 @@ fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
         println!("  - {}", Green.paint(type_str));
         get_files_in_directory(&agents_folder)
             .unwrap_or_else(|err| {
-                println!(
-                    "{} {}",
-                    Red.paint("Error reading repository directory:"),
-                    err
-                );
+                println!("{} {err}", Red.paint("Error reading repository directory:"));
                 Vec::new()
             })
             .iter()
@@ -413,7 +409,7 @@ pub fn select_tool(
             Ok(selected)
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
             Err(anyhow::anyhow!("Failed to read input: {}", error))
         }
     }
@@ -467,7 +463,7 @@ pub fn select_multi_tool(
             Ok(selected)
         }
         Err(error) => {
-            println!("{} {}", Red.paint("Failed to read input:"), error);
+            println!("{} {error}", Red.paint("Failed to read input:"));
             Err(anyhow::anyhow!("Failed to read input: {}", error))
         }
     }
@@ -649,7 +645,7 @@ pub fn display_selected_items<T: Displayable>(items: &[T]) {
                 if acc.is_empty() {
                     item.name().to_string()
                 } else {
-                    format!("{}, {}", acc, item.name())
+                    format!("{acc}, {}", item.name())
                 }
             })
         ))

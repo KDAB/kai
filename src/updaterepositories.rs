@@ -24,10 +24,9 @@ pub fn run(current_config: &config::KaiConfig) {
                     }
                     Err(e) => {
                         println!(
-                            "{} {} ({})",
+                            "{} {} ({e})",
                             Red.paint("Failed to update repository:"),
-                            repo.url,
-                            e
+                            repo.url
                         );
                     }
                 }

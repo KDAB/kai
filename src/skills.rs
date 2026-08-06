@@ -188,10 +188,9 @@ impl Deployable for Skill {
         utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill").unwrap_or_else(
             |err| {
                 println!(
-                    "{} {} {}",
+                    "{} {} {err}",
                     Red.paint("Impossible to copy skill folder for skill"),
-                    self.name,
-                    err
+                    self.name
                 );
             },
         );

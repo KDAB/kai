@@ -73,7 +73,7 @@ impl Selectable for Commands {
                 })
             }
             Err(error) => {
-                println!("{} {}", Red.paint("Failed to read input:"), error);
+                println!("{} {error}", Red.paint("Failed to read input:"));
                 None
             }
         }
@@ -140,12 +140,12 @@ impl Commands {
                     String::default()
                 }
                 Err(e) => {
-                    println!("{} {}", Red.paint("Failed to parse TOML:"), e);
+                    println!("{} {e}", Red.paint("Failed to parse TOML:"));
                     String::default()
                 }
             },
             Err(e) => {
-                println!("{} {}", Red.paint("Failed to read file:"), e);
+                println!("{} {e}", Red.paint("Failed to read file:"));
                 String::default()
             }
         }

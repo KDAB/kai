@@ -61,7 +61,7 @@ impl Context {
                     original_tools_path.display()
                 );
             }
-            Err(err) => println!("{} {}", Red.paint("Error during conversion:"), err),
+            Err(err) => println!("{} {err}", Red.paint("Error during conversion:")),
         }
     }
     // Copy from https://nick.groenen.me/notes/recursively-copy-files-in-rust/
