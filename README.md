@@ -10,7 +10,7 @@ This application enables the deployment of agents, skills, and commands directly
 You can use this command:
 
 ```bash
-cargo r -- --tools
+kai --tools
 ```
 
 ## Requirements
@@ -33,7 +33,9 @@ To install the project in ~/.cargo/bin
 cargo install --path .
 ```
 
-## Kai: Source Directory Setup
+If kai is built manually in source, replace in each command `kai` with `cargo r --`
+
+## Setup kai
 
 ### External Repositories
 
@@ -52,10 +54,18 @@ To get started, you need to add a new repository.
 For example, to add the agent-skills repository from The Qt Company:
 
 ```bash
-cargo run -- source add https://github.com/TheQtCompanyRnD/agent-skills
+kai source add https://github.com/TheQtCompanyRnD/agent-skills
 ```
 
 After adding the repository, KAI will allow you to install Agents, Skills, or Commands from it.
+
+### Local Repositories
+
+For adding local repository (without cloning):
+
+```bash
+kai source add --local <local url>
+```
 
 ### Directory Location
 
@@ -82,17 +92,17 @@ Stored values:
 To install agents, skills, and/or commands, run:
 
 ```bash
-cargo r <project_path>
+kai <project_path>
 ```
 
 To install into your global directory (`$HOME/`) instead of a project path:
 
 ```bash
-cargo r -- --global
+kai --global
 
 or
 
-cargo r -- -g
+kai -g
 ```
 
 ## Codex support
@@ -143,7 +153,7 @@ RUST_LOG=debug cargo r
 To convert the installed skills/agents/commands from the current AI tool to a new one (e.g. from Claude CLI to copilot, or vice-versa), use:
 
 ```bash
-cargo r <project_path> convert
+kai <project_path> convert
 ```
 
 This will copy all installed files, whether they come from kai or not, into the appropriate directory structure for the chosen AI tool.
@@ -153,13 +163,13 @@ This will copy all installed files, whether they come from kai or not, into the 
 To update existing agents, skills, or/and commands, run:
 
 ```bash
-cargo r <project_path> update
+kai <project_path> update
 ```
 
 It will only update the agents/skills/commands that were previously installed, including their dependencies, but it will not install new agents.
 
 ```base
-cargo r <project_path> update -y
+kai <project_path> update -y
 
 ```
 
@@ -168,7 +178,7 @@ It will not ask confirm as last step.
 ## Remove deployment
 
 ```bash
-cargo r <project_path> remove
+kai <project_path> remove
 ```
 
 This command allows to remove deployment in project path.
@@ -176,7 +186,7 @@ This command allows to remove deployment in project path.
 To remove from your global directory (`$HOME/`):
 
 ```bash
-cargo r -- --global remove
+kai --global remove
 ```
 
 ## List AI tool and files list
@@ -184,50 +194,52 @@ cargo r -- --global remove
 To show which deployments are installed in the project directory, run:
 
 ```bash
-cargo r <project_path> list
+kai <project_path> list
 ```
 
 To list deployments from your global directory (`$HOME/`):
 
 ```bash
-cargo r -- --global list
+kai --global list
 ```
 
 ## Add repository
 
 ```
-cargo r source add <url>
+kai source add <url>
 ```
 This command allows to add repository.
 
 You can add local repository
 
 ```
-cargo r source add --local <url>
+kai source add --local <url>
 ```
 
 ## Remove repositories
 
 ```
-cargo r source remove
+kai source remove
 ```
 This command allows to remove repositories.
 
 ## List repositories
 
 ```
-cargo r source list
+kai source list
 ```
 This command allows to list repositories
 
 ## Enable/disable repositories
 
 ```
-cargo r source enable
+kai source enable
 ```
+This command allows to enable or disable repositories
 
 ## Update repositories
 
 ```
-cargo r source update
+kai source update
 ```
+This command allows to update repositories
