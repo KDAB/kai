@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use crate::{repo::Repo, utils};
+use crate::kaicore::{repo::Repo, utils};
 use ansi_term::Colour::Red;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::PathBuf};
@@ -81,8 +81,8 @@ mod tests {
     use tempfile::{TempDir, tempdir};
     use url::Url;
 
-    use crate::config::KaiConfig;
-    use crate::repo::Repo;
+    use crate::kaicore::config::KaiConfig;
+    use crate::kaicore::repo::Repo;
 
     fn test_path(root: &TempDir, name: &str) -> PathBuf {
         root.path().join(name)
@@ -141,7 +141,7 @@ mod tests {
                 enabled: false,
                 name: Some("KDAB repo".into()),
                 path: repo_path.clone(),
-                repo_type: crate::repo::RepoType::External,
+                repo_type: crate::kaicore::repo::RepoType::External,
             }]),
             repository_folder: Some(test_path(&temp_dir, "kdab2")),
         };

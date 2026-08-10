@@ -8,8 +8,8 @@
  **
  ****************************************************************************/
 
-use crate::traits::Selectable;
-use crate::{agents, commands, deploy, deploytype, repo, skills, utils};
+use crate::kaicore::traits::Selectable;
+use crate::kaicore::{agents, commands, deploy, deploytype, repo, skills, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::Path;

@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::{
+use crate::kaicore::{
     deploytype::DeployType,
     repo,
     skills::Skills,
@@ -59,12 +59,12 @@ impl Selectable for Agents {
             .iter()
             .filter(|repo| repo.enabled)
             .for_each(|repo| {
-                debug!("Loading agents from: {}", &repo.path.display());
+                debug!("Loading agents from: {}", repo.path.display());
                 if agents.load_agents(&repo.path).is_ok() {
                     println!(
                         "{} {} ({} agents)",
                         Blue.paint("✓ agents loaded from path"),
-                        &repo.path.display(),
+                        repo.path.display(),
                         agents.list_agents.len()
                     );
                 }
@@ -92,13 +92,23 @@ impl Selectable for Agents {
     }
 }
 
+impl Default for Agents {
+    fn default() -> Self {
+        Agents::new()
+    }
+}
+
 impl Agents {
     pub fn new() -> Self {
         Agents {
             list_agents: Vec::new(),
         }
     }
-    fn copy_agent_skills(&self, destination_path: &std::path::Path, agent: &crate::agents::Agent) {
+    fn copy_agent_skills(
+        &self,
+        destination_path: &std::path::Path,
+        agent: &crate::kaicore::agents::Agent,
+    ) {
         let mut dest_file = std::path::PathBuf::from(destination_path);
         dest_file.push(DeployType::Skill.path_str());
         agent
@@ -170,6 +180,12 @@ impl SelectableItem for Agent {
     }
 
     fn empty() -> Self {
+        Agent::new()
+    }
+}
+
+impl Default for Agent {
+    fn default() -> Self {
         Agent::new()
     }
 }
@@ -246,8 +262,8 @@ impl Agent {
 
 #[cfg(test)]
 mod tests {
-    use crate::agents::{Agent, Agents};
-    use crate::deploytype::DeployType;
+    use crate::kaicore::agents::{Agent, Agents};
+    use crate::kaicore::deploytype::DeployType;
 
     #[test]
     fn test_default_agent_value() {
@@ -266,7 +282,7 @@ mod tests {
 
     #[test]
     fn test_load_agent_from_file() {
-        let source_path = std::path::PathBuf::from("src/testdata/");
+        let source_path = std::path::PathBuf::from("src/kaicore/testdata/");
         let mut agents_path = source_path.clone();
         agents_path.push(DeployType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");

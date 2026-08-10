@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::{convert, tooltype, utils};
+use crate::kaicore::{convert, tooltype, utils};
 use ansi_term::Colour::{Blue, Green};
 use log::debug;
 pub fn run(project_path: &std::path::Path, global: bool) {

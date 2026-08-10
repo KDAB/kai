@@ -82,7 +82,7 @@ impl ToolType {
 
 #[cfg(test)]
 mod tests {
-    use crate::tooltype;
+    use crate::kaicore::tooltype;
 
     #[test]
     fn test_tool_type_path() {

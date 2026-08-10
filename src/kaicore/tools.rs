@@ -9,7 +9,7 @@
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Purple};
 
-use crate::tooltype;
+use crate::kaicore::tooltype;
 
 pub fn run() {
     println!("{}", Green.paint("Available tools:"));

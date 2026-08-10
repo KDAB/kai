@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use crate::{repo, tooltype, update, utils};
+use crate::kaicore::{repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 pub fn run(

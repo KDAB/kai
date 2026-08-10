@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use crate::config;
+use crate::kaicore::config;
 use ansi_term::Colour::{Green, Purple, Red};
 pub fn run(current_config: &config::KaiConfig) {
     if let Some(repositories) = &current_config.source_repositories {

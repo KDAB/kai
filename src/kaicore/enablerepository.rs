@@ -8,7 +8,7 @@
  **
  ****************************************************************************/
 
-use crate::config;
+use crate::kaicore::config;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::PathBuf;

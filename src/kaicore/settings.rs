@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::config;
+use crate::kaicore::config;
 use ansi_term::Colour::{Blue, Green, Purple};
 
 pub fn run(current_config: &config::KaiConfig) {

@@ -7,8 +7,8 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
-use crate::{deploytype::DeployType, repo, utils};
+use crate::kaicore::traits::{Deployable, Displayable, Selectable, SelectableItem};
+use crate::kaicore::{deploytype::DeployType, repo, utils};
 use ansi_term::Colour::{Blue, Red};
 use log::debug;
 use serde::Deserialize;
@@ -52,7 +52,7 @@ impl Selectable for Skills {
                     println!(
                         "{} {} ({} skills)",
                         Blue.paint("✓ skills loaded from path"),
-                        &repo.path.display(),
+                        repo.path.display(),
                         skills.list_skills.len()
                     );
                 }
@@ -170,6 +170,12 @@ impl SelectableItem for Skill {
     }
 }
 
+impl Default for Skill {
+    fn default() -> Self {
+        Skill::new()
+    }
+}
+
 impl Skill {
     pub fn new() -> Self {
         Skill {
@@ -199,8 +205,8 @@ impl Deployable for Skill {
 
 #[cfg(test)]
 mod tests {
-    use crate::deploytype::DeployType;
-    use crate::skills::{Skill, Skills};
+    use crate::kaicore::deploytype::DeployType;
+    use crate::kaicore::skills::{Skill, Skills};
     #[test]
     fn test_default_skill_value() {
         let skill = Skill::new();
@@ -223,7 +229,7 @@ mod tests {
 
     #[test]
     fn test_load_skill_from_file() {
-        let mut skills_path = std::path::PathBuf::from("src/testdata/");
+        let mut skills_path = std::path::PathBuf::from("src/kaicore/testdata/");
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());

@@ -22,7 +22,7 @@ use std::{
 use walkdir::WalkDir;
 use yaml_front_matter::YamlFrontMatter;
 
-use crate::{
+use crate::kaicore::{
     config,
     deploytype::DeployType,
     repo::Repo,

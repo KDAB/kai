@@ -10,12 +10,12 @@
 
 use std::fmt;
 
-use crate::agents::Agents;
-use crate::commands::Commands;
-use crate::skills::Skills;
-use crate::traits::Deployable;
-use crate::utils;
-use crate::{deploytype::DeployType, tooltype::ToolType};
+use crate::kaicore::agents::Agents;
+use crate::kaicore::commands::Commands;
+use crate::kaicore::skills::Skills;
+use crate::kaicore::traits::Deployable;
+use crate::kaicore::utils;
+use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
 use ansi_term::Colour::{Red, Yellow};
 use log::debug;
 #[derive(Debug, Clone)]
@@ -226,7 +226,7 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
+    use crate::kaicore::{
         agents::Agents,
         deploy::{Context, Items},
         skills::{Skill, Skills},

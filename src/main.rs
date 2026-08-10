@@ -9,34 +9,11 @@
 ****************************************************************************/
 
 use ansi_term::Colour::{Blue, Green, Purple, Red};
+use clap::Parser;
+use kai::kaicore;
+use kai::kaicore::commandlineoptions::Cli;
 use log::debug;
 use std::env;
-mod addrepository;
-mod agents;
-mod changerepositoriesfolder;
-mod commandlineoptions;
-mod commands;
-mod config;
-mod convert;
-mod converttool;
-mod deploy;
-mod deploytype;
-mod enablerepository;
-mod installtool;
-mod removerepositories;
-mod removetool;
-mod repo;
-mod settings;
-mod skills;
-mod tools;
-mod tooltype;
-mod traits;
-mod update;
-mod updaterepositories;
-mod updatetool;
-mod utils;
-use crate::commandlineoptions::Cli;
-use clap::Parser;
 
 fn main() {
     // Initialize logging
@@ -44,10 +21,10 @@ fn main() {
         .format_timestamp(None)
         .init();
     debug!("KAI application started");
-    utils::show_banner();
+    kaicore::utils::show_banner();
 
     // Load default config file.
-    let config_path = config::KaiConfig::config_file_path();
+    let config_path = kaicore::config::KaiConfig::config_file_path();
     if config_path.is_none() {
         println!(
             "{}",
@@ -55,7 +32,7 @@ fn main() {
         );
         return;
     }
-    let mut current_config = config::KaiConfig::load(&config_path);
+    let mut current_config = kaicore::config::KaiConfig::load(&config_path);
     if current_config.source_repositories.is_none()
         || current_config
             .source_repositories
@@ -71,9 +48,15 @@ fn main() {
             return;
         } else {
             // Reload config after defining repository folder.
-            current_config = config::KaiConfig::load(&config_path);
+            current_config = kaicore::config::KaiConfig::load(&config_path);
         }
-        if addrepository::run(&current_config, &config_path, "", repo::RepoType::External).is_err()
+        if kaicore::addrepository::run(
+            &current_config,
+            &config_path,
+            "",
+            kaicore::repo::RepoType::External,
+        )
+        .is_err()
         {
             println!(
                 "{}",
@@ -81,14 +64,14 @@ fn main() {
             );
             return;
         }
-        current_config = config::KaiConfig::load(&config_path);
+        current_config = kaicore::config::KaiConfig::load(&config_path);
     }
     let repositories = current_config.source_repositories.as_ref().unwrap();
 
     // Parse command line.
     let args = Cli::parse();
 
-    let current_config = &config::KaiConfig::load(&config_path);
+    let current_config = &kaicore::config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
         let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
         debug!(
@@ -111,26 +94,28 @@ fn main() {
         return;
     }
     match args.command.as_ref() {
-        Some(commandlineoptions::Commands::Source { .. }) => parse_commandline_and_process(
-            repositories,
-            &args,
-            current_config,
-            &config_path,
-            &std::path::PathBuf::new(),
-            false,
-        ),
-        Some(commandlineoptions::Commands::Tools { .. }) => {
-            tools::run();
+        Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
+            parse_commandline_and_process(
+                repositories,
+                &args,
+                current_config,
+                &config_path,
+                &std::path::PathBuf::new(),
+                false,
+            )
         }
-        Some(commandlineoptions::Commands::Settings { .. }) => {
-            settings::run(current_config);
+        Some(kaicore::commandlineoptions::Commands::Tools { .. }) => {
+            kaicore::tools::run();
         }
-        Some(commandlineoptions::Commands::ChangeRepositoriesFolder { .. }) => {
-            changerepositoriesfolder::run(current_config, &config_path);
+        Some(kaicore::commandlineoptions::Commands::Settings { .. }) => {
+            kaicore::settings::run(current_config);
+        }
+        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder { .. }) => {
+            kaicore::changerepositoriesfolder::run(current_config, &config_path);
         }
         _ => {
-            if let Ok(install_type) = utils::define_deployment_location() {
-                if install_type == utils::InstallType::Global {
+            if let Ok(install_type) = kaicore::utils::define_deployment_location() {
+                if install_type == kaicore::utils::InstallType::Global {
                     parse_commandline_and_process_global();
                 } else if let Some(project_path) =
                     check_project_path(&config_path, current_config, &args)
@@ -151,7 +136,7 @@ fn main() {
 
 fn check_project_path(
     config_path: &Option<std::path::PathBuf>,
-    current_config: &config::KaiConfig,
+    current_config: &kaicore::config::KaiConfig,
     args: &Cli,
 ) -> Option<std::path::PathBuf> {
     let project_path =
@@ -168,7 +153,7 @@ fn check_project_path(
                 project_path.display()
             );
 
-            let updated_config = config::KaiConfig {
+            let updated_config = kaicore::config::KaiConfig {
                 last_project_path: Some(project_path.clone()),
                 ..current_config.clone()
             };
@@ -193,9 +178,9 @@ fn check_project_path(
 }
 
 fn parse_commandline_and_process(
-    repositories: &[repo::Repo],
+    repositories: &[kaicore::repo::Repo],
     args: &Cli,
-    current_config: &config::KaiConfig,
+    current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
     project_path: &std::path::Path,
     global: bool,
@@ -205,15 +190,15 @@ fn parse_commandline_and_process(
     }
 
     match &args.command {
-        Some(commandlineoptions::Commands::Remove {}) => {
-            removetool::run(project_path, global);
+        Some(kaicore::commandlineoptions::Commands::Remove {}) => {
+            kaicore::removetool::run(project_path, global);
         }
-        Some(commandlineoptions::Commands::Convert {}) => {
-            converttool::run(project_path, global);
+        Some(kaicore::commandlineoptions::Commands::Convert {}) => {
+            kaicore::converttool::run(project_path, global);
         }
-        Some(commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
-        Some(commandlineoptions::Commands::Update { agent, autoconfirm }) => {
-            updatetool::run(
+        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
+        Some(kaicore::commandlineoptions::Commands::Update { agent, autoconfirm }) => {
+            kaicore::updatetool::run(
                 repositories,
                 project_path,
                 global,
@@ -221,48 +206,48 @@ fn parse_commandline_and_process(
                 *autoconfirm,
             );
         }
-        Some(commandlineoptions::Commands::List {}) => {
-            utils::list_installed_deployments(project_path, global);
+        Some(kaicore::commandlineoptions::Commands::List {}) => {
+            kaicore::utils::list_installed_deployments(project_path, global);
         }
-        Some(commandlineoptions::Commands::Settings {}) => { /*nothing */ }
-        Some(commandlineoptions::Commands::Tools {}) => { /*nothing */ }
-        Some(commandlineoptions::Commands::Source { sub_command }) => match sub_command {
-            commandlineoptions::SourceSubCommands::Add { url, local } => {
-                let _ = addrepository::run(
+        Some(kaicore::commandlineoptions::Commands::Settings {}) => { /*nothing */ }
+        Some(kaicore::commandlineoptions::Commands::Tools {}) => { /*nothing */ }
+        Some(kaicore::commandlineoptions::Commands::Source { sub_command }) => match sub_command {
+            kaicore::commandlineoptions::SourceSubCommands::Add { url, local } => {
+                let _ = kaicore::addrepository::run(
                     current_config,
                     config_path,
                     url,
                     if *local {
-                        repo::RepoType::Local
+                        kaicore::repo::RepoType::Local
                     } else {
-                        repo::RepoType::External
+                        kaicore::repo::RepoType::External
                     },
                 );
             }
-            commandlineoptions::SourceSubCommands::Remove {} => {
-                removerepositories::run(current_config, config_path);
+            kaicore::commandlineoptions::SourceSubCommands::Remove {} => {
+                kaicore::removerepositories::run(current_config, config_path);
             }
-            commandlineoptions::SourceSubCommands::List {} => {
-                utils::list_repositories(&current_config.source_repositories);
+            kaicore::commandlineoptions::SourceSubCommands::List {} => {
+                kaicore::utils::list_repositories(&current_config.source_repositories);
             }
-            commandlineoptions::SourceSubCommands::Enable {} => {
-                enablerepository::run(current_config, config_path);
+            kaicore::commandlineoptions::SourceSubCommands::Enable {} => {
+                kaicore::enablerepository::run(current_config, config_path);
             }
-            commandlineoptions::SourceSubCommands::Update {} => {
-                updaterepositories::run(current_config);
+            kaicore::commandlineoptions::SourceSubCommands::Update {} => {
+                kaicore::updaterepositories::run(current_config);
             }
         },
         None => {
             if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return;
             }
-            installtool::run(repositories, project_path, global);
+            kaicore::installtool::run(repositories, project_path, global);
         }
     }
 }
 
 fn check_existing_repository_enabled(
-    current_config: &config::KaiConfig,
+    current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
 ) -> std::io::Result<()> {
     let repositories = current_config.source_repositories.as_ref().unwrap();
@@ -275,9 +260,9 @@ fn check_existing_repository_enabled(
             "{}",
             Red.paint("No enabled source repositories found. Enable one now.")
         );
-        enablerepository::run(current_config, config_path);
+        kaicore::enablerepository::run(current_config, config_path);
         // Reload config after enabling repository.
-        let updated_config = config::KaiConfig::load(config_path);
+        let updated_config = kaicore::config::KaiConfig::load(config_path);
         enabled_repositories = updated_config
             .source_repositories
             .as_ref()
@@ -296,7 +281,7 @@ fn check_existing_repository_enabled(
 }
 
 fn check_existing_repository_path(
-    current_config: &config::KaiConfig,
+    current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
 ) -> std::io::Result<()> {
     if current_config.repository_folder.is_none()
@@ -307,7 +292,7 @@ fn check_existing_repository_path(
             .as_os_str()
             .is_empty()
     {
-        if utils::define_repository_folder(current_config, config_path).is_err() {
+        if kaicore::utils::define_repository_folder(current_config, config_path).is_err() {
             return Err(std::io::Error::other("Failed to define repository folder"));
         }
     } else {
@@ -335,7 +320,7 @@ fn extract_current_project_path(
         .unwrap_or_else(|| current_dir.unwrap_or_else(|| std::path::PathBuf::from(".")));
     match args.path.is_none() {
         true => {
-            let project_path = utils::input_path(
+            let project_path = kaicore::utils::input_path(
                 "What is your project path?",
                 Some(&default_path.to_string_lossy()),
             );
@@ -352,7 +337,7 @@ fn extract_current_project_path(
             default_path = std::path::PathBuf::from(args.path.clone().unwrap());
         }
     }
-    if let Err(error) = utils::check_folder_is_writable(&default_path) {
+    if let Err(error) = kaicore::utils::check_folder_is_writable(&default_path) {
         return Err(anyhow::anyhow!(error));
     }
     Ok(default_path)

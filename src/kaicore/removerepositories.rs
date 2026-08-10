@@ -7,7 +7,7 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use crate::config;
+use crate::kaicore::config;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 use std::path::PathBuf;

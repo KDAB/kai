@@ -7,7 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::{config, utils};
+use crate::kaicore::{config, utils};
 use ansi_term::Colour::{Blue, Red};
 use cliclack::confirm;
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<std::path::PathBuf>) {

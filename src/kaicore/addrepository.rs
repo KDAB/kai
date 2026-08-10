@@ -10,7 +10,7 @@
 
 use std::path::PathBuf;
 
-use crate::{config, repo};
+use crate::kaicore::{config, repo};
 use ansi_term::Colour::{Green, Red};
 use cliclack::{input, spinner};
 use git2::ErrorCode;

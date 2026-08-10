@@ -7,7 +7,7 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use crate::repo;
+use crate::kaicore::repo;
 pub trait Selectable {
     fn select(repositories: &[repo::Repo]) -> Option<Self>
     where

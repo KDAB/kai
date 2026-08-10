@@ -12,8 +12,8 @@ use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
 use std::fs;
 
-use crate::tooltype;
-use crate::utils;
+use crate::kaicore::tooltype;
+use crate::kaicore::utils;
 #[derive(Debug, Clone)]
 pub struct Context {
     pub project_path: std::path::PathBuf,
@@ -88,7 +88,7 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use crate::{convert::Context, tooltype};
+    use crate::kaicore::{convert::Context, tooltype};
 
     #[test]
     fn test_default_context_value() {

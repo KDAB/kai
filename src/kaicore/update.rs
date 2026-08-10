@@ -7,8 +7,8 @@
  ** SPDX-License-Identifier: MIT
  **
 ****************************************************************************/
-use crate::traits::Deployable;
-use crate::{
+use crate::kaicore::traits::Deployable;
+use crate::kaicore::{
     agents::Agent,
     deploytype::DeployType,
     repo,
@@ -181,7 +181,7 @@ impl Update {
 
 #[cfg(test)]
 mod tests {
-    use crate::update::Update;
+    use crate::kaicore::update::Update;
 
     #[test]
     fn test_default_context_value() {

@@ -8,10 +8,10 @@
 **
 ****************************************************************************/
 
-use crate::deploytype::DeployType;
-use crate::repo;
-use crate::traits::{Deployable, Displayable, Selectable, SelectableItem};
-use crate::utils;
+use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::repo;
+use crate::kaicore::traits::{Deployable, Displayable, Selectable, SelectableItem};
+use crate::kaicore::utils;
 use ansi_term::Colour::{Blue, Red};
 use log::debug;
 use std::fs;
@@ -46,7 +46,7 @@ impl Selectable for Commands {
                     println!(
                         "{} {} ({} commands)",
                         Blue.paint("✓ commands loaded from path"),
-                        &repo.path.display(),
+                        repo.path.display(),
                         commands.list_commands.len()
                     );
                 }
@@ -179,6 +179,12 @@ impl SelectableItem for Command {
     }
 }
 
+impl Default for Command {
+    fn default() -> Self {
+        Command::new()
+    }
+}
+
 impl Command {
     pub fn new() -> Self {
         Command {
@@ -191,8 +197,8 @@ impl Command {
 
 #[cfg(test)]
 mod tests {
-    use crate::commands::{Command, Commands};
-    use crate::deploytype::DeployType;
+    use crate::kaicore::commands::{Command, Commands};
+    use crate::kaicore::deploytype::DeployType;
     #[test]
     fn test_default_command_value() {
         let command = Command::new();
@@ -209,7 +215,7 @@ mod tests {
 
     #[test]
     fn test_load_command_from_file() {
-        let mut commands_path = std::path::PathBuf::from("src/testdata/");
+        let mut commands_path = std::path::PathBuf::from("src/kaicore/testdata/");
         commands_path.push(DeployType::Command.path_str());
         commands_path.push("gerrit-push.toml");
         let result =

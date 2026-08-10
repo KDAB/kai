@@ -10,7 +10,7 @@
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 
-use crate::utils;
+use crate::kaicore::utils;
 
 pub fn run(project_path: &std::path::Path, global: bool) {
     let existing_tools = utils::check_current_tool(project_path, global);
