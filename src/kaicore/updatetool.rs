@@ -39,8 +39,8 @@ pub fn run(
     );
     let selected_tools: Vec<tooltype::ToolType>;
     if let Some(agent_name) = &agent {
-        match tooltype::ToolType::from_str(agent_name) {
-            None => {
+        match agent_name.parse::<tooltype::ToolType>() {
+            Err(_) => {
                 println!(
                     "{} {}",
                     Red.paint("Invalid agent name provided for update:"),
@@ -48,7 +48,7 @@ pub fn run(
                 );
                 return;
             }
-            Some(tool) => {
+            Ok(tool) => {
                 if !existing_tools.contains(&tool) {
                     println!(
                         "{} {}",
@@ -57,6 +57,7 @@ pub fn run(
                         ),
                         agent_name
                     );
+                    return;
                 }
                 println!("{} {}", Blue.paint("Updating specific agent:"), agent_name);
                 selected_tools = vec![tool];
