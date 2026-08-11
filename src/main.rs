@@ -104,13 +104,13 @@ fn main() {
                 false,
             )
         }
-        Some(kaicore::commandlineoptions::Commands::Tools { .. }) => {
+        Some(kaicore::commandlineoptions::Commands::Tools {}) => {
             kaicore::tools::run();
         }
-        Some(kaicore::commandlineoptions::Commands::Settings { .. }) => {
+        Some(kaicore::commandlineoptions::Commands::Settings {}) => {
             kaicore::settings::run(current_config);
         }
-        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder { .. }) => {
+        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => {
             kaicore::changerepositoriesfolder::run(current_config, &config_path);
         }
         _ => {
