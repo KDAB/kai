@@ -22,6 +22,8 @@ fn main() {
         .init();
     debug!("KAI application started");
     kaicore::utils::show_banner();
+    // Parse command line.
+    let args = Cli::parse();
 
     // Load default config file.
     let config_path = kaicore::config::KaiConfig::config_file_path();
@@ -67,9 +69,6 @@ fn main() {
         current_config = kaicore::config::KaiConfig::load(&config_path);
     }
     let repositories = current_config.source_repositories.as_ref().unwrap();
-
-    // Parse command line.
-    let args = Cli::parse();
 
     let current_config = &kaicore::config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
