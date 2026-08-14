@@ -11,12 +11,21 @@
 use ansi_term::Colour::{Blue, Green, Purple, Red};
 use clap::Parser;
 use kai::kaicore;
-use kai::kaicore::commandlineoptions::Cli;
+use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
 use log::debug;
 use std::env;
 
-fn should_run_bootstrap(current_config: &kaicore::config::KaiConfig) -> bool {
-    current_config.repositories().is_empty()
+fn is_source_add_command(command: Option<&Commands>) -> bool {
+    matches!(
+        command,
+        Some(Commands::Source {
+            sub_command: SourceSubCommands::Add { .. }
+        })
+    )
+}
+
+fn should_run_bootstrap(command: Option<&Commands>, current_config: &kaicore::config::KaiConfig) -> bool {
+    !is_source_add_command(command) && current_config.repositories().is_empty()
 }
 
 fn main() {
@@ -39,7 +48,7 @@ fn main() {
         return;
     }
     let mut current_config = kaicore::config::KaiConfig::load(&config_path);
-    if should_run_bootstrap(&current_config) {
+    if should_run_bootstrap(args.command.as_ref(), &current_config) {
         println!(
             "{}",
             Red.paint("No source repositories found in config. Create one now.")
@@ -321,4 +330,32 @@ fn extract_current_project_path(
         return Err(anyhow::anyhow!(error));
     }
     Ok(default_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kai::kaicore::config::KaiConfig;
+
+    fn source_add_command() -> Commands {
+        Commands::Source {
+            sub_command: SourceSubCommands::Add {
+                url: "/some/local/path".to_string(),
+                local: true,
+            },
+        }
+    }
+
+    #[test]
+    fn bootstrap_is_skipped_for_source_add_even_on_empty_config() {
+        let command = source_add_command();
+        let config = KaiConfig::default();
+        assert!(!should_run_bootstrap(Some(&command), &config));
+    }
+
+    #[test]
+    fn bootstrap_runs_for_other_commands_on_empty_config() {
+        let config = KaiConfig::default();
+        assert!(should_run_bootstrap(None, &config));
+    }
 }
