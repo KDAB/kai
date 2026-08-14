@@ -15,6 +15,10 @@ use kai::kaicore::commandlineoptions::Cli;
 use log::debug;
 use std::env;
 
+fn should_run_bootstrap(current_config: &kaicore::config::KaiConfig) -> bool {
+    current_config.repositories().is_empty()
+}
+
 fn main() {
     // Initialize logging
     env_logger::Builder::from_default_env()
@@ -35,7 +39,7 @@ fn main() {
         return;
     }
     let mut current_config = kaicore::config::KaiConfig::load(&config_path);
-    if current_config.repositories().is_empty() {
+    if should_run_bootstrap(&current_config) {
         println!(
             "{}",
             Red.paint("No source repositories found in config. Create one now.")
