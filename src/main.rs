@@ -68,8 +68,6 @@ fn main() {
         }
         current_config = kaicore::config::KaiConfig::load(&config_path);
     }
-    let repositories = current_config.source_repositories.as_ref().unwrap();
-
     let current_config = &kaicore::config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
         let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
@@ -78,14 +76,7 @@ fn main() {
             Green.paint("Global path selected:"),
             global_path.display()
         );
-        parse_commandline_and_process(
-            repositories,
-            &args,
-            current_config,
-            &config_path,
-            &global_path,
-            true,
-        )
+        parse_commandline_and_process(&args, current_config, &config_path, &global_path, true)
     };
 
     if args.global {
@@ -95,7 +86,6 @@ fn main() {
     match args.command.as_ref() {
         Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
             parse_commandline_and_process(
-                repositories,
                 &args,
                 current_config,
                 &config_path,
@@ -120,7 +110,6 @@ fn main() {
                     check_project_path(&config_path, current_config, &args)
                 {
                     parse_commandline_and_process(
-                        repositories,
                         &args,
                         current_config,
                         &config_path,
@@ -177,7 +166,6 @@ fn check_project_path(
 }
 
 fn parse_commandline_and_process(
-    repositories: &[kaicore::repo::Repo],
     args: &Cli,
     current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
@@ -197,6 +185,7 @@ fn parse_commandline_and_process(
         }
         Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Update { agent, autoconfirm }) => {
+            let repositories = current_config.source_repositories.as_ref().unwrap();
             kaicore::updatetool::run(
                 repositories,
                 project_path,
@@ -240,6 +229,7 @@ fn parse_commandline_and_process(
             if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return;
             }
+            let repositories = current_config.source_repositories.as_ref().unwrap();
             kaicore::installtool::run(repositories, project_path, global);
         }
     }
