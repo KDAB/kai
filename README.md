@@ -67,6 +67,8 @@ For adding local repository (without cloning):
 kai source add --local <local url>
 ```
 
+Kai will directly reference the local repository, so edits in <local url> will be visible to Kai and will be synced.
+
 ### Directory Location
 
 Kai requires the path to the source directory, which contains:
