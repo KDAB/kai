@@ -14,14 +14,13 @@ use cliclack::multiselect;
 use std::path::PathBuf;
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
-    let list_repositories = &current_config.source_repositories;
-    if list_repositories.is_none() || list_repositories.as_ref().unwrap().is_empty() {
+    if current_config.repositories().is_empty() {
         println!("{}", Red.paint("No repositories found. Nothing to enable."));
         return;
     }
     let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
-    for repo in list_repositories.as_ref().unwrap() {
+    for repo in current_config.repositories() {
         selector = selector.item(repo, repo.url.as_str(), "");
         if repo.enabled {
             selected_repositories.push(repo);
@@ -52,7 +51,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             }
             let selected_repositories: Vec<String> =
                 selected.iter().map(|m| m.url.to_string()).collect();
-            let mut updated_repositories = list_repositories.clone().unwrap_or_default();
+            let mut updated_repositories = current_config.repositories().to_vec();
             updated_repositories.iter_mut().for_each(|repo| {
                 repo.enabled = selected_repositories.contains(&repo.url.to_string());
             });

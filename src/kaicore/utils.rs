@@ -298,12 +298,12 @@ pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) 
     }
 }
 
-pub fn list_repositories(repositories: &Option<Vec<Repo>>) {
+pub fn list_repositories(repositories: &[Repo]) {
     println!("{}", Blue.paint("Repositories:"));
-    if repositories.is_none() {
+    if repositories.is_empty() {
         println!("- {}", Green.paint("None"));
     } else {
-        repositories.as_ref().unwrap().iter().for_each(|f| {
+        repositories.iter().for_each(|f| {
             println!(
                 "- {} ({}) ({})",
                 f.url,

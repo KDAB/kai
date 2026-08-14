@@ -13,8 +13,7 @@ use cliclack::{confirm, multiselect};
 use std::path::PathBuf;
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
-    let list_repositories = &current_config.source_repositories;
-    if list_repositories.is_none() || list_repositories.as_ref().unwrap().is_empty() {
+    if current_config.repositories().is_empty() {
         println!("{}", Red.paint("No repositories found. Nothing to remove."));
         return;
     }
@@ -23,7 +22,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         .interact()
         .unwrap_or(false);
 
-    for repo in list_repositories.as_ref().unwrap() {
+    for repo in current_config.repositories() {
         selector = selector.item(
             repo,
             repo.name.as_ref().map_or("", |name| name.as_str()),
@@ -58,7 +57,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
 
             let selected_repositories: Vec<String> =
                 selected.iter().map(|m| m.url.to_string()).collect();
-            let mut new_list_repositories = list_repositories.clone().unwrap_or_default();
+            let mut new_list_repositories = current_config.repositories().to_vec();
             new_list_repositories
                 .retain(|repository| !selected_repositories.contains(&repository.url.to_string()));
 

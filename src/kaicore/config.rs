@@ -25,6 +25,10 @@ pub struct KaiConfig {
 }
 
 impl KaiConfig {
+    pub fn repositories(&self) -> &[Repo] {
+        self.source_repositories.as_deref().unwrap_or(&[])
+    }
+
     pub fn load(config_file_path: &Option<PathBuf>) -> Self {
         let Some(config_path) = config_file_path else {
             println!("{}", Red.paint("Unable to determine config file path."));

@@ -35,13 +35,7 @@ fn main() {
         return;
     }
     let mut current_config = kaicore::config::KaiConfig::load(&config_path);
-    if current_config.source_repositories.is_none()
-        || current_config
-            .source_repositories
-            .as_ref()
-            .unwrap()
-            .is_empty()
-    {
+    if current_config.repositories().is_empty() {
         println!(
             "{}",
             Red.paint("No source repositories found in config. Create one now.")
@@ -184,9 +178,8 @@ fn parse_commandline_and_process(
         }
         Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Update { agent, autoconfirm }) => {
-            let repositories = current_config.source_repositories.as_ref().unwrap();
             kaicore::updatetool::run(
-                repositories,
+                current_config.repositories(),
                 project_path,
                 global,
                 agent.clone(),
@@ -215,7 +208,7 @@ fn parse_commandline_and_process(
                 kaicore::removerepositories::run(current_config, config_path);
             }
             kaicore::commandlineoptions::SourceSubCommands::List {} => {
-                kaicore::utils::list_repositories(&current_config.source_repositories);
+                kaicore::utils::list_repositories(current_config.repositories());
             }
             kaicore::commandlineoptions::SourceSubCommands::Enable {} => {
                 kaicore::enablerepository::run(current_config, config_path);
@@ -228,8 +221,7 @@ fn parse_commandline_and_process(
             if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return;
             }
-            let repositories = current_config.source_repositories.as_ref().unwrap();
-            kaicore::installtool::run(repositories, project_path, global);
+            kaicore::installtool::run(current_config.repositories(), project_path, global);
         }
     }
 }
@@ -238,8 +230,8 @@ fn check_existing_repository_enabled(
     current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
 ) -> std::io::Result<()> {
-    let repositories = current_config.source_repositories.as_ref().unwrap();
-    let mut enabled_repositories = repositories
+    let mut enabled_repositories = current_config
+        .repositories()
         .iter()
         .filter(|repo| repo.enabled)
         .collect::<Vec<_>>();
@@ -252,9 +244,7 @@ fn check_existing_repository_enabled(
         // Reload config after enabling repository.
         let updated_config = kaicore::config::KaiConfig::load(config_path);
         enabled_repositories = updated_config
-            .source_repositories
-            .as_ref()
-            .unwrap()
+            .repositories()
             .iter()
             .filter(|repo| repo.enabled)
             .collect::<Vec<_>>();

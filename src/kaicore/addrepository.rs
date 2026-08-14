@@ -40,11 +40,7 @@ pub fn run(
         url = repository_url;
     }
     println!("{} {url}", Green.paint("Adding repository:"));
-    let mut list_repositories = if let Some(repositories) = &current_config.source_repositories {
-        repositories.clone()
-    } else {
-        Vec::<repo::Repo>::new()
-    };
+    let mut list_repositories = current_config.repositories().to_vec();
     let mut new_url = Url::parse(&url);
     if repo_type == repo::RepoType::External && new_url.is_err() {
         println!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());
