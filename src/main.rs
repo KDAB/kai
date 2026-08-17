@@ -66,7 +66,6 @@ fn main() {
             );
             return;
         }
-        current_config = kaicore::config::KaiConfig::load(&config_path);
     }
     let current_config = &kaicore::config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
