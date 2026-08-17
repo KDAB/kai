@@ -80,7 +80,7 @@ pub fn run(
             .interact()
             .expect("Failed to read input");
         let repo_name = repository_name.clone();
-        let clone_path = if repo_type == repo::RepoType::GitClone {
+        let clone_path = if repo_type.owns_local_source_dir() {
             current_config
                 .repository_folder
                 .as_ref()
@@ -96,7 +96,7 @@ pub fn run(
             path: clone_path,
             repo_type,
         };
-        if repo.repo_type == repo::RepoType::GitClone {
+        if repo.repo_type.owns_local_source_dir() {
             let spinner = spinner();
             spinner.start("Installing...");
 

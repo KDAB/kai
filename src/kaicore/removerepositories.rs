@@ -8,13 +8,13 @@
  **
  ****************************************************************************/
 use crate::kaicore::config;
-use crate::kaicore::repo::{Repo, RepoType};
+use crate::kaicore::repo::Repo;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 use std::path::PathBuf;
 
-fn remove_source_dir_if_owned(repo: &Repo, should_remove_source: bool) {
-    if should_remove_source && repo.repo_type == RepoType::GitClone {
+fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
+    if should_remove_source && repo.repo_type.owns_local_source_dir() {
         std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
             println!(
                 "{} {}",
@@ -60,7 +60,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             );
 
             for repo in &selected {
-                remove_source_dir_if_owned(repo, should_remove_source);
+                remove_source_dir_if_kai_owns_it(repo, should_remove_source);
             }
 
             let selected_repositories: Vec<String> =
@@ -96,6 +96,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kaicore::repo::RepoType;
 
     fn repo_at(path: &std::path::Path, repo_type: RepoType) -> Repo {
         Repo {
@@ -114,7 +115,7 @@ mod tests {
         std::fs::create_dir_all(&local_path).unwrap();
         let local = repo_at(&local_path, RepoType::LocalLink);
 
-        remove_source_dir_if_owned(&local, true);
+        remove_source_dir_if_kai_owns_it(&local, true);
 
         assert!(
             local_path.exists(),
@@ -129,7 +130,7 @@ mod tests {
         std::fs::create_dir_all(&external_path).unwrap();
         let external = repo_at(&external_path, RepoType::GitClone);
 
-        remove_source_dir_if_owned(&external, true);
+        remove_source_dir_if_kai_owns_it(&external, true);
 
         assert!(!external_path.exists());
     }
@@ -141,7 +142,7 @@ mod tests {
         std::fs::create_dir_all(&external_path).unwrap();
         let external = repo_at(&external_path, RepoType::GitClone);
 
-        remove_source_dir_if_owned(&external, false);
+        remove_source_dir_if_kai_owns_it(&external, false);
 
         assert!(external_path.exists());
     }

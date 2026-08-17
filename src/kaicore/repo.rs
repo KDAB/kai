@@ -27,6 +27,12 @@ pub enum RepoType {
     LocalLink,
 }
 
+impl RepoType {
+    pub fn owns_local_source_dir(&self) -> bool {
+        *self == RepoType::GitClone
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Repo {
     pub path: PathBuf,
