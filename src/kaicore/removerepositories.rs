@@ -8,9 +8,22 @@
  **
  ****************************************************************************/
 use crate::kaicore::config;
+use crate::kaicore::repo::Repo;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 use std::path::PathBuf;
+
+fn remove_source_dir(repo: &Repo, should_remove_source: bool) {
+    if should_remove_source {
+        std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
+            println!(
+                "{} {}",
+                Red.paint("Failed to remove repository source directory:"),
+                Red.paint(err.to_string())
+            );
+        });
+    }
+}
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
     if current_config.repositories().is_empty() {
@@ -28,15 +41,6 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             repo.name.as_ref().map_or("", |name| name.as_str()),
             repo.url.as_str(),
         );
-        if should_remove_source {
-            std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
-                println!(
-                    "{} {}",
-                    Red.paint("Failed to remove repository source directory:"),
-                    Red.paint(err.to_string())
-                );
-            });
-        }
     }
 
     match selector.interact() {
@@ -54,6 +58,10 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                         })
                 ))
             );
+
+            for repo in &selected {
+                remove_source_dir(repo, should_remove_source);
+            }
 
             let selected_repositories: Vec<String> =
                 selected.iter().map(|m| m.url.to_string()).collect();
