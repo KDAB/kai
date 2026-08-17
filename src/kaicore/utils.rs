@@ -472,7 +472,7 @@ pub fn select_multi_tool(
 pub fn define_repository_folder(
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
-) -> std::io::Result<()> {
+) -> std::io::Result<config::KaiConfig> {
     let current_dir = env::current_dir().ok();
 
     let result = match current_config.repository_folder {
@@ -506,7 +506,7 @@ pub fn define_repository_folder(
             return Err(std::io::Error::other(error.to_string()));
         }
     }
-    Ok(())
+    Ok(updated_config)
 }
 
 pub fn check_folder_is_writable(repository_path: &std::path::Path) -> std::io::Result<()> {

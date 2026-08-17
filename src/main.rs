@@ -44,12 +44,10 @@ fn main() {
             "{}",
             Red.paint("No source repositories found in config. Create one now.")
         );
-        if check_existing_repository_path(&current_config, &config_path).is_err() {
-            return;
-        } else {
-            // Reload config after defining repository folder.
-            current_config = kaicore::config::KaiConfig::load(&config_path);
-        }
+        current_config = match check_existing_repository_path(&current_config, &config_path) {
+            Ok(updated_config) => updated_config,
+            Err(_) => return,
+        };
         if kaicore::addrepository::run(
             &current_config,
             &config_path,
@@ -169,9 +167,10 @@ fn parse_commandline_and_process(
     project_path: &std::path::Path,
     global: bool,
 ) {
-    if check_existing_repository_path(current_config, config_path).is_err() {
-        return;
-    }
+    let current_config = &match check_existing_repository_path(current_config, config_path) {
+        Ok(updated_config) => updated_config,
+        Err(_) => return,
+    };
 
     match &args.command {
         Some(kaicore::commandlineoptions::Commands::Remove {}) => {
@@ -265,7 +264,7 @@ fn check_existing_repository_enabled(
 fn check_existing_repository_path(
     current_config: &kaicore::config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
-) -> std::io::Result<()> {
+) -> std::io::Result<kaicore::config::KaiConfig> {
     if current_config.repository_folder.is_none()
         || current_config
             .repository_folder
@@ -274,9 +273,8 @@ fn check_existing_repository_path(
             .as_os_str()
             .is_empty()
     {
-        if kaicore::utils::define_repository_folder(current_config, config_path).is_err() {
-            return Err(std::io::Error::other("Failed to define repository folder"));
-        }
+        kaicore::utils::define_repository_folder(current_config, config_path)
+            .map_err(|_| std::io::Error::other("Failed to define repository folder"))
     } else {
         println!(
             "{} {}",
@@ -288,8 +286,8 @@ fn check_existing_repository_path(
                     .map_or("".to_string(), |p| p.display().to_string())
             )
         );
+        Ok(current_config.clone())
     }
-    Ok(())
 }
 
 fn extract_current_project_path(
