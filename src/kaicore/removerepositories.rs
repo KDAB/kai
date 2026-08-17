@@ -8,13 +8,13 @@
  **
  ****************************************************************************/
 use crate::kaicore::config;
-use crate::kaicore::repo::Repo;
+use crate::kaicore::repo::{Repo, RepoType};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 use std::path::PathBuf;
 
-fn remove_source_dir(repo: &Repo, should_remove_source: bool) {
-    if should_remove_source {
+fn remove_source_dir_if_owned(repo: &Repo, should_remove_source: bool) {
+    if should_remove_source && repo.repo_type == RepoType::GitClone {
         std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
             println!(
                 "{} {}",
@@ -60,7 +60,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             );
 
             for repo in &selected {
-                remove_source_dir(repo, should_remove_source);
+                remove_source_dir_if_owned(repo, should_remove_source);
             }
 
             let selected_repositories: Vec<String> =
@@ -90,5 +90,59 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo_at(path: &std::path::Path, repo_type: RepoType) -> Repo {
+        Repo {
+            path: path.to_path_buf(),
+            url: url::Url::from_file_path(path).unwrap(),
+            name: None,
+            enabled: true,
+            repo_type,
+        }
+    }
+
+    #[test]
+    fn local_repo_source_is_never_deleted() {
+        let temp = tempfile::tempdir().unwrap();
+        let local_path = temp.path().join("local");
+        std::fs::create_dir_all(&local_path).unwrap();
+        let local = repo_at(&local_path, RepoType::LocalLink);
+
+        remove_source_dir_if_owned(&local, true);
+
+        assert!(
+            local_path.exists(),
+            "a Local repo's own directory must never be deleted"
+        );
+    }
+
+    #[test]
+    fn external_repo_clone_is_deleted_when_confirmed() {
+        let temp = tempfile::tempdir().unwrap();
+        let external_path = temp.path().join("external");
+        std::fs::create_dir_all(&external_path).unwrap();
+        let external = repo_at(&external_path, RepoType::GitClone);
+
+        remove_source_dir_if_owned(&external, true);
+
+        assert!(!external_path.exists());
+    }
+
+    #[test]
+    fn nothing_is_deleted_when_source_removal_not_confirmed() {
+        let temp = tempfile::tempdir().unwrap();
+        let external_path = temp.path().join("external");
+        std::fs::create_dir_all(&external_path).unwrap();
+        let external = repo_at(&external_path, RepoType::GitClone);
+
+        remove_source_dir_if_owned(&external, false);
+
+        assert!(external_path.exists());
     }
 }
