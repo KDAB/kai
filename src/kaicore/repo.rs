@@ -15,9 +15,15 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use url::Url;
 
+/// The repository type with implications on cache and ownership of the files on disk.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum RepoType {
+    /// Added via a git URL. Kai caches the repository in a local clone that it keeps
+    /// up-to-date and removes when the user removes the source from Kai.
     GitClone,
+    /// Added via `--local <path>`, pointing directly at the user's own
+    /// folder. Kai never clones or owns this directory — it references it
+    /// in place and must never delete it or treat it as its own copy.
     LocalLink,
 }
 
