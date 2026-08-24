@@ -145,7 +145,7 @@ mod tests {
                 enabled: false,
                 name: Some("KDAB repo".into()),
                 path: repo_path.clone(),
-                repo_type: crate::kaicore::repo::RepoType::External,
+                repo_type: crate::kaicore::repo::RepoType::GitClone,
             }]),
             repository_folder: Some(test_path(&temp_dir, "kdab2")),
         };

@@ -17,8 +17,8 @@ use url::Url;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum RepoType {
-    External,
-    Local,
+    GitClone,
+    LocalLink,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

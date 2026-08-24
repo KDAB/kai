@@ -42,13 +42,13 @@ pub fn run(
     println!("{} {url}", Green.paint("Adding repository:"));
     let mut list_repositories = current_config.repositories().to_vec();
     let mut new_url = Url::parse(&url);
-    if repo_type == repo::RepoType::External && new_url.is_err() {
+    if repo_type == repo::RepoType::GitClone && new_url.is_err() {
         println!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "Invalid URL",
         ));
-    } else if repo::RepoType::Local == repo_type && new_url.is_err() {
+    } else if repo::RepoType::LocalLink == repo_type && new_url.is_err() {
         let path = PathBuf::from(&url);
         if !path.exists() {
             println!(
@@ -80,7 +80,7 @@ pub fn run(
             .interact()
             .expect("Failed to read input");
         let repo_name = repository_name.clone();
-        let clone_path = if repo_type == repo::RepoType::External {
+        let clone_path = if repo_type == repo::RepoType::GitClone {
             current_config
                 .repository_folder
                 .as_ref()
@@ -96,7 +96,7 @@ pub fn run(
             path: clone_path,
             repo_type,
         };
-        if repo.repo_type == repo::RepoType::External {
+        if repo.repo_type == repo::RepoType::GitClone {
             let spinner = spinner();
             spinner.start("Installing...");
 

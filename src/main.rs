@@ -61,7 +61,7 @@ fn main() {
             &current_config,
             &config_path,
             "",
-            kaicore::repo::RepoType::External,
+            kaicore::repo::RepoType::GitClone,
         )
         .is_err()
         {
@@ -210,9 +210,9 @@ fn parse_commandline_and_process(
                     config_path,
                     url,
                     if *local {
-                        kaicore::repo::RepoType::Local
+                        kaicore::repo::RepoType::LocalLink
                     } else {
-                        kaicore::repo::RepoType::External
+                        kaicore::repo::RepoType::GitClone
                     },
                 );
             }
