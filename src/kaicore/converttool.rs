@@ -27,6 +27,12 @@ pub fn run(project_path: &std::path::Path, global: bool) {
                 utils::join_info_tool_type(&existing_tools)
             ))
         );
+    } else {
+        println!(
+            "{}",
+            Blue.paint("No existing deployments found in the project.")
+        );
+        return;
     }
     convert_items(Some(existing_tools), project_path, global);
 }
