@@ -164,33 +164,59 @@ pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> 
     }
 }
 
+/// Lists every file under `path`, as paths relative to `path`.
 pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
+    collect_files(path, false)
+}
+
+/// Same as [`get_files_in_directory`], but keeps only the files living in one of the
+/// deploy directories (`agents/`, `skills/`, `commands/`), so unrelated project files
+/// are never reported as deployed resources.
+///
+/// `path` must be the tool root (e.g. `.claude`), not one of the deploy directories
+/// themselves, otherwise nothing matches.
+pub fn get_deploy_files_in_directory(
+    path: &std::path::Path,
+) -> io::Result<Vec<std::path::PathBuf>> {
+    collect_files(path, true)
+}
+
+/// Checks whether the first component of `relative_path` is a deploy directory.
+fn is_in_deploy_directory(relative_path: &std::path::Path) -> bool {
+    relative_path.components().next().is_some_and(|component| {
+        DeployType::all()
+            .iter()
+            .any(|deploy_type| component.as_os_str() == deploy_type.path_str())
+    })
+}
+
+fn collect_files(path: &std::path::Path, deploy_only: bool) -> io::Result<Vec<std::path::PathBuf>> {
     let mut files = Vec::new();
     debug!("Reading files in directory: {}", path.display());
-    let walker = WalkDir::new(path).into_iter();
-    for entry in walker
+    for entry in WalkDir::new(path)
         .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
     {
-        entry
-            .path()
-            .to_str()
-            .map(|_| {
-                files.push(
-                    entry
-                        .path()
-                        .strip_prefix(path)
-                        .unwrap_or(entry.path())
-                        .to_path_buf(),
-                )
-            })
-            .unwrap_or_else(|| {
-                debug!(
-                    "Failed to convert path to string: {}",
-                    entry.path().display()
-                );
-            });
+        let Ok(relative_path) = entry.path().strip_prefix(path) else {
+            debug!(
+                "Path {} is not below {}",
+                entry.path().display(),
+                path.display()
+            );
+            continue;
+        };
+        if deploy_only && !is_in_deploy_directory(relative_path) {
+            continue;
+        }
+        if entry.path().to_str().is_none() {
+            debug!(
+                "Failed to convert path to string: {}",
+                entry.path().display()
+            );
+            continue;
+        }
+        files.push(relative_path.to_path_buf());
     }
 
     files.sort();
@@ -286,7 +312,7 @@ pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) 
                 );
             }
 
-            get_files_in_directory(&tool_path)
+            get_deploy_files_in_directory(&tool_path)
                 .unwrap_or_else(|err| {
                     println!("{} {}", Red.paint("Error reading tool directory:"), err);
                     Vec::new()
@@ -808,5 +834,87 @@ description: A review agent
         );
         assert_eq!(fs::read_to_string(destination).unwrap(), "new content");
         assert!(!old_target.exists());
+    }
+
+    fn make_tool_root() -> tempfile::TempDir {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        for dir in [
+            "agents",
+            "skills/my-skill",
+            "commands",
+            "src",
+            "agents-backup",
+        ] {
+            create_dir_all(root.join(dir)).unwrap();
+        }
+        fs::write(root.join("agents/reviewer.md"), "x").unwrap();
+        fs::write(root.join("skills/my-skill/SKILL.md"), "x").unwrap();
+        fs::write(root.join("commands/deploy.md"), "x").unwrap();
+        fs::write(root.join("src/main.rs"), "x").unwrap();
+        fs::write(root.join("agents-backup/old.md"), "x").unwrap();
+        fs::write(root.join("settings.json"), "x").unwrap();
+        temp
+    }
+
+    #[test]
+    fn test_get_deploy_files_in_directory_keeps_only_deploy_directories() {
+        let temp = make_tool_root();
+
+        let files = get_deploy_files_in_directory(temp.path()).unwrap();
+
+        assert_eq!(
+            files,
+            vec![
+                PathBuf::from("agents/reviewer.md"),
+                PathBuf::from("commands/deploy.md"),
+                PathBuf::from("skills/my-skill/SKILL.md"),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_get_files_in_directory_keeps_every_file() {
+        let temp = make_tool_root();
+
+        let files = get_files_in_directory(temp.path()).unwrap();
+
+        assert_eq!(
+            files,
+            vec![
+                PathBuf::from("agents/reviewer.md"),
+                PathBuf::from("agents-backup/old.md"),
+                PathBuf::from("commands/deploy.md"),
+                PathBuf::from("settings.json"),
+                PathBuf::from("skills/my-skill/SKILL.md"),
+                PathBuf::from("src/main.rs"),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_get_files_in_directory_lists_a_deploy_directory_itself() {
+        // display_lists_files() passes <repo>/agents, so the relative paths carry no
+        // deploy directory of their own and must not be filtered out.
+        let temp = make_tool_root();
+
+        let files = get_files_in_directory(&temp.path().join("agents")).unwrap();
+
+        assert_eq!(files, vec![PathBuf::from("reviewer.md")]);
+    }
+
+    #[test]
+    fn test_is_in_deploy_directory() {
+        assert!(is_in_deploy_directory(Path::new("agents/reviewer.md")));
+        assert!(is_in_deploy_directory(Path::new(
+            "skills/my-skill/SKILL.md"
+        )));
+        assert!(is_in_deploy_directory(Path::new("commands/deploy.md")));
+        // Singular names and look-alike prefixes are not deploy directories.
+        assert!(!is_in_deploy_directory(Path::new("agent/reviewer.md")));
+        assert!(!is_in_deploy_directory(Path::new("agentic-notes/notes.md")));
+        assert!(!is_in_deploy_directory(Path::new("agents-backup/old.md")));
+        assert!(!is_in_deploy_directory(Path::new("settings.json")));
+        assert!(!is_in_deploy_directory(Path::new("")));
     }
 }

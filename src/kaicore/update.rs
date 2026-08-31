@@ -55,7 +55,7 @@ impl Update {
             let mut tool_path = self.project_path.clone();
             tool_path.push(tool.tool_path(global));
 
-            match utils::get_files_in_directory(&tool_path) {
+            match utils::get_deploy_files_in_directory(&tool_path) {
                 Ok(files) => {
                     let mut file_to_be_updated_list = Vec::new();
                     let mut update_skills: Vec<Skills> = Vec::new();
