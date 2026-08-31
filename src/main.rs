@@ -24,7 +24,10 @@ fn is_source_add_command(command: Option<&Commands>) -> bool {
     )
 }
 
-fn should_run_bootstrap(command: Option<&Commands>, current_config: &kaicore::config::KaiConfig) -> bool {
+fn should_run_bootstrap(
+    command: Option<&Commands>,
+    current_config: &kaicore::config::KaiConfig,
+) -> bool {
     !is_source_add_command(command) && current_config.repositories().is_empty()
 }
 
@@ -55,7 +58,13 @@ fn main() {
         );
         current_config = match check_existing_repository_path(&current_config, &config_path) {
             Ok(updated_config) => updated_config,
-            Err(_) => return,
+            Err(e) => {
+                println!(
+                    "{}",
+                    Red.paint(format!("Failed to add a source repository. Aborting: {e}"))
+                );
+                return;
+            }
         };
         if kaicore::addrepository::run(
             &current_config,
@@ -325,6 +334,9 @@ fn extract_current_project_path(
             // Get value from command line.
             default_path = std::path::PathBuf::from(args.path.clone().unwrap());
         }
+    }
+    if let Err(error) = kaicore::utils::ensure_folder_exists(&default_path) {
+        return Err(anyhow::anyhow!(error));
     }
     if let Err(error) = kaicore::utils::check_folder_is_writable(&default_path) {
         return Err(anyhow::anyhow!(error));

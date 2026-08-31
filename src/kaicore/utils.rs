@@ -8,6 +8,7 @@
  **
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
+use cliclack::confirm;
 use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
@@ -485,6 +486,8 @@ pub fn define_repository_folder(
             .map_err(std::io::Error::other)?
             .into();
 
+    ensure_folder_exists(&repository_path)?;
+
     if check_folder_is_writable(&repository_path).is_err() {
         return Err(std::io::Error::other("Repository folder is not writable"));
     }
@@ -502,11 +505,28 @@ pub fn define_repository_folder(
             repository_path.display(),
             repository_path.file_name().unwrap().to_string_lossy()
         );
-        if let Err(error) = fs::create_dir_all(repository_path) {
-            return Err(std::io::Error::other(error.to_string()));
-        }
     }
     Ok(updated_config)
+}
+
+/// Makes sure `folder_path` exists, asking the user whether to create it when it does not.
+pub fn ensure_folder_exists(folder_path: &std::path::Path) -> std::io::Result<()> {
+    if folder_path.exists() {
+        return Ok(());
+    }
+    let should_create = confirm(format!(
+        "{} does not exist. Do you want to create it?",
+        folder_path.display()
+    ))
+    .interact()
+    .unwrap_or(false);
+    if !should_create {
+        return Err(std::io::Error::other(format!(
+            "Folder {} does not exist",
+            folder_path.display()
+        )));
+    }
+    fs::create_dir_all(folder_path)
 }
 
 pub fn check_folder_is_writable(repository_path: &std::path::Path) -> std::io::Result<()> {
