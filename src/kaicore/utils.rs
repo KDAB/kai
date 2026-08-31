@@ -26,7 +26,7 @@ use yaml_front_matter::YamlFrontMatter;
 use crate::kaicore::{
     config,
     deploytype::DeployType,
-    repo::Repo,
+    repo::{self, Repo},
     tooltype,
     traits::{Displayable, SelectableItem},
 };
@@ -307,7 +307,7 @@ pub fn list_repositories(repositories: &[Repo]) {
         repositories.iter().for_each(|f| {
             println!(
                 "- {} ({}) ({})",
-                f.url,
+                repo::display_url(&f.url),
                 f.name.as_deref().unwrap_or("No name defined"),
                 if f.enabled { "enabled" } else { "disabled" }
             );

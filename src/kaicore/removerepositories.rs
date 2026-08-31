@@ -8,6 +8,7 @@
  **
  ****************************************************************************/
 use crate::kaicore::config;
+use crate::kaicore::repo as repository;
 use crate::kaicore::repo::Repo;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
@@ -39,7 +40,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         selector = selector.item(
             repo,
             repo.name.as_ref().map_or("", |name| name.as_str()),
-            repo.url.as_str(),
+            repository::display_url(&repo.url),
         );
     }
 
@@ -52,9 +53,9 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                     selected
                         .iter()
                         .fold(String::new(), |acc, s| if acc.is_empty() {
-                            s.url.as_str().to_string()
+                            repository::display_url(&s.url)
                         } else {
-                            format!("{acc}, {}", s.url.as_str())
+                            format!("{acc}, {}", repository::display_url(&s.url))
                         })
                 ))
             );

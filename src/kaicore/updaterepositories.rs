@@ -9,6 +9,7 @@
 ****************************************************************************/
 
 use crate::kaicore::config;
+use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Green, Purple, Red};
 pub fn run(current_config: &config::KaiConfig) {
     if let Some(repositories) = &current_config.source_repositories {
@@ -19,14 +20,14 @@ pub fn run(current_config: &config::KaiConfig) {
                         println!(
                             "{} {}",
                             Green.paint("Repository updated successfully:"),
-                            repo.url
+                            repository::display_url(&repo.url)
                         );
                     }
                     Err(e) => {
                         println!(
                             "{} {} ({e})",
                             Red.paint("Failed to update repository:"),
-                            repo.url
+                            repository::display_url(&repo.url)
                         );
                     }
                 }
@@ -34,7 +35,7 @@ pub fn run(current_config: &config::KaiConfig) {
                 println!(
                     "{} {}",
                     Purple.paint("Repository is disabled. Skipping update:"),
-                    repo.url
+                    repository::display_url(&repo.url)
                 );
             }
         }

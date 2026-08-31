@@ -33,6 +33,17 @@ impl RepoType {
     }
 }
 
+/// Renders `url` for the user. `file://` URLs are shown as their plain filesystem path,
+/// so percent-encoded characters (`%20` for a space, ...) never leak into the output.
+pub fn display_url(url: &Url) -> String {
+    if url.scheme() == "file"
+        && let Ok(path) = url.to_file_path()
+    {
+        return path.display().to_string();
+    }
+    url.to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Repo {
     pub path: PathBuf,
@@ -47,7 +58,7 @@ impl Repo {
         println!(
             "{} {} to {}",
             Green.paint("Cloning repository from"),
-            self.url,
+            display_url(&self.url),
             self.path.display()
         );
         let git_config = git2::Config::open_default()?;
@@ -259,4 +270,23 @@ fn clone_with_callbacks(
     let mut builder = RepoBuilder::new();
     builder.fetch_options(fetch_options);
     builder.clone(url, path).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn display_url_shows_file_urls_as_plain_paths() {
+        let url = Url::from_file_path("/opt/travail/qtc skills").unwrap();
+        assert_eq!(url.as_str(), "file:///opt/travail/qtc%20skills");
+        assert_eq!(display_url(&url), "/opt/travail/qtc skills");
+    }
+
+    #[test]
+    fn display_url_leaves_remote_urls_untouched() {
+        let url = Url::parse("https://example.com/some%20repo.git").unwrap();
+        assert_eq!(display_url(&url), "https://example.com/some%20repo.git");
+    }
 }

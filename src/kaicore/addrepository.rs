@@ -71,10 +71,14 @@ pub fn run(
         new_url = Ok(local_url.unwrap());
     }
     let parsed_url = new_url.unwrap();
-    println!("{} {parsed_url}", Green.paint("Parsed URL:"));
+    let displayed_url = repo::display_url(&parsed_url);
+    println!("{} {displayed_url}", Green.paint("Parsed URL:"));
 
     if list_repositories.iter().any(|repo| repo.url == parsed_url) {
-        println!("{} {parsed_url}", Red.paint("Repository already exists:"));
+        println!(
+            "{} {displayed_url}",
+            Red.paint("Repository already exists:")
+        );
     } else {
         let repository_name: String = input("Define repository name:")
             .interact()

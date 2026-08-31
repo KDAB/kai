@@ -9,6 +9,7 @@
  ****************************************************************************/
 
 use crate::kaicore::config;
+use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::PathBuf;
@@ -21,7 +22,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
     let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
     for repo in current_config.repositories() {
-        selector = selector.item(repo, repo.url.as_str(), "");
+        selector = selector.item(repo, repository::display_url(&repo.url), "");
         if repo.enabled {
             selected_repositories.push(repo);
         }
@@ -42,9 +43,9 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                         selected
                             .iter()
                             .fold(String::new(), |acc, s| if acc.is_empty() {
-                                s.url.as_str().to_string()
+                                repository::display_url(&s.url)
                             } else {
-                                format!("{acc}, {}", s.url.as_str())
+                                format!("{acc}, {}", repository::display_url(&s.url))
                             })
                     ))
                 );

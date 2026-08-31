@@ -8,6 +8,7 @@
 **
 ****************************************************************************/
 use crate::kaicore::config;
+use crate::kaicore::repo;
 use ansi_term::Colour::{Blue, Green, Purple};
 
 pub fn run(current_config: &config::KaiConfig) {
@@ -31,8 +32,11 @@ pub fn run(current_config: &config::KaiConfig) {
                 .source_repositories
                 .as_ref()
                 .map(|repos| repos.iter().fold(String::new(), |acc, r| {
-                    let entry =
-                        format!(" - {} ({})", r.url, r.name.as_deref().unwrap_or("Unnamed"));
+                    let entry = format!(
+                        " - {} ({})",
+                        repo::display_url(&r.url),
+                        r.name.as_deref().unwrap_or("Unnamed")
+                    );
                     if acc.is_empty() {
                         entry
                     } else {
