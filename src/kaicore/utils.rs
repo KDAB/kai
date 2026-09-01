@@ -518,6 +518,10 @@ pub fn define_repository_folder(
         return Err(std::io::Error::other("Repository folder is not writable"));
     }
 
+    if repository_path == *result {
+        return Err(std::io::Error::other("Same repository folder used."));
+    }
+
     let updated_config = config::KaiConfig {
         repository_folder: Some(repository_path.clone()),
         ..current_config.clone()

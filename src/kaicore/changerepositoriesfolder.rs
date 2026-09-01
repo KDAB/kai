@@ -20,6 +20,6 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<std::path::P
     }
     println!("Changing repositories folder...");
     if let Err(error) = utils::define_repository_folder(current_config, config_path) {
-        println!("{} {error}", Red.paint(error.to_string()));
+        println!("{}", Red.paint(error.to_string()));
     }
 }
