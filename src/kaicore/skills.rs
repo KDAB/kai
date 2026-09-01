@@ -227,6 +227,55 @@ mod tests {
         assert!(skills.list_skills.is_empty());
     }
 
+    /// Deploy a skill folder holding SKILL.md plus a helper script, and return
+    /// the path of the deployed helper.
+    fn deploy_skill_with_helper(temp: &tempfile::TempDir) -> std::path::PathBuf {
+        use crate::kaicore::traits::Deployable;
+
+        let skill_path = temp.path().join("source/skills/example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
+        let script = skill_path.join("helper.sh");
+        std::fs::write(&script, "#!/bin/bash\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let destination = temp.path().join("destination");
+        let skill = Skill {
+            name: "example".to_string(),
+            sub_folder_name: "example".to_string(),
+            description: "Example".to_string(),
+            skill_folder_path: skill_path,
+        };
+        skill.deploy(&destination, &destination);
+
+        assert!(destination.join("example/SKILL.md").exists());
+        destination.join("example/helper.sh")
+    }
+
+    #[test]
+    fn test_deploy_copies_helper_files() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(deploy_skill_with_helper(&temp).exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_deploy_keeps_exec_bit() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp = tempfile::tempdir().unwrap();
+        let deployed_script = deploy_skill_with_helper(&temp);
+        let mode = std::fs::metadata(&deployed_script)
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o111, 0o111, "helper script must stay executable");
+    }
+
     #[test]
     fn test_load_skill_from_file() {
         let mut skills_path = std::path::PathBuf::from("src/kaicore/testdata/");
