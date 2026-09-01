@@ -28,7 +28,7 @@ use crate::kaicore::{
     deploytype::DeployType,
     repo::{self, Repo},
     tooltype,
-    traits::{Displayable, SelectableItem},
+    traits::{Displayable, Loadable, SelectableItem},
 };
 
 // ---------------------------------------------------------------------------
@@ -759,8 +759,110 @@ fn format_label_for_width(
     format!("{truncated}…")
 }
 
+/// Load every item of `T`'s kind found in `repository_path`.
+///
+/// A missing folder is not an error: a repository may hold only some of the
+/// item kinds. Entries that cannot be read or loaded are reported and skipped.
+pub fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
+    let items_path = repository_path.join(T::deploy_type().path_str());
+    let mut items = Vec::<T>::new();
+
+    match fs::read_dir(&items_path) {
+        Ok(entries) => {
+            for entry in entries {
+                match entry {
+                    Ok(entry) => {
+                        let name = entry.file_name();
+                        let item_path = items_path.join(&name);
+                        match T::load(item_path.as_path(), name, repository_path) {
+                            Ok(item) => items.push(item),
+                            Err(err) => println!(
+                                "{} {}: {err}",
+                                Red.paint(format!("Invalid {} file", T::deploy_type().as_str())),
+                                item_path.display()
+                            ),
+                        }
+                    }
+                    Err(err) => {
+                        println!("{}: {err}", Red.paint("Invalid Entry"))
+                    }
+                }
+            }
+        }
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            debug!("No {} folder in {}", T::type_name(), items_path.display());
+        }
+        Err(err) => {
+            println!("{} {err}", Red.paint("Impossible to read folder:"))
+        }
+    }
+    items
+}
+
+/// Load the items of `T`'s kind from every enabled repository and let the user
+/// pick the ones to deploy.
+pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
+    if repositories.is_empty() {
+        println!(
+            "{}",
+            Red.paint("No source repositories found in config. Aborting.")
+        );
+        return None;
+    }
+
+    let mut items = Vec::<T>::new();
+    repositories
+        .iter()
+        .filter(|repo| repo.enabled)
+        .for_each(|repo| {
+            debug!("Loading {} from: {}", T::type_name(), repo.path.display());
+            let loaded = load_items::<T>(&repo.path);
+            if !loaded.is_empty() {
+                println!(
+                    "{} {} ({} {})",
+                    Blue.paint(format!("✓ {} loaded from path", T::type_name())),
+                    repo.path.display(),
+                    loaded.len(),
+                    T::type_name(),
+                );
+                items.extend(loaded);
+            }
+        });
+
+    if items.is_empty() {
+        println!(
+            "{}",
+            Red.paint(format!(
+                "No {} found in enabled repositories.",
+                T::type_name()
+            ))
+        );
+        return None;
+    }
+
+    debug!("{items:?}");
+
+    match select_from_list(
+        &items,
+        &format!("Which {} do you want to deploy:", T::type_name()),
+    ) {
+        Ok(selected) => {
+            display_selected_items(&selected);
+            Some(selected)
+        }
+        Err(error) => {
+            println!("{} {error}", Red.paint("Failed to read input:"));
+            None
+        }
+    }
+}
+
 pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
-    let name_width = items.iter().map(|item| item.name().len()).max().unwrap_or(0);
+    let name_width = items
+        .iter()
+        .map(|item| item.name().len())
+        .max()
+        .unwrap_or(0);
     let mut selector = multiselect(prompt);
     for item in items {
         selector = selector.item(item.clone(), item.format_label(name_width), "");
@@ -776,6 +878,35 @@ pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_load_items_returns_nothing_when_folder_is_missing() {
+        use crate::kaicore::commands::Command;
+
+        let temp = tempfile::tempdir().unwrap();
+        let items: Vec<Command> = load_items(temp.path());
+        assert!(items.is_empty());
+    }
+
+    #[test]
+    fn test_load_items_skips_invalid_entries() {
+        use crate::kaicore::commands::Command;
+
+        let temp = tempfile::tempdir().unwrap();
+        let commands_path = temp.path().join(DeployType::Command.path_str());
+        fs::create_dir_all(&commands_path).unwrap();
+        fs::write(
+            commands_path.join("valid.toml"),
+            "description = \"A valid command\"\n",
+        )
+        .unwrap();
+        fs::write(commands_path.join("broken.toml"), "not = = toml\n").unwrap();
+
+        let items: Vec<Command> = load_items(temp.path());
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name, "valid.toml");
+        assert_eq!(items[0].description, "A valid command");
+    }
 
     #[test]
     fn test_format_label_pads_name_and_joins_description() {

@@ -7,6 +7,7 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
+use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::repo;
 pub trait Selectable {
     fn select(repositories: &[repo::Repo]) -> Option<Self>
@@ -26,4 +27,24 @@ pub trait Displayable {
 pub trait SelectableItem: Clone + PartialEq + Eq + Displayable {
     fn format_label(&self, name_width: usize) -> String;
     fn empty() -> Self;
+}
+
+/// An item loaded from one entry of a repository folder: a command file, a
+/// skill folder or an agent file.
+///
+/// It provides the two things that vary between item kinds so that
+/// [`crate::kaicore::utils::load_items`] and
+/// [`crate::kaicore::utils::select_items`] can stay generic.
+pub trait Loadable: SelectableItem + std::fmt::Debug {
+    /// Folder holding this kind of item inside a repository.
+    fn deploy_type() -> DeployType;
+
+    /// Build one item from an entry of that folder. `repository_path` is the
+    /// repository root, needed by items referring to other items (an agent to
+    /// its skills).
+    fn load(
+        item_path: &std::path::Path,
+        name: std::ffi::OsString,
+        repository_path: &std::path::Path,
+    ) -> std::io::Result<Self>;
 }

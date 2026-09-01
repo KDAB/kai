@@ -11,10 +11,10 @@ use crate::kaicore::{
     deploytype::DeployType,
     repo,
     skills::Skills,
-    traits::{Deployable, Displayable, Selectable, SelectableItem},
+    traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem},
     utils,
 };
-use ansi_term::Colour::{Blue, Red};
+use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
@@ -46,52 +46,9 @@ impl Deployable for Agents {
 
 impl Selectable for Agents {
     fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        let mut agents = Agents::new();
-        if repositories.is_empty() {
-            println!(
-                "{}",
-                Red.paint("No source repositories found in config. Aborting.")
-            );
-            return None;
-        }
-
-        repositories
-            .iter()
-            .filter(|repo| repo.enabled)
-            .for_each(|repo| {
-                debug!("Loading agents from: {}", repo.path.display());
-                if agents.load_agents(&repo.path).is_ok() {
-                    println!(
-                        "{} {} ({} agents)",
-                        Blue.paint("✓ agents loaded from path"),
-                        repo.path.display(),
-                        agents.list_agents.len()
-                    );
-                }
-            });
-
-        if agents.list_agents.is_empty() {
-            println!("{}", Red.paint("No agents found in enabled repositories."));
-            return None;
-        }
-
-        debug!("{:?}", agents.list_agents);
-
-        match utils::select_from_list(&agents.list_agents, "Which agents do you want to deploy:") {
-            Ok(selected) => {
-                utils::display_selected_items(&selected);
-                Some(Agents {
-                    list_agents: selected,
-                })
-            }
-            Err(error) => {
-                println!("{} {}", Red.paint("Failed to read input:"), error);
-                None
-            }
-        }
+        utils::select_items(repositories).map(|list_agents| Agents { list_agents })
     }
 }
-
 impl Default for Agents {
     fn default() -> Self {
         Agents::new()
@@ -116,29 +73,6 @@ impl Agents {
             .as_ref()
             .unwrap()
             .deploy(dest_file.as_path(), destination_path);
-    }
-    fn load_agents(&mut self, current_agent_path: &std::path::Path) -> std::io::Result<()> {
-        let mut agents_path = std::path::PathBuf::from(current_agent_path);
-        agents_path.push(DeployType::Agent.path_str());
-
-        for entry in fs::read_dir(&agents_path)? {
-            let entry = entry?;
-            let name = entry.file_name();
-            let mut agent_path = agents_path.to_path_buf();
-            agent_path.push(name);
-
-            let agent = Agents::load_agent(&agent_path, current_agent_path)?;
-            self.list_agents.push(agent);
-        }
-        Ok(())
-    }
-
-    fn load_agent(
-        agent_path: &std::path::Path,
-        current_agent_path: &std::path::Path,
-    ) -> std::io::Result<Agent> {
-        let agent = Agent::load_agent(agent_path, current_agent_path)?;
-        Ok(agent)
     }
 }
 
@@ -180,6 +114,20 @@ impl SelectableItem for Agent {
 
     fn empty() -> Self {
         Agent::new()
+    }
+}
+
+impl Loadable for Agent {
+    fn deploy_type() -> DeployType {
+        DeployType::Agent
+    }
+
+    fn load(
+        item_path: &std::path::Path,
+        _name: std::ffi::OsString,
+        repository_path: &std::path::Path,
+    ) -> std::io::Result<Self> {
+        Agent::load_agent(item_path, repository_path)
     }
 }
 
@@ -287,7 +235,7 @@ mod tests {
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());
-        let result = Agents::load_agent(agents_path.as_path(), source_path.as_path())
+        let result = Agent::load_agent(agents_path.as_path(), source_path.as_path())
             .expect("Failed to load agents");
         assert_eq!(
             result.description,
