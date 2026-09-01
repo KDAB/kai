@@ -50,6 +50,18 @@ impl Context {
         let mut project_folder = std::path::PathBuf::from(&self.project_path);
         project_folder.push(self.from_type.tool_path(global));
 
+        if self.from_type.tool_path(global) == self.to_type.tool_path(global) {
+            println!(
+                "{}",
+                Red.paint(format!(
+                    "{} and {} used same folder. We don't need to migrate.",
+                    self.from_type.as_str(),
+                    self.to_type.as_str()
+                ))
+            );
+            return;
+        }
+
         match Context::copy_recursively(&project_folder, &dest_file) {
             Ok(_) => {
                 println!("{}", Green.paint("Conversion completed successfully."));
