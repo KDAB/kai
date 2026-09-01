@@ -242,7 +242,8 @@ fn parse_commandline_and_process(
             if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return;
             }
-            kaicore::installtool::run(current_config.repositories(), project_path, global);
+            let updated_config = kaicore::config::KaiConfig::load(config_path);
+            kaicore::installtool::run(updated_config.repositories(), project_path, global);
         }
     }
 }
