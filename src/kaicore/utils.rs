@@ -13,7 +13,7 @@ use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     env,
     fs::{self, create_dir_all},
@@ -635,6 +635,13 @@ pub(crate) struct AgentFrontMatter {
     pub skills: Option<Vec<String>>,
 }
 
+/// Frontmatter written back for Gemini: field order matches the declaration order.
+#[derive(Serialize)]
+struct GeminiFrontMatter {
+    name: String,
+    description: String,
+}
+
 /// Transform agent frontmatter for Gemini compatibility:
 /// - Slugify the `name` field
 /// - Remove unrecognized keys (`skills`)
@@ -647,12 +654,20 @@ pub fn transform_frontmatter_for_gemini(content: &str) -> String {
         }
     };
 
-    let slugified_name = slugify(&document.metadata.name);
+    let front_matter = GeminiFrontMatter {
+        name: slugify(&document.metadata.name),
+        description: document.metadata.description,
+    };
 
-    let mut output = format!(
-        "---\nname: {slugified_name}\ndescription: {}\n---\n{}",
-        document.metadata.description, document.content
-    );
+    let yaml = match serde_yaml::to_string(&front_matter) {
+        Ok(yaml) => yaml,
+        Err(e) => {
+            debug!("Failed to serialize agent frontmatter: {e}");
+            return content.to_string();
+        }
+    };
+
+    let mut output = format!("---\n{yaml}---\n{}", document.content);
     if content.ends_with('\n') && !output.ends_with('\n') {
         output.push('\n');
     }
@@ -814,6 +829,46 @@ description: A simple agent
 # Body
 ";
         assert_eq!(transform_frontmatter_for_gemini(input), expected);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_quotes_description_needing_escaping() {
+        let input = "\
+---
+name: 'My Agent'
+description: 'Use when: reviewing code'
+---
+
+# Body
+";
+        let expected = "\
+---
+name: my-agent
+description: 'Use when: reviewing code'
+---
+
+# Body
+";
+        assert_eq!(transform_frontmatter_for_gemini(input), expected);
+    }
+
+    #[test]
+    fn test_transform_frontmatter_keeps_multiline_description() {
+        let input = "\
+---
+name: 'My Agent'
+description: |
+  line one
+  line two
+---
+
+# Body
+";
+        let output = transform_frontmatter_for_gemini(input);
+        let document =
+            YamlFrontMatter::parse::<AgentFrontMatter>(&output).expect("output must be valid YAML");
+        assert_eq!(document.metadata.name, "my-agent");
+        assert_eq!(document.metadata.description, "line one\nline two\n");
     }
 
     #[test]
