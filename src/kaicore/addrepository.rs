@@ -81,8 +81,16 @@ pub fn run(
         );
     } else {
         let repository_name: String = input("Define repository name:")
+            .validate(|value: &String| {
+                if value.trim().is_empty() {
+                    Err("Repository name cannot be empty")
+                } else {
+                    Ok(())
+                }
+            })
             .interact()
             .expect("Failed to read input");
+        let repository_name = repository_name.trim().to_owned();
         let repo_name = repository_name.clone();
         let clone_path = if repo_type.owns_local_source_dir() {
             current_config
