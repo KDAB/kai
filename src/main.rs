@@ -10,6 +10,7 @@
 
 use ansi_term::Colour::{Blue, Green, Purple, Red};
 use clap::Parser;
+use clap::{CommandFactory, error::ErrorKind};
 use kai::kaicore;
 use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
 use log::debug;
@@ -85,9 +86,23 @@ fn main() {
         parse_commandline_and_process(&args, current_config, &config_path, &global_path, true)
     };
 
-    if args.global {
-        parse_commandline_and_process_global();
-        return;
+    if args.global
+        && matches!(
+            args.command,
+            Some(
+                Commands::Source { .. }
+                    | Commands::Tools {}
+                    | Commands::Settings {}
+                    | Commands::ChangeRepositoriesFolder {}
+            )
+        )
+    {
+        Cli::command()
+            .error(
+                ErrorKind::ArgumentConflict,
+                "'--global' cannot be used with this subcommand",
+            )
+            .exit();
     }
     match args.command.as_ref() {
         Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
