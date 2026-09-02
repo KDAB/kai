@@ -142,19 +142,6 @@ impl Context {
         }
     }
 
-    fn get_destination_folder(
-        destination_path: &std::path::Path,
-        deploy_type: DeployType,
-    ) -> Option<std::path::PathBuf> {
-        let mut dest_file = std::path::PathBuf::from(destination_path);
-        dest_file.push(deploy_type.path_str());
-
-        if utils::create_folder(&dest_file).is_err() {
-            return None;
-        }
-        Some(dest_file)
-    }
-
     fn copy_files(&self, destination_path: &std::path::Path) {
         debug!(
             "Copying files from {} to {}",
@@ -171,7 +158,7 @@ impl Context {
         if self.element_selected.agents.is_some()
             && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
-                Context::get_destination_folder(destination_path, DeployType::Agent)
+                utils::deploy_destination_folder(destination_path, DeployType::Agent)
         {
             self.element_selected
                 .agents
@@ -186,7 +173,7 @@ impl Context {
         if self.element_selected.commands.is_some()
             && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
-                Context::get_destination_folder(destination_path, DeployType::Command)
+                utils::deploy_destination_folder(destination_path, DeployType::Command)
         {
             self.element_selected
                 .commands
@@ -196,7 +183,7 @@ impl Context {
         }
         if self.element_selected.skills.is_some()
             && let Some(dest_file) =
-                Context::get_destination_folder(destination_path, DeployType::Skill)
+                utils::deploy_destination_folder(destination_path, DeployType::Skill)
         {
             self.element_selected
                 .skills

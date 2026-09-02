@@ -164,6 +164,20 @@ pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> 
     }
 }
 
+/// Returns `<destination_path>/<deploy_type>` (e.g. `.claude/skills`), creating it if needed.
+pub fn deploy_destination_folder(
+    destination_path: &std::path::Path,
+    deploy_type: DeployType,
+) -> Option<std::path::PathBuf> {
+    let mut dest_folder = std::path::PathBuf::from(destination_path);
+    dest_folder.push(deploy_type.path_str());
+
+    if create_folder(&dest_folder).is_err() {
+        return None;
+    }
+    Some(dest_folder)
+}
+
 /// Lists every file under `path`, as paths relative to `path`.
 pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
     collect_files(path, false)

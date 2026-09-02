@@ -114,17 +114,23 @@ impl Update {
             tool_path.push(tool.tool_path(global));
             debug!("Tool path: {}", tool_path.display());
             debug!("Number of skills: {}", files.update_skills.len());
-            // Install skill too
-            files.update_skills.iter().for_each(|skills| {
-                skills.list_skills.iter().for_each(|skill: &Skill| {
-                    debug!(
-                        "Skill to update for tool {}: {}",
-                        tool.as_str(),
-                        skill.skill_folder_path.display()
-                    );
-                    skill.deploy(&tool_path, std::path::Path::new(""));
+            // Install skill too. Skills live in the tool's `skills` sub-folder, not at
+            // the root of the tool folder.
+            if !files.update_skills.is_empty()
+                && let Some(skills_path) =
+                    utils::deploy_destination_folder(&tool_path, DeployType::Skill)
+            {
+                files.update_skills.iter().for_each(|skills| {
+                    skills.list_skills.iter().for_each(|skill: &Skill| {
+                        debug!(
+                            "Skill to update for tool {}: {}",
+                            tool.as_str(),
+                            skill.skill_folder_path.display()
+                        );
+                        skill.deploy(&skills_path, std::path::Path::new(""));
+                    });
                 });
-            });
+            }
 
             files.update_files.iter().for_each(|file| {
                 debug!(
@@ -181,7 +187,10 @@ impl Update {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::update::Update;
+    use crate::kaicore::skills::{Skill, Skills};
+    use crate::kaicore::tooltype::ToolType;
+    use crate::kaicore::update::{Update, UpdateContext};
+    use std::collections::HashMap;
 
     #[test]
     fn test_default_context_value() {
@@ -189,5 +198,45 @@ mod tests {
         assert!(context.project_path.as_os_str().is_empty());
         assert!(context.tool_type.is_empty());
         assert!(context.repositories.is_empty());
+    }
+
+    #[test]
+    fn update_deploys_agent_skills_in_the_skills_sub_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let skill_path = temp.path().join("source/skills/example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
+
+        let update = Update {
+            project_path: project_path.clone(),
+            tool_type: vec![ToolType::Claude],
+            repositories: Vec::new(),
+        };
+
+        let mut files_to_update = HashMap::new();
+        files_to_update.insert(
+            ToolType::Claude,
+            UpdateContext {
+                update_files: Vec::new(),
+                update_skills: vec![Skills {
+                    list_skills: vec![Skill {
+                        name: "example".to_string(),
+                        sub_folder_name: "example".to_string(),
+                        description: "Example".to_string(),
+                        skill_folder_path: skill_path,
+                    }],
+                }],
+            },
+        );
+
+        update.update_tools(&files_to_update, false);
+
+        assert!(
+            project_path
+                .join(".claude/skills/example/SKILL.md")
+                .exists()
+        );
+        assert!(!project_path.join(".claude/example").exists());
     }
 }
