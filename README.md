@@ -64,10 +64,10 @@ After adding the repository, KAI will allow you to install Agents, Skills, or Co
 For adding local repository (without cloning):
 
 ```bash
-kai source add --local <local url>
+kai source add <local path>
 ```
 
-Kai will directly reference the local repository, so edits in <local url> will be visible to Kai and will be synced.
+Kai will directly reference the local repository, so edits in <local path> will be visible to Kai and will be synced.
 
 ### Directory Location
 

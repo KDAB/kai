@@ -21,8 +21,7 @@ pub enum RepoType {
     /// Added via a git URL. Kai caches the repository in a local clone that it keeps
     /// up-to-date and removes when the user removes the source from Kai.
     GitClone,
-    /// Added via `--local <path>`, pointing directly at the user's own
-    /// folder. Kai never clones or owns this directory — it references it
+    /// Added via a local path. Kai never clones or owns this directory — it references it
     /// in place and must never delete it or treat it as its own copy.
     LocalLink,
 }
@@ -30,6 +29,24 @@ pub enum RepoType {
 impl RepoType {
     pub fn owns_local_source_dir(&self) -> bool {
         *self == RepoType::GitClone
+    }
+}
+
+/// `git@host:user/repo.git` : We need to parse if it's a git url
+fn is_scp_like(input: &str) -> bool {
+    match input.split_once(':') {
+        Some((before, _)) => before.contains('@') && !before.contains('/'),
+        None => false,
+    }
+}
+
+pub fn classify_url(input: &str) -> RepoType {
+    match Url::parse(input) {
+        // On windows we have a letter.
+        Ok(url) if url.scheme() == "file" || url.scheme().len() == 1 => RepoType::LocalLink,
+        Ok(_) => RepoType::GitClone,
+        Err(_) if is_scp_like(input) => RepoType::GitClone,
+        Err(_) => RepoType::LocalLink,
     }
 }
 
@@ -288,5 +305,32 @@ mod tests {
     fn display_url_leaves_remote_urls_untouched() {
         let url = Url::parse("https://example.com/some%20repo.git").unwrap();
         assert_eq!(display_url(&url), "https://example.com/some%20repo.git");
+    }
+
+    #[test]
+    fn classify_url_check() {
+        let mut str = "/home/kde/foo/";
+        assert_eq!(classify_url(str), RepoType::LocalLink);
+
+        str = "file:///home/kde/foo/";
+        assert_eq!(classify_url(str), RepoType::LocalLink);
+
+        str = "C:/home/kde/foo/";
+        assert_eq!(classify_url(str), RepoType::LocalLink);
+
+        str = "https://github.com/narnaud/git-loom.git";
+        assert_eq!(classify_url(str), RepoType::GitClone);
+
+        str = "ssh://git@invent.kde.org/frameworks/kservice.git";
+        assert_eq!(classify_url(str), RepoType::GitClone);
+
+        str = "ssh://codereview.qt-project.org/qt/qtbase.git";
+        assert_eq!(classify_url(str), RepoType::GitClone);
+
+        str = "github-kde:foo/tunecall.git";
+        assert_eq!(classify_url(str), RepoType::GitClone);
+
+        str = "git@host:user/repo.git";
+        assert_eq!(classify_url(str), RepoType::GitClone);
     }
 }

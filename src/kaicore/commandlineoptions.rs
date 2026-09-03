@@ -31,10 +31,8 @@ pub struct Cli {
 pub enum SourceSubCommands {
     #[command(arg_required_else_help = false, long_about = "Add source repository.")]
     Add {
-        #[arg(help = "The URL of the source repository to add.")]
+        #[arg(help = "The path or URL of the source repository to add.")]
         url: String,
-        #[arg(long = "local", help = "Add local repository.")]
-        local: bool,
     },
     #[command(
         arg_required_else_help = false,

@@ -20,7 +20,6 @@ pub fn run(
     current_config: &config::KaiConfig,
     config_path: &Option<PathBuf>,
     url: &str,
-    repo_type: repo::RepoType,
 ) -> std::io::Result<()> {
     let mut url = url.to_owned();
     if url.is_empty() {
@@ -41,6 +40,7 @@ pub fn run(
     }
     println!("{} {url}", Green.paint("Adding repository:"));
     let mut list_repositories = current_config.repositories().to_vec();
+    let repo_type = repo::classify_url(&url);
     let mut new_url = Url::parse(&url);
     if repo_type == repo::RepoType::GitClone && new_url.is_err() {
         println!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());

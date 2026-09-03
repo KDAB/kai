@@ -66,14 +66,7 @@ fn main() {
                 return;
             }
         };
-        if kaicore::addrepository::run(
-            &current_config,
-            &config_path,
-            "",
-            kaicore::repo::RepoType::GitClone,
-        )
-        .is_err()
-        {
+        if kaicore::addrepository::run(&current_config, &config_path, "").is_err() {
             println!(
                 "{}",
                 Red.paint("Failed to add a source repository. Aborting.")
@@ -213,17 +206,8 @@ fn parse_commandline_and_process(
         Some(kaicore::commandlineoptions::Commands::Settings {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Tools {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Source { sub_command }) => match sub_command {
-            kaicore::commandlineoptions::SourceSubCommands::Add { url, local } => {
-                let _ = kaicore::addrepository::run(
-                    current_config,
-                    config_path,
-                    url,
-                    if *local {
-                        kaicore::repo::RepoType::LocalLink
-                    } else {
-                        kaicore::repo::RepoType::GitClone
-                    },
-                );
+            kaicore::commandlineoptions::SourceSubCommands::Add { url } => {
+                let _ = kaicore::addrepository::run(current_config, config_path, url);
             }
             kaicore::commandlineoptions::SourceSubCommands::Remove {} => {
                 kaicore::removerepositories::run(current_config, config_path);
@@ -354,7 +338,6 @@ mod tests {
         Commands::Source {
             sub_command: SourceSubCommands::Add {
                 url: "/some/local/path".to_string(),
-                local: true,
             },
         }
     }
