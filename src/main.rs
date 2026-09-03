@@ -222,12 +222,15 @@ fn parse_commandline_and_process(
                 kaicore::updaterepositories::run(current_config);
             }
         },
-        None => {
+        Some(kaicore::commandlineoptions::Commands::Install {}) => {
             if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return;
             }
             let updated_config = kaicore::config::KaiConfig::load(config_path);
             kaicore::installtool::run(updated_config.repositories(), project_path, global);
+        }
+        None => {
+            kaicore::utils::list_repositories(current_config.repositories());
         }
     }
 }

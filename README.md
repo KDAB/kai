@@ -94,7 +94,7 @@ Stored values:
 To install agents, skills, and/or commands, run:
 
 ```bash
-kai <project_path>
+kai --install <project_path>
 ```
 
 To install into your global directory (`$HOME/`) instead of a project path:

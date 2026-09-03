@@ -105,4 +105,6 @@ pub enum Commands {
     ChangeRepositoriesFolder {},
     #[command(arg_required_else_help = false, long_about = "List all tools.")]
     Tools {},
+    #[command(arg_required_else_help = false, long_about = "Install tools.")]
+    Install {},
 }
