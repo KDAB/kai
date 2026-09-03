@@ -20,6 +20,7 @@ pub fn run(
     current_config: &config::KaiConfig,
     config_path: &Option<PathBuf>,
     url: &str,
+    name: &Option<String>,
 ) -> std::io::Result<()> {
     let mut url = url.to_owned();
     if url.is_empty() {
@@ -84,7 +85,8 @@ pub fn run(
             .iter()
             .filter_map(|repo| repo.name.clone())
             .collect();
-        let repository_name: String = input("Define repository name:")
+        let repository_name: String = name.clone().unwrap_or_else(|| { 
+            input("Define repository name:")
             .validate(move |name: &String| {
                 let name = name.trim();
                 if name.is_empty() {
@@ -96,7 +98,8 @@ pub fn run(
                 }
             })
             .interact()
-            .expect("Failed to read input");
+            .expect("Failed to read input")
+        });
         let repository_name = repository_name.trim().to_owned();
         let repo_name = repository_name.clone();
         let clone_path = if repo_type.owns_local_source_dir() {

@@ -34,6 +34,8 @@ pub enum SourceSubCommands {
     Add {
         #[arg(help = "The path or URL of the source repository to add.")]
         url: String,
+        #[arg(help = "Name of repository")]
+        name: Option<String>,
     },
     #[command(
         arg_required_else_help = false,
