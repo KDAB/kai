@@ -80,10 +80,17 @@ pub fn run(
             Red.paint("Repository already exists:")
         );
     } else {
+        let existing_names: Vec<String> = list_repositories
+            .iter()
+            .filter_map(|repo| repo.name.clone())
+            .collect();
         let repository_name: String = input("Define repository name:")
-            .validate(|value: &String| {
-                if value.trim().is_empty() {
-                    Err("Repository name cannot be empty")
+            .validate(move |name: &String| {
+                let name = name.trim();
+                if name.is_empty() {
+                    Err("Repository name cannot be empty".to_string())
+                } else if existing_names.iter().any(|existing| existing == name) {
+                    Err(format!("Repository name '{name}' is already used"))
                 } else {
                     Ok(())
                 }
