@@ -22,7 +22,11 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
     let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
     for repo in current_config.repositories() {
-        selector = selector.item(repo, repository::display_url(&repo.url), "");
+        selector = selector.item(
+            repo,
+            repo.name.as_ref().map_or("", |name| name.as_str()),
+            repository::display_url(&repo.url),
+        );
         if repo.enabled {
             selected_repositories.push(repo);
         }
