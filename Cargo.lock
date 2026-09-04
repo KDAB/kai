@@ -683,6 +683,7 @@ dependencies = [
  "anyhow",
  "clap",
  "cliclack",
+ "console",
  "dirs",
  "env_logger",
  "git2",
