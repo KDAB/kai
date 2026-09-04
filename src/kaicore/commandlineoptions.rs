@@ -86,7 +86,7 @@ pub enum Commands {
     List {},
     #[command(
         arg_required_else_help = false,
-        long_about = "Manage source repositories (Add/Remove/List repositories)."
+        long_about = "Manage source repositories (Add/Remove/List/Enable/Update repositories)."
     )]
     Source {
         #[command(subcommand)]
