@@ -161,8 +161,8 @@ impl Displayable for Skill {
 }
 
 impl SelectableItem for Skill {
-    fn format_label(&self) -> String {
-        format!("{} ({})", self.description, self.name)
+    fn format_label(&self, name_width: usize) -> String {
+        format!("{:<name_width$}: {}", self.name, self.description)
     }
 
     fn empty() -> Self {

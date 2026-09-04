@@ -703,9 +703,10 @@ pub fn display_selected_items<T: Displayable>(items: &[T]) {
 }
 
 pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
+    let name_width = items.iter().map(|item| item.name().len()).max().unwrap_or(0);
     let mut selector = multiselect(prompt);
     for item in items {
-        selector = selector.item(item.clone(), item.format_label(), "");
+        selector = selector.item(item.clone(), item.format_label(name_width), "");
     }
     selector = selector.item(T::empty(), "All of the above", "");
     match selector.interact() {

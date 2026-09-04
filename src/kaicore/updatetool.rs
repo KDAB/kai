@@ -120,10 +120,15 @@ pub fn run(
 
 fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {
     let mut selector = multiselect("Which deployment do you want to update:");
+    let name_width = existing_tools
+        .iter()
+        .map(|tool| tool.as_str().len())
+        .max()
+        .unwrap_or(0);
     for tool in &existing_tools {
         selector = selector.item(
             tool,
-            format!("{} ({})", tool.description(), tool.as_str()),
+            format!("{:<name_width$}: {}", tool.as_str(), tool.description()),
             "",
         );
     }

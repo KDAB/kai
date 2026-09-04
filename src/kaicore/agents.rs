@@ -162,11 +162,11 @@ impl Displayable for Agent {
 }
 
 impl SelectableItem for Agent {
-    fn format_label(&self) -> String {
+    fn format_label(&self, name_width: usize) -> String {
         format!(
-            "{} ({}) [skill: {}]",
-            self.description,
+            "{:<name_width$}: {} [skill: {}]",
             self.name,
+            self.description,
             self.skills
                 .as_ref()
                 .map(|s| s
