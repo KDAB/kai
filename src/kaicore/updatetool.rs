@@ -128,7 +128,7 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
     for tool in &existing_tools {
         selector = selector.item(
             tool,
-            format!("{:<name_width$}: {}", tool.as_str(), tool.description()),
+            utils::format_label(tool.as_str(), name_width, tool.description()),
             "",
         );
     }

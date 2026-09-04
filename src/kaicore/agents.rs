@@ -163,20 +163,19 @@ impl Displayable for Agent {
 
 impl SelectableItem for Agent {
     fn format_label(&self, name_width: usize) -> String {
-        format!(
-            "{:<name_width$}: {} [skill: {}]",
-            self.name,
-            self.description,
-            self.skills
-                .as_ref()
-                .map(|s| s
-                    .list_skills
+        let skills = self
+            .skills
+            .as_ref()
+            .map(|s| {
+                s.list_skills
                     .iter()
                     .map(|skill| skill.name.as_str())
                     .collect::<Vec<_>>()
-                    .join(", "))
-                .unwrap_or_else(|| "No Skills".to_string())
-        )
+                    .join(", ")
+            })
+            .unwrap_or_else(|| "No Skills".to_string());
+        let description = format!("{} [skill: {}]", self.description, skills);
+        utils::format_label(&self.name, name_width, &description)
     }
 
     fn empty() -> Self {

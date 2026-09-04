@@ -702,6 +702,12 @@ pub fn display_selected_items<T: Displayable>(items: &[T]) {
     );
 }
 
+/// Formats a `"name: description"` selector label, padding `name` to
+/// `name_width` so colons align across a list.
+pub fn format_label(name: &str, name_width: usize, description: &str) -> String {
+    format!("{name:<name_width$}: {description}")
+}
+
 pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
     let name_width = items.iter().map(|item| item.name().len()).max().unwrap_or(0);
     let mut selector = multiselect(prompt);
