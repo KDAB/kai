@@ -19,7 +19,8 @@ pub struct Cli {
     #[arg(
         long = "global",
         short = 'g',
-        help = "Use global path ($HOME/) instead of a project path"
+        help = "Use global path ($HOME/) instead of a project path",
+        conflicts_with = "path"
     )]
     pub global: bool,
     #[arg(help = "Path to your project")]
