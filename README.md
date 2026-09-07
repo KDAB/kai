@@ -158,6 +158,12 @@ To convert the installed skills/agents/commands from the current AI tool to a ne
 kai <project_path> convert
 ```
 
+or
+
+```bash
+kai <project_path> convert --from <tool type> --to <tool type>
+```
+
 This will copy all installed files, whether they come from kai or not, into the appropriate directory structure for the chosen AI tool.
 
 ## Update agents/skills/commands

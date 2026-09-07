@@ -8,33 +8,73 @@
 **
 ****************************************************************************/
 use crate::kaicore::{convert, tooltype, utils};
-use ansi_term::Colour::{Blue, Green};
+use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
-pub fn run(project_path: &std::path::Path, global: bool) {
+pub fn run(
+    project_path: &std::path::Path,
+    global: bool,
+    from: Option<tooltype::ToolType>,
+    to: Option<tooltype::ToolType>,
+) {
     let existing_tools = utils::check_current_tool(project_path, global);
-    if existing_tools.len() == tooltype::ToolType::all().len() {
-        println!(
-            "{}",
-            Green
-                .paint("All deployments are already present in the project. No conversion needed.")
-        );
-        return;
-    } else if !existing_tools.is_empty() {
-        println!(
-            "{}",
-            Blue.paint(format!(
-                "Existing deployments found: {}.",
-                utils::join_info_tool_type(&existing_tools)
-            ))
-        );
+    // `--from` and `--to` require each other, so clap gives us either both or neither.
+    if let (Some(from_type), Some(to_type)) = (from, to) {
+        if !existing_tools.contains(&from_type) {
+            println!(
+                "{} {}",
+                from_type.as_str(),
+                Red.paint("doesn't exist. No conversion possible.")
+            );
+            return;
+        }
+
+        if existing_tools.contains(&to_type) {
+            println!(
+                "{} {}",
+                to_type.as_str(),
+                Red.paint("already exists. No conversion possible.")
+            );
+            return;
+        }
+        if (from_type == tooltype::ToolType::Claude && to_type == tooltype::ToolType::OpenCode)
+            || (from_type == tooltype::ToolType::OpenCode && to_type == tooltype::ToolType::Claude)
+        {
+            println!(
+                "{} and {} {}",
+                from_type.as_str(),
+                to_type.as_str(),
+                Red.paint("use the same repository. No conversion possible")
+            );
+            return;
+        }
+
+        convert_to_new_tool(from_type, to_type, project_path, global);
     } else {
-        println!(
-            "{}",
-            Blue.paint("No existing deployments found in the project.")
-        );
-        return;
+        if existing_tools.len() == tooltype::ToolType::all().len() {
+            println!(
+                "{}",
+                Green.paint(
+                    "All deployments are already present in the project. No conversion needed."
+                )
+            );
+            return;
+        } else if !existing_tools.is_empty() {
+            println!(
+                "{}",
+                Blue.paint(format!(
+                    "Existing deployments found: {}.",
+                    utils::join_info_tool_type(&existing_tools)
+                ))
+            );
+        } else {
+            println!(
+                "{}",
+                Blue.paint("No existing deployments found in the project.")
+            );
+            return;
+        }
+        convert_items(Some(existing_tools), project_path, global);
     }
-    convert_items(Some(existing_tools), project_path, global);
 }
 
 fn convert_items(

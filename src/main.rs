@@ -202,8 +202,8 @@ fn parse_commandline_and_process(
         Some(kaicore::commandlineoptions::Commands::Remove {}) => {
             kaicore::removetool::run(project_path, global);
         }
-        Some(kaicore::commandlineoptions::Commands::Convert {}) => {
-            kaicore::converttool::run(project_path, global);
+        Some(kaicore::commandlineoptions::Commands::Convert { from, to }) => {
+            kaicore::converttool::run(project_path, global, *from, *to);
         }
         Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Update { agent, autoconfirm }) => {

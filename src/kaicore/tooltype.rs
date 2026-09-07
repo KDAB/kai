@@ -33,6 +33,18 @@ impl FromStr for ToolType {
     }
 }
 
+/// Lets clap parse `--from`/`--to` directly into a `ToolType`, reusing [`ToolType::all`]
+/// for the accepted values and [`ToolType::description`] for their help text.
+impl clap::ValueEnum for ToolType {
+    fn value_variants<'a>() -> &'a [Self] {
+        ToolType::all()
+    }
+
+    fn to_possible_value(&self) -> Option<clap::builder::PossibleValue> {
+        Some(clap::builder::PossibleValue::new(self.as_str()).help(self.description()))
+    }
+}
+
 impl ToolType {
     pub fn tool_path(&self, global: bool) -> &'static str {
         match self {
@@ -104,6 +116,27 @@ mod tests {
         assert_eq!(tooltype::ToolType::Copilot.as_str(), "copilot");
         assert_eq!(tooltype::ToolType::OpenCode.as_str(), "opencode");
         assert_eq!(tooltype::ToolType::Codex.as_str(), "codex");
+    }
+
+    #[test]
+    fn test_tool_type_value_enum() {
+        use clap::ValueEnum;
+
+        for tool_type in tooltype::ToolType::all() {
+            let possible_value = tool_type
+                .to_possible_value()
+                .expect("every deployment must be selectable on the command line");
+            assert_eq!(possible_value.get_name(), tool_type.as_str());
+        }
+        assert_eq!(
+            tooltype::ToolType::from_str("opencode", true).unwrap(),
+            tooltype::ToolType::OpenCode
+        );
+        assert_eq!(
+            tooltype::ToolType::from_str("CoPiLoT", true).unwrap(),
+            tooltype::ToolType::Copilot
+        );
+        assert!(tooltype::ToolType::from_str("unknown", true).is_err());
     }
 
     #[test]

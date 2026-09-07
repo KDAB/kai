@@ -8,6 +8,7 @@
 **
 ****************************************************************************/
 
+use crate::kaicore::tooltype::ToolType;
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
@@ -66,7 +67,24 @@ pub enum Commands {
         arg_required_else_help = false,
         long_about = "Convert the installed agents/skills/commands for use with another tool."
     )]
-    Convert {},
+    Convert {
+        #[arg(
+            long = "from",
+            help = "Deployment to convert from.",
+            value_enum,
+            ignore_case = true,
+            requires = "to"
+        )]
+        from: Option<ToolType>,
+        #[arg(
+            long = "to",
+            help = "Deployment to convert to.",
+            value_enum,
+            ignore_case = true,
+            requires = "from"
+        )]
+        to: Option<ToolType>,
+    },
     #[command(
         arg_required_else_help = false,
         long_about = "Update installed agents/skills/commands to the latest version."
