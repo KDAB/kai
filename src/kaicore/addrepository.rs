@@ -23,7 +23,7 @@ pub fn run(
     name: &Option<String>,
 ) -> std::io::Result<()> {
     let mut url = url.to_owned();
-    if url.is_empty() {
+    if url.trim().is_empty() {
         let repository_url: String = input("Define repository URL:")
             .interact()
             .expect("Failed to read input");
