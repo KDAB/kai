@@ -12,6 +12,7 @@ use crate::kaicore::repo as repository;
 use crate::kaicore::repo::Repo;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
@@ -32,9 +33,23 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         return;
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
-    let should_remove_source = confirm(Blue.paint("Do you want to remove sources?"))
-        .interact()
-        .unwrap_or(false);
+
+    let should_remove_source =
+        match confirm(Blue.paint("Do you want to remove sources?")).interact() {
+            Ok(value) => value,
+            Err(err) if err.kind() == ErrorKind::Interrupted => {
+                cliclack::outro_cancel(Red.paint("Aborted.")).unwrap_or_default();
+                return;
+            }
+            Err(err) => {
+                println!(
+                    "{} {}",
+                    Red.paint("Prompt failed:"),
+                    Red.paint(err.to_string())
+                );
+                return;
+            }
+        };
 
     for repo in current_config.repositories() {
         selector = selector.item(
