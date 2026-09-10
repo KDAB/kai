@@ -8,6 +8,8 @@
 **
 ****************************************************************************/
 
+use std::process::ExitCode;
+
 use crate::kaicore::{repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
@@ -17,14 +19,14 @@ pub fn run(
     global: bool,
     agent: Option<String>,
     autoconfirm: bool,
-) {
+) -> ExitCode {
     let existing_tools = utils::check_current_tool(project_path, global);
     if existing_tools.is_empty() {
         println!(
             "{}",
             Green.paint("No deployments are present in the project. Nothing to update.")
         );
-        return;
+        return ExitCode::SUCCESS;
     }
     println!(
         "{}",
@@ -46,7 +48,7 @@ pub fn run(
                     Red.paint("Invalid agent name provided for update:"),
                     agent_name
                 );
-                return;
+                return ExitCode::from(1);
             }
             Ok(tool) => {
                 if !existing_tools.contains(&tool) {
@@ -57,7 +59,7 @@ pub fn run(
                         ),
                         agent_name
                     );
-                    return;
+                    return ExitCode::from(1);
                 }
                 println!("{} {}", Blue.paint("Updating specific agent:"), agent_name);
                 selected_tools = vec![tool];
@@ -70,7 +72,7 @@ pub fn run(
                 "{}",
                 Red.paint("No deployments selected for updating. Operation cancelled.")
             );
-            return;
+            return ExitCode::from(1);
         }
     }
     let context = update::Update {
@@ -113,9 +115,13 @@ pub fn run(
     };
     if !should_continue {
         println!("{}", Red.paint("Update cancelled by user."));
-        return;
+        return ExitCode::from(1);
     }
-    context.update_tools(&files_to_update, global)
+    if context.update_tools(&files_to_update, global) {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
 }
 
 fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {

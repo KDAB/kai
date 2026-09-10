@@ -13,8 +13,9 @@ use crate::kaicore::{agents, commands, deploy, deploytype, repo, skills, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::Path;
+use std::process::ExitCode;
 
-pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) {
+pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) -> ExitCode {
     // We can select deploy type.
     let mut selector = multiselect("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {
@@ -46,11 +47,11 @@ pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) {
                     "{}",
                     Red.paint("No elements selected for deployment. Operation cancelled.")
                 );
-                return;
+                return ExitCode::from(1);
             }
             let tool_selected = utils::select_multi_tool(None, None);
             if tool_selected.is_err() {
-                return;
+                return ExitCode::from(1);
             }
             let deployed_any = tool_selected
                 .unwrap()
@@ -71,6 +72,8 @@ pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) {
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
+            return ExitCode::from(1);
         }
     };
+    ExitCode::SUCCESS
 }

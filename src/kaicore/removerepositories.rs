@@ -14,6 +14,7 @@ use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
 use std::io::ErrorKind;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
     if should_remove_source && repo.repo_type.owns_local_source_dir() {
@@ -27,10 +28,10 @@ fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
     }
 }
 
-pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
+pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) -> ExitCode {
     if current_config.repositories().is_empty() {
         println!("{}", Red.paint("No repositories found. Nothing to remove."));
-        return;
+        return ExitCode::from(1);
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
 
@@ -39,7 +40,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
             Ok(value) => value,
             Err(err) if err.kind() == ErrorKind::Interrupted => {
                 cliclack::outro_cancel(Red.paint("Aborted.")).unwrap_or_default();
-                return;
+                return ExitCode::from(1);
             }
             Err(err) => {
                 println!(
@@ -47,7 +48,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
                     Red.paint("Prompt failed:"),
                     Red.paint(err.to_string())
                 );
-                return;
+                return ExitCode::from(1);
             }
         };
 
@@ -105,8 +106,10 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
+            return ExitCode::from(1);
         }
     }
+    ExitCode::SUCCESS
 }
 
 #[cfg(test)]

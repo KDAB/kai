@@ -10,8 +10,9 @@
 use crate::kaicore::config;
 use crate::kaicore::repo;
 use ansi_term::Colour::{Blue, Green, Purple};
+use std::process::ExitCode;
 
-pub fn run(current_config: &config::KaiConfig) {
+pub fn run(current_config: &config::KaiConfig) -> ExitCode {
     println!("{}", Green.paint("Current settings:"));
     println!(
         "{} {}",
@@ -57,4 +58,5 @@ pub fn run(current_config: &config::KaiConfig) {
                 .unwrap_or_else(|| std::borrow::Cow::Borrowed("None"))
         )
     );
+    ExitCode::SUCCESS
 }

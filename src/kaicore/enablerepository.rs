@@ -13,11 +13,12 @@ use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
-pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
+pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) -> ExitCode {
     if current_config.repositories().is_empty() {
         println!("{}", Red.paint("No repositories found. Nothing to enable."));
-        return;
+        return ExitCode::from(1);
     }
     let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
@@ -78,6 +79,8 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) {
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
+            return ExitCode::from(1);
         }
     }
+    ExitCode::SUCCESS
 }

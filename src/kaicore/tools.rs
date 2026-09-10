@@ -10,8 +10,9 @@
 use ansi_term::Colour::{Blue, Green, Purple};
 
 use crate::kaicore::tooltype;
+use std::process::ExitCode;
 
-pub fn run() {
+pub fn run() -> ExitCode {
     println!("{}", Green.paint("Available tools:"));
     for deploy_type in tooltype::ToolType::all() {
         println!(
@@ -20,4 +21,5 @@ pub fn run() {
             Purple.italic().paint(deploy_type.description())
         );
     }
+    ExitCode::SUCCESS
 }

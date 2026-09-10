@@ -106,9 +106,10 @@ impl Update {
         &self,
         files_to_update: &HashMap<tooltype::ToolType, UpdateContext>,
         global: bool,
-    ) {
+    ) -> bool {
         debug!("Updating tools: {:?}", self.tool_type);
-        files_to_update.iter().for_each(|(tool, files)| {
+        let mut success = true;
+        for (tool, files) in files_to_update {
             debug!("Updating tool: {}", tool.as_str());
             let mut tool_path = self.project_path.clone();
             tool_path.push(tool.tool_path(global));
@@ -132,7 +133,7 @@ impl Update {
                 });
             }
 
-            files.update_files.iter().for_each(|file| {
+            for file in &files.update_files {
                 debug!(
                     "File to update in tool {}: {}",
                     tool.as_str(),
@@ -162,7 +163,10 @@ impl Update {
                             Ok(_) => {
                                 debug!("File {} updated successfully", file.display());
                             }
-                            Err(err) => println!("{} {err}", Red.paint("Error updating file:")),
+                            Err(err) => {
+                                println!("{} {err}", Red.paint("Error updating file:"));
+                                success = false;
+                            }
                         };
 
                         debug!(
@@ -179,9 +183,12 @@ impl Update {
                         );
                     }
                 }
-            });
-        });
-        println!("{}", Green.paint("Tools updated successfully."));
+            }
+        }
+        if success {
+            println!("{}", Green.paint("Tools updated successfully."));
+        }
+        success
     }
 }
 

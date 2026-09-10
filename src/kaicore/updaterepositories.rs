@@ -8,10 +8,12 @@
 **
 ****************************************************************************/
 
+use std::process::ExitCode;
+
 use crate::kaicore::config;
 use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Green, Purple, Red};
-pub fn run(current_config: &config::KaiConfig) {
+pub fn run(current_config: &config::KaiConfig) -> ExitCode {
     if let Some(repositories) = &current_config.source_repositories {
         for repo in repositories {
             if repo.enabled {
@@ -45,4 +47,5 @@ pub fn run(current_config: &config::KaiConfig) {
             Red.paint("No source repositories found in the configuration.")
         );
     }
+    ExitCode::SUCCESS
 }

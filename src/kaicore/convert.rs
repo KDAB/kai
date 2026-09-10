@@ -11,6 +11,7 @@
 use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
 use std::fs;
+use std::process::ExitCode;
 
 use crate::kaicore::tooltype;
 use crate::kaicore::utils;
@@ -35,11 +36,11 @@ impl Context {
             project_path: std::path::PathBuf::default(),
         }
     }
-    pub fn convert_to_tool(&self, global: bool) {
+    pub fn convert_to_tool(&self, global: bool) -> ExitCode {
         let mut dest_file = std::path::PathBuf::from(&self.project_path);
         dest_file.push(self.to_type.tool_path(global));
         if utils::create_folder(&dest_file).is_err() {
-            return;
+            return ExitCode::from(1);
         }
         debug!(
             "Converting from {} to {} in path {}",
@@ -59,7 +60,7 @@ impl Context {
                     self.to_type.as_str()
                 ))
             );
-            return;
+            return ExitCode::from(1);
         }
 
         match Context::copy_recursively(&project_folder, &dest_file) {
@@ -73,8 +74,12 @@ impl Context {
                     original_tools_path.display()
                 );
             }
-            Err(err) => println!("{} {err}", Red.paint("Error during conversion:")),
+            Err(err) => {
+                println!("{} {err}", Red.paint("Error during conversion:"));
+                return ExitCode::from(1);
+            }
         }
+        ExitCode::SUCCESS
     }
     // Copy from https://nick.groenen.me/notes/recursively-copy-files-in-rust/
     pub fn copy_recursively(

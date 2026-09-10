@@ -1,25 +1,27 @@
 /****************************************************************************
-**
-** This file is part of the KAI project.
-**
-** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
-**
-** SPDX-License-Identifier: MIT
-**
-****************************************************************************/
+ **
+ ** This file is part of the KAI project.
+ **
+ ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+ **
+ ** SPDX-License-Identifier: MIT
+ **
+ ****************************************************************************/
+
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::{confirm, multiselect};
+use std::process::ExitCode;
 
 use crate::kaicore::utils;
 
-pub fn run(project_path: &std::path::Path, global: bool) {
+pub fn run(project_path: &std::path::Path, global: bool) -> ExitCode {
     let existing_tools = utils::check_current_tool(project_path, global);
     if existing_tools.is_empty() {
         println!(
             "{}",
             Green.paint("No tools are present in the project. Nothing to remove.")
         );
-        return;
+        return ExitCode::SUCCESS;
     }
     println!(
         "{} {}.",
@@ -32,7 +34,7 @@ pub fn run(project_path: &std::path::Path, global: bool) {
         .unwrap_or(false);
     if !should_continue {
         println!("{}", Red.paint("Remove cancelled by user."));
-        return;
+        return ExitCode::from(1);
     }
 
     let mut selector = multiselect("Pick a tool type:");
@@ -59,6 +61,7 @@ pub fn run(project_path: &std::path::Path, global: bool) {
                         }
                         Err(err) => {
                             println!("{} {err}", Red.paint("Error removing tool directory:"));
+                            return ExitCode::from(1);
                         }
                     }
                 } else {
@@ -67,11 +70,14 @@ pub fn run(project_path: &std::path::Path, global: bool) {
                         Red.paint("Tool path does not exist:"),
                         tool_path.display()
                     );
+                    return ExitCode::from(1);
                 }
             }
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
+            return ExitCode::from(1);
         }
     }
+    ExitCode::SUCCESS
 }
