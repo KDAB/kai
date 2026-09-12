@@ -53,6 +53,11 @@ impl Agents {
     pub fn new() -> Self {
         Self::default()
     }
+    pub fn load_from_repositories(repositories: &[repo::Repo]) -> Self {
+        Agents {
+            list_agents: utils::load_enabled_items(repositories),
+        }
+    }
     fn copy_agent_skills(
         &self,
         destination_path: &std::path::Path,

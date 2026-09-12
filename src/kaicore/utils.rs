@@ -814,6 +814,15 @@ pub fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
     items
 }
 
+/// Load the items of `T`'s kind from every enabled repository.
+pub fn load_enabled_items<T: Loadable>(repositories: &[Repo]) -> Vec<T> {
+    repositories
+        .iter()
+        .filter(|repo| repo.enabled)
+        .flat_map(|repo| load_items::<T>(&repo.path))
+        .collect()
+}
+
 /// Load the items of `T`'s kind from every enabled repository and let the user
 /// pick the ones to deploy.
 pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {

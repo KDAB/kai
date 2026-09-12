@@ -38,8 +38,18 @@ _kai()
     done
 
     case "$prev" in
-        --from | --to | --agent)
+        --from | --to | --tool)
             COMPREPLY=($(compgen -W "$tools" -- "$cur"))
+            return
+            ;;
+        --agent)
+            # update --agent takes a tool, install --agent an agent name.
+            if [[ $cmd == update ]]; then
+                COMPREPLY=($(compgen -W "$tools" -- "$cur"))
+            fi
+            return
+            ;;
+        --skill | --command | --instruction)
             return
             ;;
     esac
@@ -63,6 +73,9 @@ _kai()
             ;;
         update)
             COMPREPLY=($(compgen -W "--agent -y --yes -h --help" -- "$cur"))
+            ;;
+        install)
+            COMPREPLY=($(compgen -W "--agent --skill --command --instruction --tool --all -h --help" -- "$cur"))
             ;;
         source)
             case "$subcmd" in

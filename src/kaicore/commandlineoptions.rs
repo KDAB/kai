@@ -131,7 +131,37 @@ pub enum Commands {
     #[command(arg_required_else_help = false, long_about = "List all tools.")]
     Tools {},
     #[command(arg_required_else_help = false, long_about = "Install tools.")]
-    Install {},
+    Install {
+        #[arg(
+            long = "agent",
+            help = "Specify agent(s) to install. Can be specified multiple times."
+        )]
+        agents: Vec<String>,
+        #[arg(
+            long = "skill",
+            help = "Specify skill(s) to install. Can be specified multiple times."
+        )]
+        skills: Vec<String>,
+        #[arg(
+            long = "command",
+            help = "Specify command(s) to install. Can be specified multiple times."
+        )]
+        commands: Vec<String>,
+        #[arg(
+            long = "instruction",
+            help = "Specify instruction(s) to install. Can be specified multiple times."
+        )]
+        instructions: Vec<String>,
+        #[arg(
+            long = "tool",
+            help = "Specify target tool(s) to deploy to (claude, codex, gemini, copilot, opencode). Can be specified multiple times.",
+            value_enum,
+            ignore_case = true
+        )]
+        tools: Vec<ToolType>,
+        #[arg(long = "all", help = "Install all available elements")]
+        all: bool,
+    },
     #[command(
         hide = true,
         arg_required_else_help = true,

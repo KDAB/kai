@@ -103,6 +103,16 @@ _kai() {
                         '--agent=[Specify the agent to update]: :_kai_tools' \
                         '(-y --yes)'{-y,--yes}'[Automatically confirm the update]'
                     ;;
+                install)
+                    _arguments \
+                        '(- *)'{-h,--help}'[Print help]' \
+                        '*--agent=[Specify agent(s) to install]:agent name:' \
+                        '*--skill=[Specify skill(s) to install]:skill name:' \
+                        '*--command=[Specify command(s) to install]:command name:' \
+                        '*--instruction=[Specify instruction(s) to install]:instruction name:' \
+                        '*--tool=[Specify target tool(s) to deploy to]: :_kai_tools' \
+                        '--all[Install all available elements]'
+                    ;;
                 source)
                     _kai_source
                     ;;

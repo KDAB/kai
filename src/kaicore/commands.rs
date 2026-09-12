@@ -41,6 +41,11 @@ impl Commands {
     pub fn new() -> Self {
         Self::default()
     }
+    pub fn load_from_repositories(repositories: &[repo::Repo]) -> Self {
+        Commands {
+            list_commands: utils::load_enabled_items(repositories),
+        }
+    }
     fn load_toml_command(
         command_path: &std::path::Path,
         name: std::ffi::OsString,

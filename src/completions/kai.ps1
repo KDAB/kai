@@ -66,8 +66,12 @@ Register-ArgumentCompleter -Native -CommandName kai, kai.exe -ScriptBlock {
         }
     }
 
-    if ($prev -in '--from', '--to', '--agent') {
+    # update --agent takes a tool, install --agent an agent name.
+    if ($prev -in '--from', '--to', '--tool' -or ($prev -eq '--agent' -and $cmd -eq 'update')) {
         return New-Completions $tools
+    }
+    if ($prev -in '--agent', '--skill', '--command', '--instruction') {
+        return
     }
 
     switch ($cmd) {
@@ -96,6 +100,17 @@ Register-ArgumentCompleter -Native -CommandName kai, kai.exe -ScriptBlock {
                     '--agent' = 'Specify the agent to update'
                     '-y' = 'Automatically confirm the update'
                     '--yes' = 'Automatically confirm the update'
+                    '-h' = 'Print help'; '--help' = 'Print help'
+                })
+        }
+        'install' {
+            New-Completions ([ordered]@{
+                    '--agent' = 'Specify agent(s) to install'
+                    '--skill' = 'Specify skill(s) to install'
+                    '--command' = 'Specify command(s) to install'
+                    '--instruction' = 'Specify instruction(s) to install'
+                    '--tool' = 'Specify target tool(s) to deploy to'
+                    '--all' = 'Install all available elements'
                     '-h' = 'Print help'; '--help' = 'Print help'
                 })
         }

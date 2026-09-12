@@ -41,6 +41,12 @@ impl Skills {
         Self::default()
     }
 
+    pub fn load_from_repositories(repositories: &[repo::Repo]) -> Self {
+        Skills {
+            list_skills: utils::load_enabled_items(repositories),
+        }
+    }
+
     pub fn load_skill(
         skill_path: &std::path::Path,
         sub_folder_name: &std::ffi::OsStr,
