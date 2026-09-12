@@ -135,6 +135,58 @@ impl ToolType {
 #[cfg(test)]
 mod tests {
     use crate::kaicore::tooltype;
+    use std::path::Path;
+
+    #[test]
+    fn test_tool_type_instruction_file_path() {
+        let home = Path::new("/home/user");
+        let project = Path::new("/workspace/project");
+
+        assert_eq!(
+            tooltype::ToolType::Claude.instruction_file_path(home, true),
+            Some(home.join(".claude/CLAUDE.md"))
+        );
+        assert_eq!(
+            tooltype::ToolType::Claude.instruction_file_path(project, false),
+            Some(project.join("CLAUDE.md"))
+        );
+
+        assert_eq!(
+            tooltype::ToolType::Codex.instruction_file_path(home, true),
+            Some(home.join(".codex/AGENTS.md"))
+        );
+        assert_eq!(
+            tooltype::ToolType::Codex.instruction_file_path(project, false),
+            Some(project.join("AGENTS.md"))
+        );
+
+        assert_eq!(
+            tooltype::ToolType::OpenCode.instruction_file_path(home, true),
+            Some(home.join(".claude/CLAUDE.md"))
+        );
+        assert_eq!(
+            tooltype::ToolType::OpenCode.instruction_file_path(project, false),
+            Some(project.join("CLAUDE.md"))
+        );
+
+        assert_eq!(
+            tooltype::ToolType::Gemini.instruction_file_path(home, true),
+            Some(home.join(".gemini/GEMINI.md"))
+        );
+        assert_eq!(
+            tooltype::ToolType::Gemini.instruction_file_path(project, false),
+            Some(project.join("GEMINI.md"))
+        );
+
+        assert_eq!(
+            tooltype::ToolType::Copilot.instruction_file_path(home, true),
+            None
+        );
+        assert_eq!(
+            tooltype::ToolType::Copilot.instruction_file_path(project, false),
+            Some(project.join(".github/copilot-instructions.md"))
+        );
+    }
 
     #[test]
     fn test_tool_type_path() {

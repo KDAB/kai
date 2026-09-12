@@ -493,6 +493,29 @@ mod tests {
     use super::*;
     use kai::kaicore::config::KaiConfig;
 
+    #[test]
+    fn explicit_targets_bypass_location_prompt() {
+        let local = Cli::try_parse_from([
+            "kai",
+            "/tmp/project",
+            "install",
+            "--instruction",
+            "rules",
+            "--tool",
+            "codex",
+        ])
+        .unwrap();
+        assert_eq!(
+            known_deployment_location(&local),
+            Some(kaicore::utils::InstallType::Local)
+        );
+        let global = Cli::try_parse_from(["kai", "--global", "install"]).unwrap();
+        assert_eq!(
+            known_deployment_location(&global),
+            Some(kaicore::utils::InstallType::Global)
+        );
+    }
+
     fn source_add_command() -> Commands {
         Commands::Source {
             sub_command: SourceSubCommands::Add {

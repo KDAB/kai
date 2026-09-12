@@ -950,6 +950,63 @@ mod tests {
     }
 
     #[test]
+    fn discovers_instruction_only_projects_without_duplicate_claude_target() {
+        use crate::kaicore::{
+            deploy::{Context, Items},
+            instructions::{Instruction, Instructions},
+            tooltype::ToolType,
+        };
+        for tool in [
+            ToolType::Claude,
+            ToolType::Codex,
+            ToolType::Gemini,
+            ToolType::Copilot,
+            ToolType::OpenCode,
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let context = Context {
+                project_path: temp.path().to_path_buf(),
+                tool_type: tool,
+                element_selected: Items {
+                    instructions: Some(Instructions {
+                        list_instructions: vec![Instruction {
+                            name: "rules".into(),
+                            content: "## Rules\nDo this.".into(),
+                            ..Default::default()
+                        }],
+                    }),
+                    ..Default::default()
+                },
+            };
+            assert!(context.deploy_elements_from_tool(false));
+            let expected = if tool == ToolType::OpenCode {
+                ToolType::Claude
+            } else {
+                tool
+            };
+            assert_eq!(check_current_tool(temp.path(), false), vec![expected]);
+            assert_eq!(
+                managed_instruction_path(temp.path(), tool, false),
+                tool.instruction_file_path(temp.path(), false)
+            );
+            list_installed_deployments(temp.path(), false);
+        }
+    }
+
+    #[test]
+    fn unmanaged_or_incomplete_instruction_files_are_not_deployments() {
+        let temp = tempfile::tempdir().unwrap();
+        for content in [
+            "## User guidance",
+            "<!-- kai:start:rules -->\nRules",
+            "<!-- kai:start:rules -->\n<!-- kai:end:other -->",
+        ] {
+            fs::write(temp.path().join("AGENTS.md"), content).unwrap();
+            assert!(check_current_tool(temp.path(), false).is_empty());
+        }
+    }
+
+    #[test]
     fn test_format_label_pads_name_and_joins_description() {
         assert_eq!(
             format_label("ab", 4, "some description", 80),

@@ -258,9 +258,11 @@ mod tests {
     use crate::kaicore::{
         agents::Agents,
         deploy::{Context, Items},
+        instructions::{Instruction, Instructions},
         skills::{Skill, Skills},
         tooltype::ToolType,
     };
+    use std::path::PathBuf;
 
     #[test]
     fn test_default_context_value() {
@@ -270,6 +272,7 @@ mod tests {
         assert!(context.element_selected.agents.is_none());
         assert!(context.element_selected.commands.is_none());
         assert!(context.element_selected.skills.is_none());
+        assert!(context.element_selected.instructions.is_none());
         assert!(!context.is_valid());
     }
 
@@ -279,6 +282,7 @@ mod tests {
         assert!(items.agents.is_none());
         assert!(items.commands.is_none());
         assert!(items.skills.is_none());
+        assert!(items.instructions.is_none());
     }
 
     #[test]
@@ -291,8 +295,8 @@ mod tests {
             element_selected: Items {
                 agents: Some(Agents::new()),
                 commands: None,
-                instructions: None,
                 skills: None,
+                instructions: None,
             },
             tool_type: ToolType::Codex,
         };
@@ -314,7 +318,6 @@ mod tests {
             element_selected: Items {
                 agents: Some(Agents::new()),
                 commands: None,
-                instructions: None,
                 skills: Some(Skills {
                     list_skills: vec![Skill {
                         name: "example".to_string(),
@@ -323,6 +326,7 @@ mod tests {
                         skill_folder_path: skill_path,
                     }],
                 }),
+                instructions: None,
             },
             tool_type: ToolType::Codex,
         };
@@ -330,5 +334,69 @@ mod tests {
         assert!(context.deploy_elements_from_tool(false));
         assert!(project_path.join(".codex/skills/example/SKILL.md").exists());
         assert!(!project_path.join(".codex/agents").exists());
+    }
+
+    #[test]
+    fn codex_instructions_deploys_to_agents_md() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: None,
+                commands: None,
+                skills: None,
+                instructions: Some(Instructions {
+                    list_instructions: vec![Instruction {
+                        name: "test-rules".to_string(),
+                        description: "Test rules".to_string(),
+                        content: "## Test Rules\nFollow them.".to_string(),
+                        path: PathBuf::new(),
+                    }],
+                }),
+            },
+            tool_type: ToolType::Codex,
+        };
+
+        assert!(context.deploy_elements_from_tool(false));
+        let agents_md = project_path.join("AGENTS.md");
+        assert!(agents_md.exists());
+        let content = std::fs::read_to_string(agents_md).unwrap();
+        assert!(content.contains("<!-- kai:start:test-rules -->"));
+        assert!(content.contains("## Test Rules"));
+    }
+
+    #[test]
+    fn claude_global_instructions_deploys_to_claude_md() {
+        let temp = tempfile::tempdir().unwrap();
+        let home_path = temp.path().join("home");
+        std::fs::create_dir_all(&home_path).unwrap();
+
+        let context = Context {
+            project_path: home_path.clone(),
+            element_selected: Items {
+                agents: None,
+                commands: None,
+                skills: None,
+                instructions: Some(Instructions {
+                    list_instructions: vec![Instruction {
+                        name: "global-rules".to_string(),
+                        description: "Global rules".to_string(),
+                        content: "## Global Rules\nAlways verify.".to_string(),
+                        path: PathBuf::new(),
+                    }],
+                }),
+            },
+            tool_type: ToolType::Claude,
+        };
+
+        assert!(context.deploy_elements_from_tool(true));
+        let claude_md = home_path.join(".claude/CLAUDE.md");
+        assert!(claude_md.exists());
+        let content = std::fs::read_to_string(claude_md).unwrap();
+        assert!(content.contains("<!-- kai:start:global-rules -->"));
+        assert!(content.contains("## Global Rules"));
     }
 }

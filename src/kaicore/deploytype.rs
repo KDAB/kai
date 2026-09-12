@@ -62,6 +62,7 @@ mod tests {
         assert_eq!(DeployType::Agent.as_str(), "agent");
         assert_eq!(DeployType::Skill.as_str(), "skill");
         assert_eq!(DeployType::Command.as_str(), "command");
+        assert_eq!(DeployType::Instruction.as_str(), "instruction");
     }
 
     #[test]
@@ -69,6 +70,7 @@ mod tests {
         assert_eq!(DeployType::Agent.path_str(), "agents");
         assert_eq!(DeployType::Skill.path_str(), "skills");
         assert_eq!(DeployType::Command.path_str(), "commands");
+        assert_eq!(DeployType::Instruction.path_str(), "instructions");
     }
 
     #[test]
@@ -76,5 +78,6 @@ mod tests {
         assert_eq!(DeployType::Agent.description(), "Agents");
         assert_eq!(DeployType::Skill.description(), "Skills");
         assert_eq!(DeployType::Command.description(), "Commands");
+        assert_eq!(DeployType::Instruction.description(), "Instructions");
     }
 }

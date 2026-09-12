@@ -303,3 +303,97 @@ fn deploy_elements(
     println!("{}", Green.paint("Deploying Done."));
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_names_prevent_all_writes() {
+        let source =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/kaicore/testdata");
+        let repository = repo::Repo {
+            path: source.clone(),
+            url: url::Url::from_file_path(source).unwrap(),
+            name: None,
+            enabled: true,
+            repo_type: repo::RepoType::LocalLink,
+        };
+        for all in [false, true] {
+            for category in 0..4 {
+                let temp = tempfile::tempdir().unwrap();
+                let target = temp.path().join("project");
+                let mut options = InstallOptions {
+                    instructions: vec!["learn-from-mistakes".into()],
+                    tools: vec![ToolType::Claude],
+                    all,
+                    ..Default::default()
+                };
+                match category {
+                    0 => options.skills = vec!["review-cpp".into(), "missing-skill".into()],
+                    1 => options.instructions.push("missing-instruction".into()),
+                    2 => options.agents = vec!["missing-agent".into()],
+                    _ => options.commands = vec!["gerrit-push".into(), "missing-command".into()],
+                }
+                let error =
+                    run(std::slice::from_ref(&repository), &target, false, &options).unwrap_err();
+                assert!(error.to_string().contains("missing-"));
+                assert!(
+                    !target.exists(),
+                    "Validation must precede all deployment writes"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn command_aliases_remain_case_insensitive() {
+        let items = vec![commands::Command {
+            name: "gerrit-push.toml".into(),
+            ..Default::default()
+        }];
+        assert_eq!(
+            select_requested(items, &["GERRIT-PUSH".into()], false, &[".toml"])
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn instruction_write_failure_reaches_installer() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(temp.path().join("AGENTS.md")).unwrap();
+        let items = deploy::Items {
+            instructions: Some(instructions::Instructions {
+                list_instructions: vec![instructions::Instruction {
+                    name: "rules".into(),
+                    content: "Rules".into(),
+                    ..Default::default()
+                }],
+            }),
+            ..Default::default()
+        };
+        let error = deploy_elements(&[ToolType::Codex], &items, temp.path(), false).unwrap_err();
+        assert!(error.to_string().contains("AGENTS.md"));
+        assert!(temp.path().join("AGENTS.md").is_dir());
+    }
+
+    #[test]
+    fn test_install_options_is_empty() {
+        let opts = InstallOptions::default();
+        assert!(opts.is_empty());
+
+        let opts_with_skill = InstallOptions {
+            skills: vec!["bummer".to_string()],
+            ..Default::default()
+        };
+        assert!(!opts_with_skill.is_empty());
+
+        let opts_with_all = InstallOptions {
+            all: true,
+            ..Default::default()
+        };
+        assert!(!opts_with_all.is_empty());
+    }
+}
