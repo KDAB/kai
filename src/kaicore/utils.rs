@@ -314,37 +314,44 @@ pub fn copy_file_with_transform(
 
 pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
-    let mut seen_paths: std::collections::HashSet<std::path::PathBuf> =
-        std::collections::HashSet::new();
-    for tool in tooltype::ToolType::all() {
-        let mut tool_path = project_path.to_path_buf();
-        tool_path.push(tool.tool_path(global));
-        if tool_path.exists() {
-            if !seen_paths.insert(tool_path.clone()) {
-                continue;
-            }
-            println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
-            // If .claude exists and this is OpenCode, also mention Claude
-            if *tool == tooltype::ToolType::OpenCode {
-                println!(
-                    "  {}",
-                    Green.paint(
-                        "Note: deploys to .claude/ — works with both OpenCode and Claude CLI"
-                    )
-                );
-            }
-
+    for tool in check_current_tool(project_path, global) {
+        let tool_path = project_path.join(tool.tool_path(global));
+        println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+        if tool_path.is_dir() {
             get_deploy_files_in_directory(&tool_path)
                 .unwrap_or_else(|err| {
                     println!("{} {}", Red.paint("Error reading tool directory:"), err);
                     Vec::new()
                 })
                 .iter()
-                .for_each(|file| {
-                    println!("  - {}", file.display());
-                });
+                .for_each(|file| println!("  - {}", file.display()));
+        }
+        if let Some(path) = managed_instruction_path(project_path, tool, global) {
+            println!("  - {}", path.display());
         }
     }
+}
+
+fn managed_instruction_path(
+    project_path: &std::path::Path,
+    tool: tooltype::ToolType,
+    global: bool,
+) -> Option<std::path::PathBuf> {
+    let path = tool.instruction_file_path(project_path, global)?;
+    let content = fs::read_to_string(&path).ok()?;
+    let managed = content.lines().any(|line| {
+        let Some(name) = line
+            .strip_prefix("<!-- kai:start:")
+            .and_then(|s| s.strip_suffix(" -->"))
+        else {
+            return false;
+        };
+        !name.is_empty()
+            && content
+                .lines()
+                .any(|line| line == format!("<!-- kai:end:{name} -->"))
+    });
+    managed.then_some(path)
 }
 
 pub fn list_repositories(repositories: &[Repo]) {
@@ -363,6 +370,7 @@ pub fn list_repositories(repositories: &[Repo]) {
             display_lists_files(f, DeployType::Agent, "Agents");
             display_lists_files(f, DeployType::Skill, "Skills");
             display_lists_files(f, DeployType::Command, "Commands");
+            display_lists_files(f, DeployType::Instruction, "Instructions");
         });
     }
 }
@@ -414,7 +422,10 @@ pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<t
     for tool in tooltype::ToolType::all() {
         let mut destination_path = std::path::PathBuf::from(project_path);
         destination_path.push(tool.tool_path(global));
-        if destination_path.exists() && seen_paths.insert(destination_path) {
+        if (destination_path.exists()
+            || managed_instruction_path(project_path, *tool, global).is_some())
+            && seen_paths.insert(destination_path)
+        {
             // Path newly seen — first tool in all() that matches it
             existing_tools.push(*tool);
             // If the path was already seen (e.g., .claude shared by Claude and OpenCode),

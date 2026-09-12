@@ -12,6 +12,7 @@ use std::fmt;
 
 use crate::kaicore::agents::Agents;
 use crate::kaicore::commands::Commands;
+use crate::kaicore::instructions::Instructions;
 use crate::kaicore::skills::Skills;
 use crate::kaicore::traits::Deployable;
 use crate::kaicore::utils;
@@ -23,6 +24,7 @@ pub struct Items {
     pub agents: Option<Agents>,
     pub commands: Option<Commands>,
     pub skills: Option<Skills>,
+    pub instructions: Option<Instructions>,
 }
 
 impl fmt::Display for Items {
@@ -59,6 +61,16 @@ impl fmt::Display for Items {
             parts.push(format!("Skills: {names}"));
         }
 
+        if let Some(instructions) = &self.instructions {
+            let names = instructions
+                .list_instructions
+                .iter()
+                .map(|i| i.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            parts.push(format!("Instructions: {names}"));
+        }
+
         if parts.is_empty() {
             write!(f, "No items selected")
         } else {
@@ -75,7 +87,10 @@ impl Items {
         Self::default()
     }
     pub fn is_empty(&self) -> bool {
-        self.agents.is_none() && self.commands.is_none() && self.skills.is_none()
+        self.agents.is_none()
+            && self.commands.is_none()
+            && self.skills.is_none()
+            && self.instructions.is_none()
     }
 }
 
@@ -94,11 +109,21 @@ impl Context {
         !self.project_path.as_os_str().is_empty()
             && (self.element_selected.agents.is_some()
                 || self.element_selected.commands.is_some()
-                || self.element_selected.skills.is_some())
+                || self.element_selected.skills.is_some()
+                || self.element_selected.instructions.is_some())
     }
 
-    fn has_deployable_items_for_tool(&self) -> bool {
-        self.tool_type != ToolType::Codex || self.element_selected.skills.is_some()
+    fn has_deployable_items_for_tool(&self, global: bool) -> bool {
+        if self.tool_type == ToolType::Codex {
+            return self.element_selected.skills.is_some()
+                || self.element_selected.instructions.is_some();
+        }
+        if self.tool_type == ToolType::Copilot && global {
+            return self.element_selected.agents.is_some()
+                || self.element_selected.commands.is_some()
+                || self.element_selected.skills.is_some();
+        }
+        true
     }
 
     fn warn_about_unsupported_codex_items(&self) {
@@ -122,14 +147,18 @@ impl Context {
         }
     }
 
-    fn copy_files(&self, destination_path: &std::path::Path) {
+    fn copy_files(&self, destination_path: &std::path::Path, global: bool) -> std::io::Result<()> {
         debug!(
             "Copying files from {} to {}",
             self.project_path.display(),
             destination_path.display()
         );
-        if utils::create_folder(destination_path).is_err() {
-            return;
+        let has_directory_items = self.element_selected.agents.is_some()
+            || self.element_selected.commands.is_some()
+            || self.element_selected.skills.is_some();
+
+        if has_directory_items {
+            utils::create_folder(destination_path)?;
         }
 
         // Codex CLI does not load agent definition files; custom agents are brought
@@ -171,22 +200,55 @@ impl Context {
                 .unwrap()
                 .deploy(&dest_file, destination_path);
         }
+        if let Some(instructions) = &self.element_selected.instructions {
+            if let Some(target_file) = self
+                .tool_type
+                .instruction_file_path(&self.project_path, global)
+            {
+                instructions.deploy_to_file(&target_file).map_err(|err| {
+                    std::io::Error::new(err.kind(), format!("{}: {err}", target_file.display()))
+                })?;
+            } else {
+                println!(
+                    "{}",
+                    Yellow.paint(format!(
+                        "Instructions are not supported for {}.",
+                        self.tool_type.description()
+                    ))
+                );
+            }
+        }
+        Ok(())
     }
 
     pub fn deploy_elements_from_tool(&self, global: bool) -> bool {
+        self.try_deploy_elements_from_tool(global)
+            .unwrap_or_else(|error| {
+                eprintln!("Failed to deploy: {error}");
+                false
+            })
+    }
+
+    pub fn try_deploy_elements_from_tool(&self, global: bool) -> std::io::Result<bool> {
         if self.is_valid() {
             self.warn_about_unsupported_codex_items();
-            if !self.has_deployable_items_for_tool() {
-                println!("{}", Yellow.paint("Nothing deployable selected for Codex."));
-                return false;
+            if !self.has_deployable_items_for_tool(global) {
+                println!(
+                    "{}",
+                    Yellow.paint(format!(
+                        "Nothing deployable selected for {}.",
+                        self.tool_type.description()
+                    ))
+                );
+                return Ok(false);
             }
             let mut destination_path = self.project_path.clone();
             destination_path.push(self.tool_type.tool_path(global));
-            self.copy_files(&destination_path);
-            true
+            self.copy_files(&destination_path, global)?;
+            Ok(true)
         } else {
             println!("{}", Red.paint("Context is not valid for deploying."));
-            false
+            Err(std::io::Error::other("Context is not valid for deploying."))
         }
     }
 }
@@ -229,6 +291,7 @@ mod tests {
             element_selected: Items {
                 agents: Some(Agents::new()),
                 commands: None,
+                instructions: None,
                 skills: None,
             },
             tool_type: ToolType::Codex,
@@ -251,6 +314,7 @@ mod tests {
             element_selected: Items {
                 agents: Some(Agents::new()),
                 commands: None,
+                instructions: None,
                 skills: Some(Skills {
                     list_skills: vec![Skill {
                         name: "example".to_string(),

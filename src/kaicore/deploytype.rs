@@ -12,6 +12,7 @@ pub enum DeployType {
     Agent,
     Skill,
     Command,
+    Instruction,
 }
 
 impl DeployType {
@@ -20,6 +21,7 @@ impl DeployType {
             DeployType::Agent => "agents",
             DeployType::Skill => "skills",
             DeployType::Command => "commands",
+            DeployType::Instruction => "instructions",
         }
     }
 
@@ -28,6 +30,7 @@ impl DeployType {
             DeployType::Agent => "agent",
             DeployType::Skill => "skill",
             DeployType::Command => "command",
+            DeployType::Instruction => "instruction",
         }
     }
 
@@ -36,11 +39,17 @@ impl DeployType {
             DeployType::Agent => "Agents",
             DeployType::Skill => "Skills",
             DeployType::Command => "Commands",
+            DeployType::Instruction => "Instructions",
         }
     }
 
     pub fn all() -> &'static [DeployType] {
-        &[DeployType::Agent, DeployType::Skill, DeployType::Command]
+        &[
+            DeployType::Agent,
+            DeployType::Skill,
+            DeployType::Command,
+            DeployType::Instruction,
+        ]
     }
 }
 

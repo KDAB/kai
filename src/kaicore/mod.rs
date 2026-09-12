@@ -20,6 +20,7 @@ pub mod deploy;
 pub mod deploytype;
 pub mod enablerepository;
 pub mod installtool;
+pub mod instructions;
 pub mod removerepositories;
 pub mod removetool;
 pub mod repo;

@@ -9,7 +9,9 @@
  ****************************************************************************/
 
 use crate::kaicore::traits::Selectable;
-use crate::kaicore::{agents, commands, deploy, deploytype, repo, skills, utils};
+use crate::kaicore::{
+    agents, commands, deploy, deploytype, instructions, repo, skills, utils,
+};
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::Path;
@@ -39,6 +41,10 @@ pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) -> Ex
                     }
                     deploytype::DeployType::Command => {
                         element_selected.commands = commands::Commands::select(repositories);
+                    }
+                    deploytype::DeployType::Instruction => {
+                        element_selected.instructions =
+                            instructions::Instructions::select(repositories);
                     }
                 }
             }

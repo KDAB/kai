@@ -63,6 +63,44 @@ impl ToolType {
         }
     }
 
+    pub fn instruction_file_path(
+        &self,
+        project_path: &std::path::Path,
+        global: bool,
+    ) -> Option<std::path::PathBuf> {
+        let file_path = match self {
+            ToolType::Claude | ToolType::OpenCode => {
+                if global {
+                    project_path.join(".claude").join("CLAUDE.md")
+                } else {
+                    project_path.join("CLAUDE.md")
+                }
+            }
+            ToolType::Codex => {
+                if global {
+                    project_path.join(".codex").join("AGENTS.md")
+                } else {
+                    project_path.join("AGENTS.md")
+                }
+            }
+            ToolType::Gemini => {
+                if global {
+                    project_path.join(".gemini").join("GEMINI.md")
+                } else {
+                    project_path.join("GEMINI.md")
+                }
+            }
+            ToolType::Copilot => {
+                if global {
+                    return None;
+                } else {
+                    project_path.join(".github").join("copilot-instructions.md")
+                }
+            }
+        };
+        Some(file_path)
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             ToolType::Claude => "claude",
