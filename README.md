@@ -1,6 +1,6 @@
 # kai
 
-This application enables the deployment of agents, skills, and commands directly into your project. You can configure and specify which AI tools to integrate, such as:
+This application enables the deployment of agents, skills, commands, and instructions directly into your project. You can configure and specify which AI tools to integrate, such as:
 - Claude CLI
 - Gemini CLI
 - Copilot
@@ -85,13 +85,14 @@ To find your profile path, run `echo $PROFILE` in PowerShell.
 ### External Repositories
 
 Since version 0.3, KAI relies exclusively on external repositories.
-It fetches agents/commands/skills from external repositories, instead of assuming they are part of the same repository.
+It fetches agents/commands/skills/instructions from external repositories, instead of assuming they are part of the same repository.
 
 Each repository is expected to have the following folders (though not all are required):
 
 - agents
 - commands
 - skills
+- instructions
 
 
 To get started, you need to add a new repository.
@@ -102,7 +103,7 @@ For example, to add the agent-skills repository from The Qt Company:
 kai source add https://github.com/TheQtCompanyRnD/agent-skills
 ```
 
-After adding the repository, KAI will allow you to install Agents, Skills, or Commands from it.
+After adding the repository, KAI will allow you to install Agents, Skills, Commands, or Instructions from it.
 
 ### Local Repositories
 
@@ -121,6 +122,7 @@ Kai requires the path to the source directory, which contains:
 - Agents
 - Commands
 - Skills
+- Instructions
 
 ### Settings
 
@@ -136,7 +138,7 @@ Stored values:
 
 
 ### Installation
-To install agents, skills, and/or commands, run:
+To install agents, skills, commands, and/or instructions interactively, run:
 
 ```bash
 kai <project_path> install
@@ -154,10 +156,24 @@ kai -g install
 
 Without `<project_path>` or `--global`, kai asks where to install.
 
+You can also install non-interactively by specifying the elements and target tool(s):
+
+```bash
+kai --global install --skill bummer --skill adversarial-review --instruction learn-from-mistakes --tool claude --tool codex
+```
+
+Supported options for `install`:
+- `--agent <NAME>`: Agent to install (can be specified multiple times).
+- `--skill <NAME>`: Skill to install (can be specified multiple times).
+- `--command <NAME>`: Command to install (can be specified multiple times).
+- `--instruction <NAME>`: Instruction to install (can be specified multiple times).
+- `--tool <TOOL>`: Target tool(s): `claude`, `codex`, `gemini`, `copilot`, `opencode`.
+- `--all`: Install all available elements.
+
 ## Codex support
 
 OpenAI Codex does not use the same on-disk layout as the Claude CLI, so kai
-treats the three deployment types differently for the Codex target:
+treats deployment types accordingly for the Codex target:
 
 - **Skills** are deployed natively to `.codex/skills/<name>/` (globally
   `~/.codex/skills/`). Codex discovers them automatically; they appear in the
@@ -166,6 +182,9 @@ treats the three deployment types differently for the Codex target:
   alongside `SKILL.md`. Skills that shell out to such files should resolve them
   via an absolute `SKILL_DIR`, because the session's working directory is the
   target project, not the skill folder.
+- **Instructions** are deployed directly into `.codex/AGENTS.md` (globally
+  `~/.codex/AGENTS.md` or `<project>/AGENTS.md`), enclosed in `<!-- kai:start:<name> -->`
+  markers for idempotent merging and updates.
 - **Commands** are **not** deployed. Codex has no equivalent of Claude's custom
   slash commands, so command deployment is skipped for the Codex target.
 - **Agents** are **not** deployed to `.codex/`. Codex does not load agent
