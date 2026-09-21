@@ -40,7 +40,7 @@ pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) -> Ex
                     deploytype::DeployType::Command => {
                         element_selected.commands = commands::Commands::select(repositories);
                     }
-                };
+                }
             }
             if element_selected.is_empty() {
                 println!(
@@ -74,6 +74,6 @@ pub fn run(repositories: &[repo::Repo], project_path: &Path, global: bool) -> Ex
             println!("{} {error}", Red.paint("Failed to read input:"));
             return ExitCode::from(1);
         }
-    };
+    }
     ExitCode::SUCCESS
 }
