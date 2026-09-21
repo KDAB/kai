@@ -94,18 +94,20 @@ Stored values:
 To install agents, skills, and/or commands, run:
 
 ```bash
-kai --install <project_path>
+kai <project_path> install
 ```
 
 To install into your global directory (`$HOME/`) instead of a project path:
 
 ```bash
-kai --global
+kai --global install
 
 or
 
-kai -g
+kai -g install
 ```
+
+Without `<project_path>` or `--global`, kai asks where to install.
 
 ## Codex support
 

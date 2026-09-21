@@ -33,6 +33,18 @@ fn should_run_bootstrap(
     !is_source_add_command(command) && current_config.repositories().is_empty()
 }
 
+/// The deployment location when the command line already determines it: `--global`
+/// means the HOME folder, a project path means that project. `None` means ask.
+fn known_deployment_location(args: &Cli) -> Option<kaicore::utils::InstallType> {
+    if args.global {
+        Some(kaicore::utils::InstallType::Global)
+    } else if args.path.is_some() {
+        Some(kaicore::utils::InstallType::Local)
+    } else {
+        None
+    }
+}
+
 fn main() -> ExitCode {
     // Initialize logging
     env_logger::Builder::from_default_env()
@@ -78,7 +90,13 @@ fn main() -> ExitCode {
     }
     let current_config = &kaicore::config::KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
-        let global_path = dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/"));
+        let Some(global_path) = dirs::home_dir() else {
+            println!(
+                "{}",
+                Red.paint("Unable to determine the HOME folder. Aborting.")
+            );
+            return false;
+        };
         debug!(
             "{} {}",
             Green.paint("Global path selected:"),
@@ -106,7 +124,17 @@ fn main() -> ExitCode {
             .exit();
     }
     match args.command.as_ref() {
-        Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
+        // Listing the repositories (no subcommand) and managing them (source) are the
+        // same for local and global, so neither needs a deployment location.
+        None | Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
+            // A project path still only makes sense without a subcommand, where it is
+            // checked and remembered as the default for later runs.
+            if args.command.is_none()
+                && args.path.is_some()
+                && check_project_path(&config_path, current_config, &args).is_none()
+            {
+                return ExitCode::from(1);
+            }
             if !parse_commandline_and_process(
                 &args,
                 current_config,
@@ -127,21 +155,36 @@ fn main() -> ExitCode {
             return kaicore::changerepositoriesfolder::run(current_config, &config_path);
         }
         _ => {
-            if let Ok(install_type) = kaicore::utils::define_deployment_location() {
-                if install_type == kaicore::utils::InstallType::Global {
-                    if !parse_commandline_and_process_global() {
+            let install_type = match known_deployment_location(&args) {
+                Some(install_type) => install_type,
+                None => match kaicore::utils::define_deployment_location() {
+                    Ok(install_type) => install_type,
+                    Err(error) => {
+                        println!(
+                            "{} {}",
+                            Red.paint("Failed to select a deployment location:"),
+                            Red.paint(error.to_string())
+                        );
                         return ExitCode::from(1);
                     }
-                } else if let Some(project_path) =
-                    check_project_path(&config_path, current_config, &args)
-                    && !parse_commandline_and_process(
-                        &args,
-                        current_config,
-                        &config_path,
-                        &project_path,
-                        false,
-                    )
-                {
+                },
+            };
+            if install_type == kaicore::utils::InstallType::Global {
+                if !parse_commandline_and_process_global() {
+                    return ExitCode::from(1);
+                }
+            } else {
+                let Some(project_path) = check_project_path(&config_path, current_config, &args)
+                else {
+                    return ExitCode::from(1);
+                };
+                if !parse_commandline_and_process(
+                    &args,
+                    current_config,
+                    &config_path,
+                    &project_path,
+                    false,
+                ) {
                     return ExitCode::from(1);
                 }
             }
@@ -158,7 +201,14 @@ fn check_project_path(
     let project_path =
         match extract_current_project_path(args, current_config.last_project_path.clone()) {
             Ok(path) => path,
-            Err(_) => return None,
+            Err(error) => {
+                println!(
+                    "{} {}",
+                    Red.paint("Failed to determine the project path:"),
+                    Red.paint(error.to_string())
+                );
+                return None;
+            }
         };
 
     match project_path.exists() {
@@ -389,5 +439,45 @@ mod tests {
     fn bootstrap_runs_for_other_commands_on_empty_config() {
         let config = KaiConfig::default();
         assert!(should_run_bootstrap(None, &config));
+    }
+
+    #[test]
+    fn global_flag_means_the_home_folder() {
+        let args = Cli::parse_from(["kai", "--global", "install"]);
+        assert!(args.global);
+        assert_eq!(args.path, None);
+        assert!(matches!(args.command, Some(Commands::Install {})));
+        assert_eq!(
+            known_deployment_location(&args),
+            Some(kaicore::utils::InstallType::Global)
+        );
+    }
+
+    #[test]
+    fn project_path_means_a_local_deployment() {
+        let args = Cli::parse_from(["kai", "/some/project", "install"]);
+        assert!(!args.global);
+        assert_eq!(args.path.as_deref(), Some("/some/project"));
+        assert!(matches!(args.command, Some(Commands::Install {})));
+        assert_eq!(
+            known_deployment_location(&args),
+            Some(kaicore::utils::InstallType::Local)
+        );
+    }
+
+    #[test]
+    fn global_flag_and_project_path_are_mutually_exclusive() {
+        // known_deployment_location() prefers Global, which is only safe because
+        // clap rejects the combination outright.
+        assert!(Cli::try_parse_from(["kai", "--global", "/some/project", "install"]).is_err());
+    }
+
+    #[test]
+    fn location_must_be_asked_without_flag_or_path() {
+        let args = Cli::parse_from(["kai", "install"]);
+        assert!(!args.global);
+        assert_eq!(args.path, None);
+        assert!(matches!(args.command, Some(Commands::Install {})));
+        assert!(known_deployment_location(&args).is_none());
     }
 }
