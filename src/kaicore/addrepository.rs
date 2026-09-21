@@ -109,7 +109,9 @@ pub fn run(
                 .map(|folder| folder.join(&repository_name))
                 .unwrap_or_else(|| PathBuf::from(&repository_name))
         } else {
-            PathBuf::from(&url)
+            parsed_url
+                .to_file_path()
+                .unwrap_or_else(|()| PathBuf::from(&url))
         };
         let repo = repo::Repo {
             url: parsed_url.clone(),
