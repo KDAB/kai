@@ -100,8 +100,8 @@ impl Displayable for Command {
 }
 
 impl SelectableItem for Command {
-    fn format_label(&self, name_width: usize) -> String {
-        utils::format_label(&self.name, name_width, &self.description)
+    fn format_label(&self, name_width: usize, term_width: usize) -> String {
+        utils::format_label(&self.name, name_width, &self.description, term_width)
     }
 
     fn empty() -> Self {

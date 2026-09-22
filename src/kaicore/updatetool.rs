@@ -131,10 +131,11 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
         .map(|tool| tool.as_str().len())
         .max()
         .unwrap_or(0);
+    let term_width = utils::term_width();
     for tool in &existing_tools {
         selector = selector.item(
             tool,
-            utils::format_label(tool.as_str(), name_width, tool.description()),
+            utils::format_label(tool.as_str(), name_width, tool.description(), term_width),
             "",
         );
     }

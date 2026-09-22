@@ -96,8 +96,8 @@ impl Displayable for Skill {
 }
 
 impl SelectableItem for Skill {
-    fn format_label(&self, name_width: usize) -> String {
-        utils::format_label(&self.name, name_width, &self.description)
+    fn format_label(&self, name_width: usize, term_width: usize) -> String {
+        utils::format_label(&self.name, name_width, &self.description, term_width)
     }
 
     fn empty() -> Self {

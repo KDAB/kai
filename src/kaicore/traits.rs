@@ -25,7 +25,7 @@ pub trait Displayable {
 }
 
 pub trait SelectableItem: Clone + PartialEq + Eq + Displayable {
-    fn format_label(&self, name_width: usize) -> String;
+    fn format_label(&self, name_width: usize, term_width: usize) -> String;
     fn empty() -> Self;
 }
 

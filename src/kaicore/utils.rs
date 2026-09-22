@@ -739,17 +739,11 @@ const ITEM_PREFIX_WIDTH: usize = 5;
 /// look one line longer than it is and drift the list upward while navigating.
 const SAFETY_MARGIN: usize = 8;
 
-pub fn format_label(name: &str, name_width: usize, description: &str) -> String {
-    let term_width = console::Term::stdout().size().1 as usize;
-    format_label_for_width(name, name_width, description, term_width)
+pub fn term_width() -> usize {
+    console::Term::stdout().size().1 as usize
 }
 
-fn format_label_for_width(
-    name: &str,
-    name_width: usize,
-    description: &str,
-    term_width: usize,
-) -> String {
+pub fn format_label(name: &str, name_width: usize, description: &str, term_width: usize) -> String {
     let label = format!("{name:<name_width$}: {description}");
     let max_width = term_width.saturating_sub(ITEM_PREFIX_WIDTH + SAFETY_MARGIN);
     if label.chars().count() <= max_width {
@@ -864,8 +858,9 @@ pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<
         .max()
         .unwrap_or(0);
     let mut selector = multiselect(prompt);
+    let term_width = term_width();
     for item in items {
-        selector = selector.item(item.clone(), item.format_label(name_width), "");
+        selector = selector.item(item.clone(), item.format_label(name_width, term_width), "");
     }
     selector = selector.item(T::empty(), "All of the above", "");
     match selector.interact() {
@@ -911,14 +906,14 @@ mod tests {
     #[test]
     fn test_format_label_pads_name_and_joins_description() {
         assert_eq!(
-            format_label_for_width("ab", 4, "some description", 80),
+            format_label("ab", 4, "some description", 80),
             "ab  : some description"
         );
     }
 
     #[test]
     fn test_format_label_truncates_when_too_long_for_terminal() {
-        let label = format_label_for_width("name", 4, "a description far too long to fit", 30);
+        let label = format_label("name", 4, "a description far too long to fit", 30);
         assert!(label.ends_with('…'));
         assert!(label.chars().count() + ITEM_PREFIX_WIDTH <= 30);
     }

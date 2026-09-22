@@ -96,7 +96,7 @@ impl Displayable for Agent {
 }
 
 impl SelectableItem for Agent {
-    fn format_label(&self, name_width: usize) -> String {
+    fn format_label(&self, name_width: usize, term_width: usize) -> String {
         let skills = self
             .skills
             .as_ref()
@@ -109,7 +109,7 @@ impl SelectableItem for Agent {
             })
             .unwrap_or_else(|| "No Skills".to_string());
         let description = format!("{} [skill: {}]", self.description, skills);
-        utils::format_label(&self.name, name_width, &description)
+        utils::format_label(&self.name, name_width, &description, term_width)
     }
 
     fn empty() -> Self {
