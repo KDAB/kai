@@ -85,21 +85,38 @@ pub fn run(
             .iter()
             .filter_map(|repo| repo.name.clone())
             .collect();
-        let repository_name: String = name.clone().unwrap_or_else(|| { 
-            input("Define repository name:")
-            .validate(move |name: &String| {
+        let repository_name: String = match name {
+            Some(name) => {
                 let name = name.trim();
                 if name.is_empty() {
-                    Err("Repository name cannot be empty".to_string())
-                } else if existing_names.iter().any(|existing| existing == name) {
-                    Err(format!("Repository name '{name}' is already used"))
-                } else {
-                    Ok(())
+                    println!("{}", Red.paint("Repository name cannot be empty."));
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "Repository name cannot be empty",
+                    ));
                 }
-            })
-            .interact()
-            .expect("Failed to read input")
-        });
+                if existing_names.iter().any(|existing| existing == name) {
+                    println!("{} {name}", Red.paint("Repository name is already used:"));
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        format!("Repository name '{name}' is already used"),
+                    ));
+                }
+                name.to_owned()
+            }
+            None => input("Define repository name:")
+                .validate(move |name: &String| {
+                    let name = name.trim();
+                    if name.is_empty() {
+                        Err("Repository name cannot be empty".to_string())
+                    } else if existing_names.iter().any(|existing| existing == name) {
+                        Err(format!("Repository name '{name}' is already used"))
+                    } else {
+                        Ok(())
+                    }
+                })
+                .interact()?,
+        };
         let repository_name = repository_name.trim().to_owned();
         let repo_name = repository_name.clone();
         let clone_path = if repo_type.owns_local_source_dir() {
