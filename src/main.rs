@@ -285,7 +285,7 @@ fn parse_commandline_and_process(
                 current_config.repositories(),
                 project_path,
                 global,
-                agent.clone(),
+                *agent,
                 *autoconfirm,
             ) == ExitCode::SUCCESS;
         }

@@ -90,8 +90,13 @@ pub enum Commands {
         long_about = "Update installed agents/skills/commands to the latest version."
     )]
     Update {
-        #[arg(long = "agent", help = "Specify the agent to update")]
-        agent: Option<String>,
+        #[arg(
+            long = "agent",
+            help = "Specify the agent to update",
+            value_enum,
+            ignore_case = true
+        )]
+        agent: Option<ToolType>,
         #[arg(long = "yes", short = 'y', help = "Automatically confirm the update.")]
         autoconfirm: bool,
     },

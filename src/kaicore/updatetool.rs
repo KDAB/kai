@@ -17,7 +17,7 @@ pub fn run(
     repositories: &[repo::Repo],
     project_path: &std::path::Path,
     global: bool,
-    agent: Option<String>,
+    agent: Option<tooltype::ToolType>,
     autoconfirm: bool,
 ) -> ExitCode {
     let existing_tools = utils::check_current_tool(project_path, global);
@@ -39,31 +39,21 @@ pub fn run(
             utils::join_info_tool_type(&existing_tools)
         ))
     );
-    let selected_tools = if let Some(agent_name) = &agent {
-        match agent_name.parse::<tooltype::ToolType>() {
-            Err(_) => {
-                println!(
-                    "{} {}",
-                    Red.paint("Invalid agent name provided for update:"),
-                    agent_name
-                );
-                return ExitCode::from(1);
-            }
-            Ok(tool) => {
-                if !existing_tools.contains(&tool) {
-                    println!(
-                        "{} {}",
-                        Red.paint(
-                            "The specified agent is not present in the existing deployments:"
-                        ),
-                        agent_name
-                    );
-                    return ExitCode::from(1);
-                }
-                println!("{} {}", Blue.paint("Updating specific agent:"), agent_name);
-                vec![tool]
-            }
+    let selected_tools = if let Some(tool_type) = agent {
+        if !existing_tools.contains(&tool_type) {
+            println!(
+                "{} {}",
+                Red.paint("The specified agent is not present in the existing deployments:"),
+                tool_type.as_str()
+            );
+            return ExitCode::from(1);
         }
+        println!(
+            "{} {}",
+            Blue.paint("Updating specific agent:"),
+            tool_type.as_str()
+        );
+        vec![tool_type]
     } else {
         let selected_tools = update_to_latest_tool(&existing_tools);
         if selected_tools.is_empty() {
