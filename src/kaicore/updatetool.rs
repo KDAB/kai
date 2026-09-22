@@ -66,7 +66,7 @@ pub fn run(
             }
         }
     } else {
-        selected_tools = update_to_latest_tool(existing_tools);
+        selected_tools = update_to_latest_tool(&existing_tools);
         if selected_tools.is_empty() {
             println!(
                 "{}",
@@ -124,7 +124,7 @@ pub fn run(
     }
 }
 
-fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltype::ToolType> {
+fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype::ToolType> {
     let mut selector = multiselect("Which deployment do you want to update:");
     let name_width = existing_tools
         .iter()
@@ -132,7 +132,7 @@ fn update_to_latest_tool(existing_tools: Vec<tooltype::ToolType>) -> Vec<tooltyp
         .max()
         .unwrap_or(0);
     let term_width = utils::term_width();
-    for tool in &existing_tools {
+    for tool in existing_tools {
         selector = selector.item(
             tool,
             utils::format_label(tool.as_str(), name_width, tool.description(), term_width),
