@@ -30,7 +30,16 @@ fn should_run_bootstrap(
     command: Option<&Commands>,
     current_config: &kaicore::config::KaiConfig,
 ) -> bool {
-    !is_source_add_command(command) && current_config.repositories().is_empty()
+    command.is_some() && !is_source_add_command(command) && current_config.repositories().is_empty()
+}
+
+/// Without a subcommand and without any source repository there is nothing to list,
+/// so the first run shows the help instead of asking for a repository.
+fn should_show_help(
+    command: Option<&Commands>,
+    current_config: &kaicore::config::KaiConfig,
+) -> bool {
+    command.is_none() && current_config.repositories().is_empty()
 }
 
 /// The deployment location when the command line already determines it: `--global`
@@ -65,6 +74,13 @@ fn main() -> ExitCode {
         return ExitCode::from(1);
     }
     let mut current_config = kaicore::config::KaiConfig::load(&config_path);
+    if should_show_help(args.command.as_ref(), &current_config) {
+        if let Err(e) = Cli::command().print_help() {
+            println!("{}", Red.paint(format!("Failed to print help: {e}")));
+            return ExitCode::from(1);
+        }
+        return ExitCode::SUCCESS;
+    }
     if should_run_bootstrap(args.command.as_ref(), &current_config) {
         println!(
             "{}",
@@ -437,7 +453,20 @@ mod tests {
     #[test]
     fn bootstrap_runs_for_other_commands_on_empty_config() {
         let config = KaiConfig::default();
-        assert!(should_run_bootstrap(None, &config));
+        assert!(should_run_bootstrap(Some(&Commands::Install {}), &config));
+    }
+
+    #[test]
+    fn help_replaces_bootstrap_without_subcommand_on_empty_config() {
+        let config = KaiConfig::default();
+        assert!(!should_run_bootstrap(None, &config));
+        assert!(should_show_help(None, &config));
+    }
+
+    #[test]
+    fn help_is_not_forced_when_a_subcommand_is_given() {
+        let config = KaiConfig::default();
+        assert!(!should_show_help(Some(&Commands::Install {}), &config));
     }
 
     #[test]
