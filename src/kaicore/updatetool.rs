@@ -144,20 +144,15 @@ fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype:
     }
     match selector.interact() {
         Ok(selected) => {
+            let selected: Vec<tooltype::ToolType> = selected.iter().map(|m| **m).collect();
             println!(
                 "{}",
                 Blue.paint(format!(
                     "tools selected: {}.",
-                    selected
-                        .iter()
-                        .fold(String::new(), |acc, s| if acc.is_empty() {
-                            s.as_str().to_string()
-                        } else {
-                            format!("{acc}, {}", s.as_str())
-                        })
+                    utils::join_info_tool_type(&selected)
                 ))
             );
-            selected.iter().map(|m| **m).collect()
+            selected
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
