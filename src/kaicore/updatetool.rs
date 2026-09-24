@@ -39,8 +39,7 @@ pub fn run(
             utils::join_info_tool_type(&existing_tools)
         ))
     );
-    let selected_tools: Vec<tooltype::ToolType>;
-    if let Some(agent_name) = &agent {
+    let selected_tools = if let Some(agent_name) = &agent {
         match agent_name.parse::<tooltype::ToolType>() {
             Err(_) => {
                 println!(
@@ -62,11 +61,11 @@ pub fn run(
                     return ExitCode::from(1);
                 }
                 println!("{} {}", Blue.paint("Updating specific agent:"), agent_name);
-                selected_tools = vec![tool];
+                vec![tool]
             }
         }
     } else {
-        selected_tools = update_to_latest_tool(&existing_tools);
+        let selected_tools = update_to_latest_tool(&existing_tools);
         if selected_tools.is_empty() {
             println!(
                 "{}",
@@ -74,7 +73,8 @@ pub fn run(
             );
             return ExitCode::from(1);
         }
-    }
+        selected_tools
+    };
     let context = update::Update {
         tool_type: selected_tools,
         project_path: project_path.to_path_buf(),
