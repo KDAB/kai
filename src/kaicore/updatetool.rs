@@ -93,6 +93,9 @@ pub fn run(
         files.update_files.iter().for_each(|f| {
             println!("{}", tool_path.join(f).display());
         });
+        if files.update_skills.is_empty() {
+            return;
+        }
         println!("\n");
 
         files.update_skills.iter().for_each(|skills| {
