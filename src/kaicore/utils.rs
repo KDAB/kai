@@ -207,11 +207,19 @@ fn is_in_deploy_directory(relative_path: &std::path::Path) -> bool {
 fn collect_files(path: &std::path::Path, deploy_only: bool) -> io::Result<Vec<std::path::PathBuf>> {
     let mut files = Vec::new();
     debug!("Reading files in directory: {}", path.display());
-    for entry in WalkDir::new(path)
-        .into_iter()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().is_file())
-    {
+    for entry in WalkDir::new(path) {
+        let entry = match entry {
+            Ok(entry) => entry,
+            // The root itself cannot be read (missing, permission denied...): report it.
+            Err(err) if err.depth() == 0 => return Err(err.into()),
+            Err(err) => {
+                debug!("Skipping unreadable entry: {err}");
+                continue;
+            }
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
         let Ok(relative_path) = entry.path().strip_prefix(path) else {
             debug!(
                 "Path {} is not below {}",
@@ -1132,6 +1140,13 @@ description: A review agent
                 PathBuf::from("skills/my-skill/SKILL.md"),
             ]
         );
+    }
+
+    #[test]
+    fn test_get_deploy_files_in_directory_fails_on_missing_directory() {
+        let temp = tempfile::tempdir().unwrap();
+
+        assert!(get_deploy_files_in_directory(&temp.path().join("missing")).is_err());
     }
 
     #[test]

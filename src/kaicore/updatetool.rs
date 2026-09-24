@@ -71,7 +71,15 @@ pub fn run(
         repositories: repositories.to_vec(),
     };
     let files_to_update = context.list_files_in_tool(global);
-    files_to_update.iter().for_each(|(tool, files)| {
+    if files_to_update.files.is_empty() {
+        println!(
+            "{}",
+            Red.paint("No deployment could be read. Update aborted.")
+        );
+        return ExitCode::from(1);
+    }
+
+    files_to_update.files.iter().for_each(|(tool, files)| {
         println!(
             "{} {}",
             Blue.paint("These files will be deployed:"),
@@ -110,7 +118,8 @@ pub fn run(
         println!("{}", Red.paint("Update cancelled by user."));
         return ExitCode::from(1);
     }
-    if context.update_tools(&files_to_update, global) {
+    let success = files_to_update.failed_tools.is_empty();
+    if context.update_tools(&files_to_update.files, global) && success {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)

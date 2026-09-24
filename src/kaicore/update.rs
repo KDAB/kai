@@ -32,13 +32,19 @@ pub struct Update {
     pub tool_type: Vec<tooltype::ToolType>,
 }
 
+#[derive(Debug, Default)]
+pub struct ToolFilesListing {
+    pub files: HashMap<tooltype::ToolType, UpdateContext>,
+    pub failed_tools: Vec<tooltype::ToolType>,
+}
+
 impl Update {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn list_files_in_tool(&self, global: bool) -> HashMap<tooltype::ToolType, UpdateContext> {
-        let mut all_files = HashMap::new();
+    pub fn list_files_in_tool(&self, global: bool) -> ToolFilesListing {
+        let mut listing = ToolFilesListing::default();
         self.tool_type.iter().for_each(|tool| {
             debug!("Listing files for tool: {}", tool.as_str());
 
@@ -71,7 +77,7 @@ impl Update {
                             }
                         }
                     }
-                    all_files.insert(
+                    listing.files.insert(
                         *tool,
                         UpdateContext {
                             update_files: file_to_be_updated_list,
@@ -86,10 +92,11 @@ impl Update {
                         tool_path.display(),
                         err
                     );
+                    listing.failed_tools.push(*tool);
                 }
             }
         });
-        all_files
+        listing
     }
 
     pub fn update_tools(
@@ -235,5 +242,37 @@ mod tests {
                 .exists()
         );
         assert!(!project_path.join(".claude/example").exists());
+    }
+
+    #[test]
+    fn list_files_in_tool_reports_unreadable_tool_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = Update {
+            project_path: temp.path().to_path_buf(),
+            tool_type: vec![ToolType::Claude],
+            repositories: Vec::new(),
+        };
+
+        let listing = update.list_files_in_tool(false);
+
+        assert!(listing.files.is_empty());
+        assert_eq!(listing.failed_tools, vec![ToolType::Claude]);
+    }
+
+    #[test]
+    fn list_files_in_tool_keeps_readable_tools_when_another_fails() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join(".claude")).unwrap();
+        let update = Update {
+            project_path: temp.path().to_path_buf(),
+            tool_type: vec![ToolType::Claude, ToolType::Gemini],
+            repositories: Vec::new(),
+        };
+
+        let listing = update.list_files_in_tool(false);
+
+        assert!(listing.files.contains_key(&ToolType::Claude));
+        assert!(!listing.files.contains_key(&ToolType::Gemini));
+        assert_eq!(listing.failed_tools, vec![ToolType::Gemini]);
     }
 }
