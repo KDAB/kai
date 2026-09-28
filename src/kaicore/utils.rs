@@ -757,6 +757,7 @@ pub fn format_label(name: &str, name_width: usize, description: &str, term_width
 ///
 /// A missing folder is not an error: a repository may hold only some of the
 /// item kinds. Entries that cannot be read or loaded are reported and skipped.
+/// The items are sorted by name, as `read_dir` returns them in no fixed order.
 pub fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
     let items_path = repository_path.join(T::deploy_type().path_str());
     let mut items = Vec::<T>::new();
@@ -790,6 +791,7 @@ pub fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
             println!("{} {err}", Red.paint("Impossible to read folder:"))
         }
     }
+    items.sort_by(|a, b| a.name().cmp(b.name()));
     items
 }
 
@@ -901,6 +903,22 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].name, "valid.toml");
         assert_eq!(items[0].description, "A valid command");
+    }
+
+    #[test]
+    fn test_load_items_sorts_by_name() {
+        use crate::kaicore::commands::Command;
+
+        let temp = tempfile::tempdir().unwrap();
+        let commands_path = temp.path().join(DeployType::Command.path_str());
+        fs::create_dir_all(&commands_path).unwrap();
+        for name in ["b.toml", "c.toml", "a.toml"] {
+            fs::write(commands_path.join(name), "description = \"d\"\n").unwrap();
+        }
+
+        let items: Vec<Command> = load_items(temp.path());
+        let names: Vec<&str> = items.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, ["a.toml", "b.toml", "c.toml"]);
     }
 
     #[test]
