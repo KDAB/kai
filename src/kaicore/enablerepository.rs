@@ -13,12 +13,16 @@ use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
 use std::path::PathBuf;
-use std::process::ExitCode;
 
-pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) -> ExitCode {
+pub fn run(
+    current_config: &config::KaiConfig,
+    config_path: &Option<PathBuf>,
+) -> std::io::Result<()> {
     if current_config.repositories().is_empty() {
         println!("{}", Red.paint("No repositories found. Nothing to enable."));
-        return ExitCode::from(1);
+        return Err(std::io::Error::other(
+            "No repositories found. Nothing to enable.",
+        ));
     }
     let mut selector = multiselect("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
@@ -71,6 +75,9 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
                     Red.paint("Failed to save config:"),
                     Red.paint(error.to_string())
                 );
+                return Err(std::io::Error::other(format!(
+                    "Failed to save config: {error}"
+                )));
             } else if selected.is_empty() {
                 println!("{}", Green.paint("All repositories disabled"));
             } else {
@@ -79,8 +86,10 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
-            return ExitCode::from(1);
+            return Err(std::io::Error::other(format!(
+                "Failed to read input: {error}"
+            )));
         }
     }
-    ExitCode::SUCCESS
+    Ok(())
 }

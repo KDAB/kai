@@ -294,8 +294,7 @@ fn parse_commandline_and_process(
                 return true;
             }
             kaicore::commandlineoptions::SourceSubCommands::Enable {} => {
-                return kaicore::enablerepository::run(current_config, config_path)
-                    == ExitCode::SUCCESS;
+                return kaicore::enablerepository::run(current_config, config_path).is_ok();
             }
             kaicore::commandlineoptions::SourceSubCommands::Update {} => {
                 return kaicore::updaterepositories::run(current_config) == ExitCode::SUCCESS;
@@ -331,7 +330,7 @@ fn check_existing_repository_enabled(
             "{}",
             Red.paint("No enabled source repositories found. Enable one now.")
         );
-        kaicore::enablerepository::run(current_config, config_path);
+        kaicore::enablerepository::run(current_config, config_path)?;
         // Reload config after enabling repository.
         let updated_config = kaicore::config::KaiConfig::load(config_path);
         enabled_repositories = updated_config
