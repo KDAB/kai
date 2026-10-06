@@ -51,7 +51,7 @@ impl Skills {
 
     pub fn load_skill(
         skill_path: &std::path::Path,
-        sub_folder_name: std::ffi::OsString,
+        sub_folder_name: &std::ffi::OsStr,
     ) -> std::io::Result<Skill> {
         let mut skill_md_path = skill_path.to_path_buf();
         skill_md_path.push(Skills::default_skill_file_name());
@@ -115,7 +115,7 @@ impl Loadable for Skill {
         name: std::ffi::OsString,
         _repository_path: &std::path::Path,
     ) -> std::io::Result<Self> {
-        Skills::load_skill(item_path, name)
+        Skills::load_skill(item_path, &name)
     }
 }
 
@@ -231,7 +231,7 @@ mod tests {
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());
-        let result = Skills::load_skill(skills_path.as_path(), "review-critical".into())
+        let result = Skills::load_skill(skills_path.as_path(), std::ffi::OsStr::new("review-critical"))
             .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");

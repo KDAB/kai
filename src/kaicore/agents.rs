@@ -177,7 +177,7 @@ impl Agent {
                 repository_path.display(),
                 skill_path.display()
             );
-            match Skills::load_skill(skill_path.as_path(), skill_name.into()) {
+            match Skills::load_skill(skill_path.as_path(), std::ffi::OsStr::new(skill_name)) {
                 Ok(skill) => skills.list_skills.push(skill),
                 Err(err) => println!(
                     "{} {skill_name} for agent {agent_name}: {:?}",
