@@ -8,7 +8,7 @@
 **
 ****************************************************************************/
 
-use crate::kaicore::tooltype::ToolType;
+use crate::{completions::completion::CompletionType, kaicore::tooltype::ToolType};
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
@@ -132,4 +132,16 @@ pub enum Commands {
     Tools {},
     #[command(arg_required_else_help = false, long_about = "Install tools.")]
     Install {},
+    #[command(
+        hide = true,
+        arg_required_else_help = true,
+        long_about = "Print the completion script for the given shell (bash, zsh, powershell)."
+    )]
+    Completions {
+        #[arg(
+            help = "Shell to generate the completion script for (bash, zsh, powershell).",
+            value_enum
+        )]
+        shell: CompletionType,
+    },
 }

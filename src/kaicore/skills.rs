@@ -212,8 +212,11 @@ mod tests {
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());
-        let result = Skills::load_skill(skills_path.as_path(), std::ffi::OsStr::new("review-critical"))
-            .expect("Failed to load skills");
+        let result = Skills::load_skill(
+            skills_path.as_path(),
+            std::ffi::OsStr::new("review-critical"),
+        )
+        .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");
         assert_eq!(result.skill_folder_path, skills_path);

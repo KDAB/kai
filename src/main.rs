@@ -60,9 +60,16 @@ fn main() -> ExitCode {
         .format_timestamp(None)
         .init();
     debug!("KAI application started");
-    kaicore::utils::show_banner();
     // Parse command line.
     let args = Cli::parse();
+
+    // The completion script is meant to be evaluated by the shell, so it
+    // must be printed alone (no banner, no config bootstrap).
+    if let Some(Commands::Completions { shell }) = &args.command {
+        kai::completions::completion::run(shell);
+        return ExitCode::SUCCESS;
+    }
+    kaicore::utils::show_banner();
 
     // Load default config file.
     let config_path = kaicore::config::KaiConfig::config_file_path();
@@ -294,6 +301,7 @@ fn parse_commandline_and_process(
             return true;
         }
         Some(kaicore::commandlineoptions::Commands::Settings {}) => { /*nothing */ }
+        Some(kaicore::commandlineoptions::Commands::Completions { .. }) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Tools {}) => { /*nothing */ }
         Some(kaicore::commandlineoptions::Commands::Source { sub_command }) => match sub_command {
             kaicore::commandlineoptions::SourceSubCommands::Add { url, name } => {

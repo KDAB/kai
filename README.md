@@ -35,6 +35,28 @@ cargo install --path .
 
 If kai is built manually in source, replace in each command `kai` with `cargo r --`
 
+### Shell completion
+
+kai prints its completion scripts with `kai completions <shell>`.
+
+Bash, add to `~/.bashrc`:
+
+```bash
+eval "$(kai completions bash)"
+```
+
+Zsh, add to `~/.zshrc`, after `compinit`:
+
+```zsh
+eval "$(kai completions zsh)"
+```
+
+PowerShell, add to your `$PROFILE` (run `echo $PROFILE` to find it):
+
+```powershell
+Invoke-Expression (&kai completions powershell | Out-String)
+```
+
 ## Setup kai
 
 ### External Repositories
