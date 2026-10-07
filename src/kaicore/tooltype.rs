@@ -9,8 +9,9 @@
 ****************************************************************************/
 use std::str::FromStr;
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Default)]
 pub enum ToolType {
+    #[default]
     Claude,
     Gemini,
     Copilot,

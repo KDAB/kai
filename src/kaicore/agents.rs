@@ -19,7 +19,7 @@ use log::debug;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Agents {
     pub list_agents: Vec<Agent>,
 }
@@ -49,17 +49,9 @@ impl Selectable for Agents {
         utils::select_items(repositories).map(|list_agents| Agents { list_agents })
     }
 }
-impl Default for Agents {
-    fn default() -> Self {
-        Agents::new()
-    }
-}
-
 impl Agents {
     pub fn new() -> Self {
-        Agents {
-            list_agents: Vec::new(),
-        }
+        Self::default()
     }
     fn copy_agent_skills(
         &self,
@@ -76,7 +68,7 @@ impl Agents {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Agent {
     pub name: String,
     pub description: String,
@@ -131,20 +123,9 @@ impl Loadable for Agent {
     }
 }
 
-impl Default for Agent {
-    fn default() -> Self {
-        Agent::new()
-    }
-}
-
 impl Agent {
     pub fn new() -> Self {
-        Agent {
-            name: String::default(),
-            description: String::default(),
-            path: std::path::PathBuf::new(),
-            skills: None,
-        }
+        Self::default()
     }
     pub fn load_agent(
         agent_path: &std::path::Path,

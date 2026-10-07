@@ -14,15 +14,9 @@ use log::debug;
 use serde::Deserialize;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 pub struct Skills {
     pub list_skills: Vec<Skill>,
-}
-
-impl Default for Skills {
-    fn default() -> Self {
-        Skills::new()
-    }
 }
 
 impl Deployable for Skills {
@@ -44,9 +38,7 @@ impl Skills {
     }
 
     pub fn new() -> Self {
-        Skills {
-            list_skills: Vec::<Skill>::default(),
-        }
+        Self::default()
     }
 
     pub fn load_skill(
@@ -77,7 +69,7 @@ impl Skills {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
 pub struct Skill {
     pub name: String,
     pub sub_folder_name: String,
@@ -119,20 +111,9 @@ impl Loadable for Skill {
     }
 }
 
-impl Default for Skill {
-    fn default() -> Self {
-        Skill::new()
-    }
-}
-
 impl Skill {
     pub fn new() -> Self {
-        Skill {
-            name: String::default(),
-            description: String::default(),
-            sub_folder_name: String::default(),
-            skill_folder_path: std::path::PathBuf::new(),
-        }
+        Self::default()
     }
 }
 

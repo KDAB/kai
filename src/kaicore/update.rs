@@ -25,26 +25,16 @@ pub struct UpdateContext {
     pub update_skills: Vec<Skills>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Update {
     pub repositories: Vec<repo::Repo>,
     pub project_path: std::path::PathBuf,
     pub tool_type: Vec<tooltype::ToolType>,
 }
 
-impl Default for Update {
-    fn default() -> Self {
-        Update::new()
-    }
-}
-
 impl Update {
     pub fn new() -> Self {
-        Update {
-            project_path: std::path::PathBuf::new(),
-            tool_type: Vec::new(),
-            repositories: Vec::new(),
-        }
+        Self::default()
     }
 
     pub fn list_files_in_tool(&self, global: bool) -> HashMap<tooltype::ToolType, UpdateContext> {

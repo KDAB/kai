@@ -15,15 +15,9 @@ use crate::kaicore::utils;
 use log::debug;
 use std::fs;
 use toml::Table;
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Commands {
     pub list_commands: Vec<Command>,
-}
-
-impl Default for Commands {
-    fn default() -> Self {
-        Commands::new()
-    }
 }
 
 impl Selectable for Commands {
@@ -45,9 +39,7 @@ impl Deployable for Commands {
 }
 impl Commands {
     pub fn new() -> Self {
-        Commands {
-            list_commands: Vec::<Command>::default(),
-        }
+        Self::default()
     }
     fn load_toml_command(
         command_path: &std::path::Path,
@@ -82,7 +74,7 @@ impl Commands {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Command {
     pub name: String,
     pub description: String,
@@ -123,19 +115,9 @@ impl Loadable for Command {
     }
 }
 
-impl Default for Command {
-    fn default() -> Self {
-        Command::new()
-    }
-}
-
 impl Command {
     pub fn new() -> Self {
-        Command {
-            name: String::default(),
-            description: String::default(),
-            path: std::path::PathBuf::new(),
-        }
+        Self::default()
     }
 }
 

@@ -15,26 +15,16 @@ use std::process::ExitCode;
 
 use crate::kaicore::tooltype;
 use crate::kaicore::utils;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Context {
     pub project_path: std::path::PathBuf,
     pub from_type: tooltype::ToolType,
     pub to_type: tooltype::ToolType,
 }
 
-impl Default for Context {
-    fn default() -> Self {
-        Context::new()
-    }
-}
-
 impl Context {
     pub fn new() -> Self {
-        Context {
-            from_type: tooltype::ToolType::Claude,
-            to_type: tooltype::ToolType::Claude,
-            project_path: std::path::PathBuf::default(),
-        }
+        Self::default()
     }
     pub fn convert_to_tool(&self, global: bool) -> ExitCode {
         let mut dest_file = std::path::PathBuf::from(&self.project_path);

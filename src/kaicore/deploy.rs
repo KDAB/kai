@@ -18,17 +18,11 @@ use crate::kaicore::utils;
 use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
 use ansi_term::Colour::{Red, Yellow};
 use log::debug;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Items {
     pub agents: Option<Agents>,
     pub commands: Option<Commands>,
     pub skills: Option<Skills>,
-}
-
-impl Default for Items {
-    fn default() -> Self {
-        Items::new()
-    }
 }
 
 impl fmt::Display for Items {
@@ -78,37 +72,23 @@ impl fmt::Display for Items {
 
 impl Items {
     pub fn new() -> Self {
-        Items {
-            agents: None,
-            commands: None,
-            skills: None,
-        }
+        Self::default()
     }
     pub fn is_empty(&self) -> bool {
         self.agents.is_none() && self.commands.is_none() && self.skills.is_none()
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Context {
     pub project_path: std::path::PathBuf,
     pub element_selected: Items,
     pub tool_type: ToolType,
 }
 
-impl Default for Context {
-    fn default() -> Self {
-        Context::new()
-    }
-}
-
 impl Context {
     pub fn new() -> Self {
-        Context {
-            element_selected: Items::default(),
-            tool_type: ToolType::Claude,
-            project_path: std::path::PathBuf::default(),
-        }
+        Self::default()
     }
     fn is_valid(&self) -> bool {
         !self.project_path.as_os_str().is_empty()
