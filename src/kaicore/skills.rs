@@ -11,10 +11,10 @@ use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, Sele
 use crate::kaicore::{deploytype::DeployType, repo, utils};
 use ansi_term::Colour::Red;
 use log::debug;
-use serde::Deserialize;
 use std::fs;
 use yaml_front_matter::YamlFrontMatter;
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Skills {
     pub list_skills: Vec<Skill>,
 }
@@ -69,7 +69,7 @@ impl Skills {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Skill {
     pub name: String,
     pub sub_folder_name: String,
