@@ -22,11 +22,12 @@ pub fn run(
     url: &str,
     name: &Option<String>,
 ) -> std::io::Result<()> {
-    let mut url = url.to_owned();
-    if url.trim().is_empty() {
+    let mut url = url.trim().to_owned();
+    if url.is_empty() {
         let repository_url: String = input("Define repository URL:")
             .interact()
             .expect("Failed to read input");
+        let repository_url = repository_url.trim();
         if repository_url.is_empty() {
             println!(
                 "{}",
@@ -37,7 +38,7 @@ pub fn run(
                 "No URL provided",
             ));
         }
-        url = repository_url;
+        url = repository_url.to_owned();
     }
     println!("{} {url}", Green.paint("Adding repository:"));
     let mut list_repositories = current_config.repositories().to_vec();
