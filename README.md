@@ -37,25 +37,48 @@ If kai is built manually in source, replace in each command `kai` with `cargo r 
 
 ### Shell completion
 
-kai prints its completion scripts with `kai completions <shell>`.
+kai provides shell completions for bash, zsh and PowerShell: pressing <kbd>Tab</kbd> completes
+the subcommands (`convert`, `source`, `install`, …), their options, and the tool names
+(`claude`, `gemini`, `copilot`, `opencode`, `codex`) expected by `--from`, `--to` and `--agent`.
 
-Bash, add to `~/.bashrc`:
+`kai completions <shell>` prints the completion script on the standard output. The script is not
+installed anywhere: your shell evaluates it at startup, so it is always in sync with the installed
+kai. `kai` must therefore be in your `PATH` (see `cargo install` above).
+
+#### Bash
+
+Add to `~/.bashrc`:
 
 ```bash
 eval "$(kai completions bash)"
 ```
 
-Zsh, add to `~/.zshrc`, after `compinit`:
+Then open a new terminal, or reload the file in the current one with `source ~/.bashrc`.
+
+Bash never completes through an alias: an alias for `kai` gets completion only if you register it
+too, after the `eval` line, e.g. `complete -F _kai k` for `alias k=kai`.
+
+#### Zsh
+
+Add to `~/.zshrc`, after `compinit`:
 
 ```zsh
 eval "$(kai completions zsh)"
 ```
 
-PowerShell, add to your `$PROFILE` (run `echo $PROFILE` to find it):
+Then open a new terminal, or run `source ~/.zshrc`. If your `~/.zshrc` does not call `compinit`
+yet (frameworks such as Oh My Zsh already do), add `autoload -Uz compinit && compinit` before
+the `eval` line.
+
+#### PowerShell
+
+Add to your PowerShell profile (`$PROFILE`):
 
 ```powershell
 Invoke-Expression (&kai completions powershell | Out-String)
 ```
+
+To find your profile path, run `echo $PROFILE` in PowerShell.
 
 ## Setup kai
 
