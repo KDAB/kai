@@ -18,6 +18,7 @@ Register-ArgumentCompleter -Native -CommandName kai, kai.exe -ScriptBlock {
         'change-repositories-folder' = 'Change the folder for repositories'
         'tools'                      = 'List all tools'
         'install'                    = 'Install tools'
+        'catalog'                    = 'Use catalog'
         'help'                       = 'Print help for the given subcommand'
     }
     $sourceCommands = [ordered]@{

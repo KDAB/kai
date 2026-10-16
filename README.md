@@ -290,6 +290,29 @@ You can add local repository
 kai source add --local <url>
 ```
 
+## Add repository from a catalog
+
+```
+kai catalog
+```
+This command lists the repositories from the catalog shipped with kai, asks you to select one and adds it like `kai source add`.
+
+To use your own catalog instead:
+
+```
+kai catalog <path/to/catalog.json>
+```
+
+A catalog is a JSON array of repositories, each with a `name` and a `url`:
+
+```json
+[
+  { "name": "agent-skills", "url": "https://github.com/TheQtCompanyRnD/agent-skills" }
+]
+```
+
+The builtin catalog is `data/catalogs.json`; it is embedded in the binary at build time.
+
 ## Remove repositories
 
 ```

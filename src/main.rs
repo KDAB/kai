@@ -16,7 +16,7 @@ use kai::kaicore::config::KaiConfig;
 use kai::kaicore::installtool::{self, InstallOptions};
 use kai::kaicore::utils::{self, InstallType};
 use kai::kaicore::{
-    addrepository, changerepositoriesfolder, converttool, enablerepository, prompt,
+    addrepository, catalog, changerepositoriesfolder, converttool, enablerepository, prompt,
     removerepositories, removetool, settings, tools, updaterepositories, updatetool,
 };
 use log::debug;
@@ -377,6 +377,9 @@ fn parse_commandline_and_process(
                 eprintln!("{} {error}", Red.paint("Installation failed:"));
                 return false;
             }
+        }
+        Some(Commands::Catalog { custom_catalog }) => {
+            return catalog::run(current_config, config_path, custom_catalog).is_ok();
         }
         None => {
             utils::list_repositories(current_config.repositories());

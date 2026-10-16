@@ -17,7 +17,7 @@ _kai()
         cword=$COMP_CWORD
     fi
 
-    local commands="convert update remove list source settings change-repositories-folder tools install help"
+    local commands="convert update remove list source settings change-repositories-folder tools install catalog help"
     local source_commands="add remove list enable update help"
     local tools="claude gemini copilot opencode codex"
 

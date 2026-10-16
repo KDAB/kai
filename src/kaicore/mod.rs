@@ -10,6 +10,7 @@
 
 pub mod addrepository;
 pub mod agents;
+pub mod catalog;
 pub mod changerepositoriesfolder;
 pub mod commandlineoptions;
 pub mod commands;

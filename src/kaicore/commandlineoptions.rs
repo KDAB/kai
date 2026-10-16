@@ -149,6 +149,8 @@ pub enum Commands {
         )]
         shell: CompletionType,
     },
+    #[command(long_about = "Use catalog.")]
+    Catalog { custom_catalog: Option<String> },
 }
 
 #[cfg(test)]

@@ -29,6 +29,7 @@ _kai_commands() {
         'change-repositories-folder:Change the folder for repositories'
         'tools:List all tools'
         'install:Install tools'
+        'catalog:Use catalog'
         'help:Print help for the given subcommand'
     )
     _describe -t commands 'kai command' commands
