@@ -1,0 +1,105 @@
+/****************************************************************************
+ **
+ ** This file is part of the KAI project.
+ **
+ ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+ **
+ ** SPDX-License-Identifier: MIT
+ **
+ ****************************************************************************/
+
+//! Manual test bench for the ratatui prompts, in a real terminal.
+//!
+//! Run with `cargo run --example prompt_demo -- [prompt]`. Each prompt prints a line
+//! before and after itself, to check that the scrollback stays clean.
+
+use std::io;
+use std::process::ExitCode;
+
+use kai::kaicore::prompt::{Outcome, Prompt, run, theme};
+use ratatui::Frame;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::layout::Position;
+use ratatui::text::{Line, Span, Text};
+
+// Placeholder until prompt::text::Input exists.
+/// Collects typed characters; Enter submits them.
+#[derive(Default)]
+struct Echo {
+    typed: String,
+}
+
+impl Prompt for Echo {
+    type Output = String;
+
+    fn height(&self) -> u16 {
+        3
+    }
+
+    fn handle_key(&mut self, key: KeyEvent) -> Outcome<String> {
+        match key.code {
+            KeyCode::Enter => Outcome::Submit(self.typed.clone()),
+            KeyCode::Backspace => {
+                self.typed.pop();
+                Outcome::Continue
+            }
+            KeyCode::Char(c) => {
+                self.typed.push(c);
+                Outcome::Continue
+            }
+            _ => Outcome::Continue,
+        }
+    }
+
+    fn render(&self, frame: &mut Frame) {
+        let area = frame.area();
+        let text = Text::from(vec![
+            Line::styled("Type something:", theme::TITLE),
+            Line::from(format!("> {}", self.typed)),
+            Line::styled("enter submit · esc/ctrl-c cancel", theme::INFO),
+        ]);
+        frame.render_widget(text, area);
+        // Show the real cursor at the end of the typed text.
+        let column = 2 + self.typed.chars().count() as u16;
+        frame.set_cursor_position(Position::new(area.x + column, area.y + 1));
+    }
+
+    fn summary(&self, answer: Option<&String>) -> Line<'static> {
+        match answer {
+            Some(answer) => Line::from(vec![
+                Span::styled("✓ Type something: ", theme::SUCCESS),
+                Span::raw(answer.clone()),
+            ]),
+            None => Line::styled("✗ Type something", theme::CANCELLED),
+        }
+    }
+}
+
+fn report<T: std::fmt::Debug>(result: io::Result<T>) -> ExitCode {
+    match result {
+        Ok(answer) => {
+            println!("answer: {answer:?}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            println!("error: {error} ({:?})", error.kind());
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let prompt = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "echo".to_string());
+    println!("before the prompt");
+    let code = match prompt.as_str() {
+        "echo" => report(run(Echo::default())),
+        other => {
+            println!("unknown prompt '{other}'; available: echo");
+            ExitCode::FAILURE
+        }
+    };
+    println!("after the prompt");
+    code
+}
