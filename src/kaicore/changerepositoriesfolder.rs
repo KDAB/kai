@@ -7,15 +7,14 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
-use crate::kaicore::{config, utils};
-use ansi_term::Colour::{Blue, Red};
-use cliclack::confirm;
+use crate::kaicore::{config, prompt::confirm::Confirm, utils};
+use ansi_term::Colour::Red;
 use std::process::ExitCode;
 pub fn run(
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
 ) -> ExitCode {
-    let should_continue = confirm(Blue.paint("Do you want change the repository folder?"))
+    let should_continue = Confirm::new("Do you want change the repository folder?")
         .interact()
         .unwrap_or(false);
     if !should_continue {

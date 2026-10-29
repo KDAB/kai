@@ -7,11 +7,9 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use crate::kaicore::config;
-use crate::kaicore::repo as repository;
-use crate::kaicore::repo::Repo;
+use crate::kaicore::{config, prompt::confirm::Confirm, repo as repository, repo::Repo};
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::{confirm, multiselect};
+use cliclack::multiselect;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -35,22 +33,21 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
     }
     let mut selector = multiselect("Which repositories do you want to remove:");
 
-    let should_remove_source =
-        match confirm(Blue.paint("Do you want to remove sources?")).interact() {
-            Ok(value) => value,
-            Err(err) if err.kind() == ErrorKind::Interrupted => {
-                cliclack::outro_cancel(Red.paint("Aborted.")).unwrap_or_default();
-                return ExitCode::from(1);
-            }
-            Err(err) => {
-                println!(
-                    "{} {}",
-                    Red.paint("Prompt failed:"),
-                    Red.paint(err.to_string())
-                );
-                return ExitCode::from(1);
-            }
-        };
+    let should_remove_source = match Confirm::new("Do you want to remove sources?").interact() {
+        Ok(value) => value,
+        Err(err) if err.kind() == ErrorKind::Interrupted => {
+            println!("{}", Red.paint("Aborted."));
+            return ExitCode::from(1);
+        }
+        Err(err) => {
+            println!(
+                "{} {}",
+                Red.paint("Prompt failed:"),
+                Red.paint(err.to_string())
+            );
+            return ExitCode::from(1);
+        }
+    };
 
     for repo in current_config.repositories() {
         selector = selector.item(

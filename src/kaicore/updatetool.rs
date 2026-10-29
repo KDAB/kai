@@ -10,9 +10,10 @@
 
 use std::process::ExitCode;
 
-use crate::kaicore::{repo, tooltype, update, utils};
+use crate::kaicore::{prompt::confirm::Confirm, repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::{confirm, multiselect};
+use cliclack::multiselect;
+
 pub fn run(
     repositories: &[repo::Repo],
     project_path: &std::path::Path,
@@ -110,7 +111,7 @@ pub fn run(
     let should_continue = if autoconfirm {
         true
     } else {
-        confirm(Blue.paint("Do you want to continue?"))
+        Confirm::new("Do you want to continue?")
             .interact()
             .unwrap_or(false)
     };

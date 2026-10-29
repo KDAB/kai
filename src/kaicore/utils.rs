@@ -8,7 +8,6 @@
  **
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::confirm;
 use cliclack::multiselect;
 use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
@@ -26,6 +25,7 @@ use yaml_front_matter::YamlFrontMatter;
 use crate::kaicore::{
     config,
     deploytype::DeployType,
+    prompt::confirm::Confirm,
     repo::{self, Repo},
     tooltype,
     traits::{Displayable, Loadable, SelectableItem},
@@ -574,7 +574,7 @@ pub fn ensure_folder_exists(folder_path: &std::path::Path) -> std::io::Result<()
     if folder_path.exists() {
         return Ok(());
     }
-    let should_create = confirm(format!(
+    let should_create = Confirm::new(format!(
         "{} does not exist. Do you want to create it?",
         folder_path.display()
     ))

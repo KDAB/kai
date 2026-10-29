@@ -9,10 +9,12 @@
  ****************************************************************************/
 
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::{confirm, multiselect};
+use cliclack::multiselect;
 use std::process::ExitCode;
 
-use crate::kaicore::{deploytype::DeployType, utils};
+use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::prompt::confirm::Confirm;
+use crate::kaicore::utils;
 
 /// Directories kai deploys into under a tool root. `instructions/` is not one of them:
 /// instructions are merged into the tool's instruction file, and `.github/instructions/`
@@ -50,7 +52,7 @@ pub fn run(project_path: &std::path::Path, global: bool) -> ExitCode {
         utils::join_info_tool_type(&existing_tools)
     );
     utils::list_installed_deployments(project_path, global);
-    let should_continue = confirm(Blue.paint("Do you want removing these tools?"))
+    let should_continue = Confirm::new("Do you want removing these tools?")
         .interact()
         .unwrap_or(false);
     if !should_continue {

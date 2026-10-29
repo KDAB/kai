@@ -16,6 +16,7 @@
 use std::io;
 use std::process::ExitCode;
 
+use kai::kaicore::prompt::confirm::Confirm;
 use kai::kaicore::prompt::{Outcome, Prompt, run, theme};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -95,8 +96,14 @@ fn main() -> ExitCode {
     println!("before the prompt");
     let code = match prompt.as_str() {
         "echo" => report(run(Echo::default())),
+        "confirm" => report(run(Confirm::new("Do you want to continue?"))),
+        // Wider than most terminals, to check that the question and the summary wrap.
+        "confirm-long" => report(run(Confirm::new(format!(
+            "{} does not exist. Do you want to create it?",
+            "/home/user/projects/some-company/a-rather-long-project-name/with/many/nested/folders/.claude/agents"
+        )))),
         other => {
-            println!("unknown prompt '{other}'; available: echo");
+            println!("unknown prompt '{other}'; available: echo, confirm, confirm-long");
             ExitCode::FAILURE
         }
     };
