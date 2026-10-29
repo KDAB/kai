@@ -32,7 +32,7 @@ struct Echo {
 impl Prompt for Echo {
     type Output = String;
 
-    fn height(&self) -> u16 {
+    fn height(&self, _: u16) -> u16 {
         3
     }
 

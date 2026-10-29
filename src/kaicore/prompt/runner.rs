@@ -18,6 +18,7 @@ use std::io;
 
 use super::session::Session;
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum Outcome<T> {
     Continue,
     Submit(T),
@@ -31,8 +32,8 @@ pub enum Outcome<T> {
 pub trait Prompt {
     type Output;
 
-    /// Lines the prompt needs; the viewport is limited to the terminal height.
-    fn height(&self) -> u16;
+    /// Lines the prompt needs for the available width at `width`; the viewport is limited to the terminal height.
+    fn height(&self, width: u16) -> u16;
 
     /// Esc and Ctrl-C never reach this: they always cancel.
     fn handle_key(&mut self, key: KeyEvent) -> Outcome<Self::Output>;
@@ -83,7 +84,7 @@ where
 
 /// Ask `prompt` in an inline viewport. Cancelling (Esc, Ctrl-C) returns `ErrorKind::Interrupted`.
 pub fn run<P: Prompt>(mut prompt: P) -> io::Result<P::Output> {
-    let mut session = Session::open(prompt.height())?;
+    let mut session = Session::open(|columns| prompt.height(columns))?;
     let events = std::iter::from_fn(|| Some(event::read()));
     let result = drive(session.terminal(), &mut prompt, events);
 
@@ -124,7 +125,7 @@ mod tests {
     impl Prompt for ScriptedPrompt {
         type Output = String;
 
-        fn height(&self) -> u16 {
+        fn height(&self, _: u16) -> u16 {
             1
         }
 

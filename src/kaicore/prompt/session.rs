@@ -13,7 +13,7 @@ use std::io::{self, IsTerminal, Stdout};
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::crossterm::terminal;
 use ratatui::text::Line;
-use ratatui::widgets::Widget;
+use ratatui::widgets::{Paragraph, Widget, Wrap};
 use ratatui::{Terminal, TerminalOptions, Viewport};
 
 /// Raw mode plus an inline viewport, restored when dropped.
@@ -22,7 +22,10 @@ pub(super) struct Session {
 }
 
 impl Session {
-    pub(super) fn open(wanted_height: u16) -> io::Result<Self> {
+    pub(super) fn open<F>(wanted_height: F) -> io::Result<Self>
+    where
+        F: Fn(u16) -> u16,
+    {
         if !io::stdout().is_terminal() {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
@@ -30,10 +33,10 @@ impl Session {
             ));
         }
         // Read the size before raw mode, so a failure here leaves the terminal untouched.
-        let (_, rows) = terminal::size()?;
+        let (columns, rows) = terminal::size()?;
         terminal::enable_raw_mode()?;
         let options = TerminalOptions {
-            viewport: Viewport::Inline(viewport_height(wanted_height, rows)),
+            viewport: Viewport::Inline(viewport_height(wanted_height(columns), rows)),
         };
         match Terminal::with_options(CrosstermBackend::new(io::stdout()), options) {
             Ok(terminal) => Ok(Self { terminal }),
@@ -51,7 +54,8 @@ impl Session {
 
     /// Leave `summary` in the scrollback and an empty line where the viewport was.
     pub(super) fn finish(mut self, summary: Line<'static>) -> io::Result<()> {
-        finish_terminal(&mut self.terminal, summary)
+        let p = Paragraph::new(summary).wrap(Wrap { trim: false });
+        finish_terminal(&mut self.terminal, p)
     }
 }
 
@@ -76,12 +80,18 @@ pub(super) fn viewport_height(wanted: u16, terminal_rows: u16) -> u16 {
 /// top-left corner, where the next `println!` must start.
 pub(super) fn finish_terminal<B: Backend>(
     terminal: &mut Terminal<B>,
-    summary: Line<'static>,
+    summary: Paragraph<'static>,
 ) -> Result<(), B::Error> {
-    terminal.insert_before(1, |buffer| {
+    terminal.autoresize()?;
+
+    let width = terminal.get_frame().area().width.max(1);
+    let lines = u16::try_from(summary.line_count(width).max(1)).unwrap_or(u16::MAX);
+
+    terminal.insert_before(lines, |buffer| {
         let area = buffer.area;
         summary.render(area, buffer);
     })?;
+
     // clear() puts the cursor back where it was, so move it explicitly afterwards.
     terminal.clear()?;
     let area = terminal.get_frame().area();
@@ -124,7 +134,7 @@ mod tests {
             .draw(|frame| frame.render_widget(Paragraph::new("XXXX\nXXXX"), frame.area()))
             .unwrap();
 
-        finish_terminal(&mut terminal, Line::from("done")).unwrap();
+        finish_terminal(&mut terminal, Paragraph::new("done")).unwrap();
 
         terminal.backend().assert_buffer_lines([
             "done        ",
