@@ -11,7 +11,9 @@
 //! Interactive prompts drawn with ratatui in an inline viewport.
 
 pub mod confirm;
+mod list;
 pub mod runner;
+pub mod select;
 mod session;
 pub mod theme;
 

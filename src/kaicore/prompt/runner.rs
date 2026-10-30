@@ -38,7 +38,7 @@ pub trait Prompt {
     /// Esc and Ctrl-C never reach this: they always cancel.
     fn handle_key(&mut self, key: KeyEvent) -> Outcome<Self::Output>;
 
-    fn render(&self, frame: &mut Frame);
+    fn render(&mut self, frame: &mut Frame);
 
     /// Line left in the scrollback once the prompt is gone; `answer` is `None` when cancelled.
     fn summary(&self, answer: Option<&Self::Output>) -> Line<'static>;
@@ -141,7 +141,7 @@ mod tests {
             }
         }
 
-        fn render(&self, frame: &mut Frame) {
+        fn render(&mut self, frame: &mut Frame) {
             frame.render_widget(Line::from(format!("> {}", self.typed)), frame.area());
         }
 

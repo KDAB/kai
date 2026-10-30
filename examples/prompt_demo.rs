@@ -17,6 +17,7 @@ use std::io;
 use std::process::ExitCode;
 
 use kai::kaicore::prompt::confirm::Confirm;
+use kai::kaicore::prompt::select::Select;
 use kai::kaicore::prompt::{Outcome, Prompt, run, theme};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -52,7 +53,7 @@ impl Prompt for Echo {
         }
     }
 
-    fn render(&self, frame: &mut Frame) {
+    fn render(&mut self, frame: &mut Frame) {
         let area = frame.area();
         let text = Text::from(vec![
             Line::styled("Type something:", theme::TITLE),
@@ -89,6 +90,26 @@ fn report<T: std::fmt::Debug>(result: io::Result<T>) -> ExitCode {
     }
 }
 
+fn select_tool() -> Select<&'static str> {
+    Select::new("Pick a tool type:")
+        .item("claude", "Claude Code", "agents, skills and commands")
+        .item("copilot", "GitHub Copilot", "agents only")
+        .item("cursor", "Cursor", "rules")
+}
+
+/// More items than a small terminal shows, to check scrolling and PageUp/PageDown.
+fn select_long() -> Select<usize> {
+    let mut select = Select::new("Pick a skill:");
+    for index in 1..=40 {
+        select = select.item(
+            index,
+            format!("skill-{index:02}"),
+            format!("description of skill {index}"),
+        );
+    }
+    select
+}
+
 fn main() -> ExitCode {
     let prompt = std::env::args()
         .nth(1)
@@ -102,8 +123,12 @@ fn main() -> ExitCode {
             "{} does not exist. Do you want to create it?",
             "/home/user/projects/some-company/a-rather-long-project-name/with/many/nested/folders/.claude/agents"
         )))),
+        "select" => report(run(select_tool())),
+        "select-long" => report(run(select_long())),
         other => {
-            println!("unknown prompt '{other}'; available: echo, confirm, confirm-long");
+            println!(
+                "unknown prompt '{other}'; available: echo, confirm, confirm-long, select, select-long"
+            );
             ExitCode::FAILURE
         }
     };

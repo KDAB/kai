@@ -9,7 +9,6 @@
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
 use cliclack::multiselect;
-use cliclack::select;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
 use serde::{Deserialize, Serialize};
@@ -26,6 +25,7 @@ use crate::kaicore::{
     config,
     deploytype::DeployType,
     prompt::confirm::Confirm,
+    prompt::select::Select,
     repo::{self, Repo},
     tooltype,
     traits::{Displayable, Loadable, SelectableItem},
@@ -436,10 +436,11 @@ pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<t
 }
 
 pub fn select_tool(
+    title: &str,
     existing_tools: Option<Vec<tooltype::ToolType>>,
     list_tools: Option<Vec<tooltype::ToolType>>,
 ) -> anyhow::Result<tooltype::ToolType> {
-    let mut selector = select("Pick a deployment type:");
+    let mut selector = Select::new(title);
     let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
     for tool in current_list_tools {
         if existing_tools
@@ -460,14 +461,7 @@ pub fn select_tool(
         selector = selector.item(tool, tool.description(), hint);
     }
     match selector.interact() {
-        Ok(selected) => {
-            println!(
-                "{} {}",
-                Blue.paint("✓ deployment selected:"),
-                selected.as_str()
-            );
-            Ok(selected)
-        }
+        Ok(selected) => Ok(selected),
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
             Err(anyhow::anyhow!("Failed to read input: {}", error))
@@ -607,7 +601,7 @@ pub enum InstallType {
 }
 
 pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
-    select(Blue.paint("Local or global in your HOME folder?"))
+    Select::new("Local or global in your HOME folder?")
         .item(InstallType::Local, "Local (project)", "Project folder")
         .item(InstallType::Global, "Global (HOME)", "HOME folder")
         .interact()

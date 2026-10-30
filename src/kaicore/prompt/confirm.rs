@@ -68,7 +68,7 @@ impl Prompt for Confirm {
         }
     }
 
-    fn render(&self, frame: &mut Frame) {
+    fn render(&mut self, frame: &mut Frame) {
         let [title, options, help] = Layout::vertical([
             Constraint::Fill(1),
             Constraint::Length(1),
