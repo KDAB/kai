@@ -8,12 +8,12 @@
  **
  ****************************************************************************/
 
+use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::traits::{Displayable, Selectable};
 use crate::kaicore::{
     agents, commands, deploy, deploytype, instructions, repo, skills, tooltype::ToolType, utils,
 };
 use ansi_term::Colour::{Blue, Green};
-use cliclack::multiselect;
 use std::io::IsTerminal;
 use std::path::Path;
 
@@ -61,7 +61,7 @@ fn run_interactive(
         "Specify elements and --tool for unattended installation."
     );
     // We can select deploy type.
-    let mut selector = multiselect("Which type of element do you want to deploy:");
+    let mut selector = MultiSelect::new("Which type of element do you want to deploy:");
     for deploy_type in deploytype::DeployType::all() {
         selector = selector.item(*deploy_type, deploy_type.description(), "");
     }

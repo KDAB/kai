@@ -18,18 +18,8 @@ use ratatui::widgets::{List, Paragraph, Wrap};
 
 use crate::kaicore::prompt::Prompt;
 
-use super::list::ListCursor;
+use super::list::{Item, ListCursor};
 use super::{Outcome, run, theme};
-
-#[derive(Clone)]
-struct Item<T>
-where
-    T: Clone,
-{
-    data: T,
-    title: String,
-    info: String,
-}
 
 pub struct Select<T>
 where
@@ -76,24 +66,13 @@ where
     }
 
     pub fn display(&self, index: usize) -> Line<'_> {
-        let item = self.items.get(index);
-        if item.is_none() {
-            return Line::raw("<empty>");
+        match self.items.get(index) {
+            None => Line::raw("<empty>"),
+            Some(item) => {
+                let current = self.cursor.current_index() == index;
+                item.display(current, if current { "●" } else { "○" })
+            }
         }
-
-        let item = item.unwrap();
-
-        // Only the item under the cursor shows its hint, as cliclack does.
-        if self.cursor.current_index() != index {
-            return Line::raw(format!("○ {}", item.title));
-        }
-
-        let mut spans = vec![Span::styled(format!("● {}", item.title), theme::SELECTION)];
-        if !item.info.is_empty() {
-            spans.push(Span::raw("  "));
-            spans.push(Span::styled(format!("({})", item.info), theme::INFO));
-        }
-        Line::from(spans)
     }
 
     fn help(&self) -> String {
@@ -116,30 +95,6 @@ where
             ));
         }
         run(self)
-    }
-
-    pub fn move_next(&mut self) {
-        self.cursor.next();
-    }
-
-    pub fn move_previous(&mut self) {
-        self.cursor.previous();
-    }
-
-    pub fn move_begin(&mut self) {
-        self.cursor.begin();
-    }
-
-    pub fn move_end(&mut self) {
-        self.cursor.end();
-    }
-
-    pub fn move_previous_page(&mut self) {
-        self.cursor.previous_page();
-    }
-
-    pub fn move_next_page(&mut self) {
-        self.cursor.next_page();
     }
 
     fn render_list(&mut self, frame: &mut Frame, area: Rect) {
@@ -189,20 +144,15 @@ where
     }
 
     fn handle_key(&mut self, key: KeyEvent) -> Outcome<Self::Output> {
-        match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.move_previous(),
-            KeyCode::Down | KeyCode::Char('j') => self.move_next(),
-            KeyCode::Home => self.move_begin(),
-            KeyCode::End => self.move_end(),
-            KeyCode::PageUp => self.move_previous_page(),
-            KeyCode::PageDown => self.move_next_page(),
-            KeyCode::Enter => {
-                if let Some(value) = self.current_item() {
-                    return Outcome::Submit(value.data.clone());
-                }
-            }
-            _ => {}
-        };
+        if self.cursor.handle_key(key.code) {
+            return Outcome::Continue;
+        }
+
+        if key.code == KeyCode::Enter
+            && let Some(value) = self.current_item()
+        {
+            return Outcome::Submit(value.data.clone());
+        }
         Outcome::Continue
     }
 
@@ -441,9 +391,9 @@ mod tests {
             rows,
             [
                 "Pick a tool",
-                "● Claude  (agents)",
-                "○ Copilot",
-                "○ Cursor",
+                " ● Claude  (agents)",
+                " ○ Copilot",
+                " ○ Cursor",
                 "",
                 "↑/↓ move · enter select · esc cancel",
             ]
@@ -455,7 +405,7 @@ mod tests {
         let mut select = tools();
         press(&mut select, KeyCode::Down);
         let rows = rendered(&mut select, 40, 6);
-        assert_eq!(rows[1..4], ["○ Claude", "● Copilot  (chat)", "○ Cursor"]);
+        assert_eq!(rows[1..4], [" ○ Claude", " ● Copilot  (chat)", " ○ Cursor"]);
     }
 
     #[test]
@@ -465,8 +415,8 @@ mod tests {
         terminal.draw(|frame| select.render(frame)).unwrap();
         // No "  ()" and no trailing spaces written after the label.
         let buffer = terminal.backend().buffer();
-        assert_eq!(buffer[(7, 1)].symbol(), "0");
-        assert_eq!(buffer[(8, 1)], ratatui::buffer::Cell::EMPTY);
+        assert_eq!(buffer[(8, 1)].symbol(), "0");
+        assert_eq!(buffer[(9, 1)], ratatui::buffer::Cell::EMPTY);
     }
 
     #[test]
@@ -474,7 +424,7 @@ mod tests {
         let mut select = tools();
         let mut terminal = Terminal::new(TestBackend::new(40, 5)).unwrap();
         terminal.draw(|frame| select.render(frame)).unwrap();
-        let cell = &terminal.backend().buffer()[(0, 1)];
+        let cell = &terminal.backend().buffer()[(1, 1)];
         assert_eq!(cell.symbol(), "●");
         assert_eq!(cell.fg, theme::SELECTION.fg.unwrap());
         assert!(cell.modifier.contains(Modifier::BOLD));
@@ -498,9 +448,9 @@ mod tests {
         assert_eq!(
             rows[1..],
             [
-                "○ item-2",
-                "○ item-3",
-                "● item-4",
+                " ○ item-2",
+                " ○ item-3",
+                " ● item-4",
                 "↑/↓ move · enter select · esc cancel · 5/10",
             ]
         );
@@ -512,7 +462,7 @@ mod tests {
         rendered(&mut select, 40, 5);
         press(&mut select, KeyCode::End);
         let rows = rendered(&mut select, 40, 5);
-        assert_eq!(rows[1..4], ["○ item-7", "○ item-8", "● item-9"]);
+        assert_eq!(rows[1..4], [" ○ item-7", " ○ item-8", " ● item-9"]);
     }
 
     #[test]
@@ -521,8 +471,8 @@ mod tests {
             .item(1, "a-label-much-wider-than-the-terminal", "")
             .item(2, "next", "");
         let rows = rendered(&mut select, 20, 4);
-        assert_eq!(rows[1], "● a-label-much-wider");
-        assert_eq!(rows[2], "○ next");
+        assert_eq!(rows[1], " ● a-label-much-wide");
+        assert_eq!(rows[2], " ○ next");
     }
 
     #[test]

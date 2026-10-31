@@ -7,9 +7,9 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
+use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::{config, prompt::confirm::Confirm, repo as repository, repo::Repo};
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -31,7 +31,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
         println!("{}", Red.paint("No repositories found. Nothing to remove."));
         return ExitCode::from(1);
     }
-    let mut selector = multiselect("Which repositories do you want to remove:");
+    let mut selector = MultiSelect::new("Which repositories do you want to remove:");
 
     let should_remove_source = match Confirm::new("Do you want to remove sources?").interact() {
         Ok(value) => value,

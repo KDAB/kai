@@ -10,9 +10,9 @@
 
 use std::process::ExitCode;
 
-use crate::kaicore::{prompt::confirm::Confirm, repo, tooltype, update, utils};
+use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
+use crate::kaicore::{repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
 
 pub fn run(
     repositories: &[repo::Repo],
@@ -128,7 +128,7 @@ pub fn run(
 }
 
 fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype::ToolType> {
-    let mut selector = multiselect("Which deployment do you want to update:");
+    let mut selector = MultiSelect::new("Which deployment do you want to update:");
     let name_width = existing_tools
         .iter()
         .map(|tool| tool.as_str().len())

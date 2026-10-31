@@ -9,11 +9,10 @@
  ****************************************************************************/
 
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
 use std::process::ExitCode;
 
 use crate::kaicore::deploytype::DeployType;
-use crate::kaicore::prompt::confirm::Confirm;
+use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::utils;
 
 /// Directories kai deploys into under a tool root. `instructions/` is not one of them:
@@ -60,7 +59,7 @@ pub fn run(project_path: &std::path::Path, global: bool) -> ExitCode {
         return ExitCode::from(1);
     }
 
-    let mut selector = multiselect("Pick a tool type:");
+    let mut selector = MultiSelect::new("Pick a tool type:");
     for tool in existing_tools {
         selector = selector.item(tool, tool.description(), "");
     }

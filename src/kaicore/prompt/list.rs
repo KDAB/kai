@@ -10,6 +10,43 @@
 
 use std::num::NonZeroUsize;
 use std::ops::Range;
+
+use ratatui::crossterm::event::KeyCode;
+use ratatui::text::{Line, Span};
+
+use super::theme;
+
+#[derive(Clone)]
+pub(super) struct Item<T>
+where
+    T: Clone,
+{
+    pub(super) data: T,
+    pub(super) title: String,
+    pub(super) info: String,
+}
+
+impl<T> Item<T>
+where
+    T: Clone,
+{
+    pub fn display(&self, current: bool, icon: &str) -> Line<'_> {
+        if !current {
+            return Line::raw(format!(" {} {}", icon, self.title));
+        }
+
+        let mut spans = vec![Span::styled(
+            format!(" {} {}", icon, self.title),
+            theme::SELECTION,
+        )];
+        if !self.info.is_empty() {
+            spans.push(Span::raw("  "));
+            spans.push(Span::styled(format!("({})", self.info), theme::INFO));
+        }
+        Line::from(spans)
+    }
+}
+
 pub(super) struct ListCursor {
     total_size: usize,
     current_index: usize,
@@ -103,11 +140,29 @@ impl ListCursor {
     pub(super) fn is_empty(&self) -> bool {
         self.total_size == 0
     }
+
+    pub(super) fn handle_key(&mut self, key_code: KeyCode) -> bool {
+        match key_code {
+            KeyCode::Up | KeyCode::Char('k') => self.previous(),
+            KeyCode::Down | KeyCode::Char('j') => self.next(),
+            KeyCode::Home => self.begin(),
+            KeyCode::End => self.end(),
+            KeyCode::PageUp => self.previous_page(),
+            KeyCode::PageDown => self.next_page(),
+            _ => return false,
+        }
+        true
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.total_size
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::style::Style;
 
     fn cursor(total_size: usize, page_size: usize) -> ListCursor {
         let mut cursor = ListCursor::new(total_size);
@@ -356,5 +411,131 @@ mod tests {
 
         assert_eq!(cursor.current_index(), 14);
         assert_eq!(cursor.current_range(), 5..15);
+    }
+
+    type Step = fn(&mut ListCursor);
+
+    #[test]
+    fn handle_key_moves_like_the_matching_method() {
+        let moves: [(KeyCode, Step); 8] = [
+            (KeyCode::Down, ListCursor::next),
+            (KeyCode::Char('j'), ListCursor::next),
+            (KeyCode::Up, ListCursor::previous),
+            (KeyCode::Char('k'), ListCursor::previous),
+            (KeyCode::Home, ListCursor::begin),
+            (KeyCode::End, ListCursor::end),
+            (KeyCode::PageUp, ListCursor::previous_page),
+            (KeyCode::PageDown, ListCursor::next_page),
+        ];
+        for (code, step) in moves {
+            let mut by_key = cursor(10, 3);
+            by_key.set_current_index(5);
+            let mut by_method = cursor(10, 3);
+            by_method.set_current_index(5);
+
+            assert!(by_key.handle_key(code), "{code:?} not consumed");
+            step(&mut by_method);
+
+            assert_eq!(
+                by_key.current_index(),
+                by_method.current_index(),
+                "{code:?}"
+            );
+            assert_eq!(
+                by_key.current_range(),
+                by_method.current_range(),
+                "{code:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn handle_key_wraps_at_the_ends() {
+        let mut cursor = cursor(5, 3);
+
+        cursor.handle_key(KeyCode::Up);
+        assert_eq!(cursor.current_index(), 4);
+
+        cursor.handle_key(KeyCode::Down);
+        assert_eq!(cursor.current_index(), 0);
+    }
+
+    #[test]
+    fn handle_key_ignores_other_keys() {
+        for code in [
+            KeyCode::Enter,
+            KeyCode::Char(' '),
+            KeyCode::Char('a'),
+            KeyCode::Char('x'),
+            KeyCode::Tab,
+        ] {
+            let mut cursor = cursor(10, 3);
+            cursor.set_current_index(5);
+
+            assert!(!cursor.handle_key(code), "{code:?} consumed");
+            assert_eq!(cursor.current_index(), 5, "{code:?}");
+            assert_eq!(cursor.current_range(), 3..6, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn handle_key_on_an_empty_list() {
+        let mut cursor = cursor(0, 3);
+        for code in [
+            KeyCode::Down,
+            KeyCode::Up,
+            KeyCode::Home,
+            KeyCode::End,
+            KeyCode::PageUp,
+            KeyCode::PageDown,
+        ] {
+            cursor.handle_key(code);
+            assert_eq!(cursor.current_index(), 0, "{code:?}");
+            assert_eq!(cursor.current_range(), 0..0, "{code:?}");
+        }
+    }
+
+    fn item(info: &str) -> Item<()> {
+        Item {
+            data: (),
+            title: "Claude".to_string(),
+            info: info.to_string(),
+        }
+    }
+
+    fn spans(line: &Line) -> Vec<(String, Style)> {
+        line.spans
+            .iter()
+            .map(|span| (span.content.to_string(), span.style))
+            .collect()
+    }
+
+    #[test]
+    fn display_under_the_cursor_shows_the_hint() {
+        let item = item("agents");
+        let line = item.display(true, "◼");
+        assert_eq!(
+            spans(&line),
+            [
+                (" ◼ Claude".to_string(), theme::SELECTION),
+                ("  ".to_string(), Style::default()),
+                ("(agents)".to_string(), theme::INFO),
+            ]
+        );
+    }
+
+    #[test]
+    fn display_under_the_cursor_without_hint_shows_only_the_label() {
+        let item = item("");
+        let line = item.display(true, "◼");
+        assert_eq!(spans(&line), [(" ◼ Claude".to_string(), theme::SELECTION)]);
+    }
+
+    #[test]
+    fn display_away_from_the_cursor_hides_the_hint() {
+        let item = item("agents");
+        let line = item.display(false, "◻");
+        assert_eq!(spans(&line), [(" ◻ Claude".to_string(), Style::default())]);
+        assert_eq!(line.style, Style::default());
     }
 }

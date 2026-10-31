@@ -8,7 +8,6 @@
  **
  ****************************************************************************/
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
 use serde::{Deserialize, Serialize};
@@ -24,12 +23,12 @@ use yaml_front_matter::YamlFrontMatter;
 use crate::kaicore::{
     config,
     deploytype::DeployType,
-    prompt::confirm::Confirm,
-    prompt::select::Select,
     repo::{self, Repo},
     tooltype,
     traits::{Displayable, Loadable, SelectableItem},
 };
+
+use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect, select::Select};
 
 // ---------------------------------------------------------------------------
 // Filesystem path completer for inquire prompts
@@ -483,7 +482,7 @@ pub fn select_multi_tool(
     existing_tools: Option<Vec<tooltype::ToolType>>,
     list_tools: Option<Vec<tooltype::ToolType>>,
 ) -> anyhow::Result<Vec<tooltype::ToolType>> {
-    let mut selector = multiselect("Pick a deployment type:");
+    let mut selector = MultiSelect::new("Pick a deployment type:");
     let current_list_tools = list_tools.unwrap_or_else(|| tooltype::ToolType::all().to_vec());
     for tool in current_list_tools {
         if existing_tools
@@ -741,21 +740,17 @@ fn display_selected_items<T: Displayable>(items: &[T]) {
     );
 }
 
-/// Columns cliclack's "│  ◻ " item prefix takes up (bar + 2 spaces + checkbox + space).
-const ITEM_PREFIX_WIDTH: usize = 5;
+/// Columns "◻ " item prefix takes up (checkbox + space).
+const ITEM_PREFIX_WIDTH: usize = 2;
 
-/// Extra slack below the terminal width: cliclack's redraw-clear logic doesn't
-/// discount the ANSI codes wrapped around each label, so a full-width line can
-/// look one line longer than it is and drift the list upward while navigating.
-const SAFETY_MARGIN: usize = 8;
-
+/// Columns of the terminal, or 80 when there is no terminal to ask.
 pub fn term_width() -> usize {
-    console::Term::stdout().size().1 as usize
+    ratatui::crossterm::terminal::size().map_or(80, |(columns, _)| usize::from(columns))
 }
 
 pub fn format_label(name: &str, name_width: usize, description: &str, term_width: usize) -> String {
     let label = format!("{name:<name_width$}: {description}");
-    let max_width = term_width.saturating_sub(ITEM_PREFIX_WIDTH + SAFETY_MARGIN);
+    let max_width = term_width.saturating_sub(ITEM_PREFIX_WIDTH);
     if label.chars().count() <= max_width {
         return label;
     }
@@ -878,7 +873,7 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
         .map(|item| item.name().len())
         .max()
         .unwrap_or(0);
-    let mut selector = multiselect(prompt);
+    let mut selector = MultiSelect::new(prompt);
     let term_width = term_width();
     for item in items {
         selector = selector.item(item.clone(), item.format_label(name_width, term_width), "");
@@ -1009,7 +1004,7 @@ mod tests {
     fn test_format_label_truncates_when_too_long_for_terminal() {
         let label = format_label("name", 4, "a description far too long to fit", 30);
         assert!(label.ends_with('…'));
-        assert!(label.chars().count() + ITEM_PREFIX_WIDTH <= 30);
+        assert!(label.chars().count() + ITEM_PREFIX_WIDTH == 30);
     }
 
     #[test]

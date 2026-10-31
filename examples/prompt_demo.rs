@@ -17,8 +17,10 @@ use std::io;
 use std::process::ExitCode;
 
 use kai::kaicore::prompt::confirm::Confirm;
+use kai::kaicore::prompt::multiselect::MultiSelect;
 use kai::kaicore::prompt::select::Select;
 use kai::kaicore::prompt::{Outcome, Prompt, run, theme};
+use kai::kaicore::utils::{format_label, term_width};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Position;
@@ -110,6 +112,52 @@ fn select_long() -> Select<usize> {
     select
 }
 
+/// Same items as `select`, imitating `utils::select_multi_tool`.
+fn multiselect_tools() -> MultiSelect<&'static str> {
+    MultiSelect::new("Pick a deployment type:")
+        .item("claude", "Claude Code", "agents, skills and commands")
+        .item("copilot", "GitHub Copilot", "agents only")
+        .item("cursor", "Cursor", "rules")
+}
+
+/// Imitates `utils::select_from_list`: more items than a small terminal shows, with labels
+/// built by `format_label` and the "All of the above" sentinel at the end.
+fn multiselect_long() -> MultiSelect<usize> {
+    // Names of different lengths, so `format_label` has to align them.
+    let names: Vec<String> = (1..=40)
+        .map(|index| {
+            let topic = ["git", "review", "documentation", "test"][index % 4];
+            format!("{topic}-skill-{index:02}")
+        })
+        .collect();
+    let name_width = names.iter().map(|name| name.len()).max().unwrap_or(0);
+    let term_width = term_width();
+    let mut select = MultiSelect::new("Select skills to install:");
+    for (index, name) in names.iter().enumerate() {
+        let description = format!(
+            "description of skill {} that is long enough to reach the edge of most terminals",
+            index + 1
+        );
+        select = select.item(
+            index + 1,
+            format_label(name, name_width, &description, term_width),
+            "",
+        );
+    }
+    select.item(0, "All of the above", "")
+}
+
+/// Imitates `enablerepository.rs`: nothing is required and some items start marked.
+fn multiselect_optional() -> MultiSelect<&'static str> {
+    MultiSelect::new("Which repositories do you want to enable:")
+        .required(false)
+        .item("kdab", "kdab", "github.com/KDAB/kai-repository")
+        .item("personal", "personal", "github.com/someone/kai-items")
+        .item("work", "work", "gitlab.example.com/team/kai-items")
+        .item("local", "local", "/home/user/kai-items")
+        .initial_values(vec!["kdab", "local"])
+}
+
 fn main() -> ExitCode {
     let prompt = std::env::args()
         .nth(1)
@@ -125,9 +173,12 @@ fn main() -> ExitCode {
         )))),
         "select" => report(run(select_tool())),
         "select-long" => report(run(select_long())),
+        "multiselect" => report(run(multiselect_tools())),
+        "multiselect-long" => report(run(multiselect_long())),
+        "multiselect-optional" => report(run(multiselect_optional())),
         other => {
             println!(
-                "unknown prompt '{other}'; available: echo, confirm, confirm-long, select, select-long"
+                "unknown prompt '{other}'; available: echo, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional"
             );
             ExitCode::FAILURE
         }

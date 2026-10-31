@@ -9,9 +9,9 @@
  ****************************************************************************/
 
 use crate::kaicore::config;
+use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Blue, Green, Red};
-use cliclack::multiselect;
 use std::path::PathBuf;
 
 pub fn run(
@@ -24,7 +24,8 @@ pub fn run(
             "No repositories found. Nothing to enable.",
         ));
     }
-    let mut selector = multiselect("Which repositories do you want to enable:").required(false);
+    let mut selector =
+        MultiSelect::new("Which repositories do you want to enable:").required(false);
     let mut selected_repositories = Vec::new();
     for repo in current_config.repositories() {
         selector = selector.item(

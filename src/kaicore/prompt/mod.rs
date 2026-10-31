@@ -10,11 +10,13 @@
 
 //! Interactive prompts drawn with ratatui in an inline viewport.
 
-pub mod confirm;
 mod list;
+mod session;
+
+pub mod confirm;
+pub mod multiselect;
 pub mod runner;
 pub mod select;
-mod session;
 pub mod theme;
 
 pub use runner::{Outcome, Prompt, drive, run};
