@@ -58,12 +58,13 @@ impl Selectable for Instructions {
             .iter()
             .filter(|repo| repo.enabled)
             .for_each(|repo| {
+                let count_before = instructions.list_instructions.len();
                 if instructions.load_instructions(&repo.path).is_ok() {
                     println!(
                         "{} {} ({} instructions)",
                         Blue.paint("✓ instructions loaded from path"),
                         repo.path.display(),
-                        instructions.list_instructions.len()
+                        instructions.list_instructions.len() - count_before
                     );
                 }
             });
