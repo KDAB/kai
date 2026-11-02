@@ -91,10 +91,6 @@ fn run_interactive(
                 }
             }
             if element_selected.is_empty() {
-                println!(
-                    "{}",
-                    Red.paint("No elements selected for deployment. Operation cancelled.")
-                );
                 anyhow::bail!("No elements selected for deployment.");
             }
             let tool_selected = utils::select_multi_tool(None, None)?;
