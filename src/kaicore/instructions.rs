@@ -26,15 +26,9 @@ pub(crate) struct InstructionFrontMatter {
     pub description: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Instructions {
     pub list_instructions: Vec<Instruction>,
-}
-
-impl Default for Instructions {
-    fn default() -> Self {
-        Instructions::new()
-    }
 }
 
 impl Deployable for Instructions {
@@ -104,9 +98,7 @@ impl Selectable for Instructions {
 
 impl Instructions {
     pub fn new() -> Self {
-        Instructions {
-            list_instructions: Vec::new(),
-        }
+        Self::default()
     }
 
     pub fn load_from_repositories(repositories: &[repo::Repo]) -> Self {
@@ -208,7 +200,7 @@ impl Instructions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Instruction {
     pub name: String,
     pub description: String,
@@ -216,20 +208,9 @@ pub struct Instruction {
     pub path: PathBuf,
 }
 
-impl Default for Instruction {
-    fn default() -> Self {
-        Instruction::new()
-    }
-}
-
 impl Instruction {
     pub fn new() -> Self {
-        Instruction {
-            name: String::new(),
-            description: String::new(),
-            content: String::new(),
-            path: PathBuf::new(),
-        }
+        Self::default()
     }
 
     pub fn marker_start(&self) -> String {
