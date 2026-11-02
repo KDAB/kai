@@ -522,10 +522,7 @@ pub fn select_multi_tool(
             );
             Ok(selected)
         }
-        Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
-            Err(anyhow::anyhow!("Failed to read input: {}", error))
-        }
+        Err(error) => Err(anyhow::anyhow!("Failed to read input: {}", error)),
     }
 }
 

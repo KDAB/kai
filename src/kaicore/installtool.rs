@@ -12,7 +12,7 @@ use crate::kaicore::traits::{Displayable, Selectable};
 use crate::kaicore::{
     agents, commands, deploy, deploytype, instructions, repo, skills, tooltype::ToolType, utils,
 };
-use ansi_term::Colour::{Blue, Green, Red};
+use ansi_term::Colour::{Blue, Green};
 use cliclack::multiselect;
 use std::io::IsTerminal;
 use std::path::Path;
@@ -91,7 +91,7 @@ fn run_interactive(
                 }
             }
             if element_selected.is_empty() {
-                anyhow::bail!("No elements selected for deployment.");
+                anyhow::bail!("No elements selected for deployment. Operation cancelled.");
             }
             let tool_selected = utils::select_multi_tool(None, None)?;
             deploy_elements(&tool_selected, &element_selected, project_path, global)
@@ -236,11 +236,7 @@ fn run_non_interactive(
     }
 
     if element_selected.is_empty() {
-        println!(
-            "{}",
-            Red.paint("No matching elements found for deployment. Operation cancelled.")
-        );
-        anyhow::bail!("No matching elements found for deployment.");
+        anyhow::bail!("No matching elements found for deployment. Operation cancelled.");
     }
 
     let target_tools = if !options.tools.is_empty() {
@@ -256,13 +252,9 @@ fn run_non_interactive(
             Err(_) => {
                 let existing = utils::check_current_tool(project_path, global);
                 if existing.is_empty() {
-                    println!(
-                        "{}",
-                        Red.paint(
-                            "No tools specified and no existing deployments found. Use --tool <tool> to specify target tool(s)."
-                        )
+                    anyhow::bail!(
+                        "No tools specified and no existing deployments found. Use --tool <tool> to specify target tool(s)."
                     );
-                    anyhow::bail!("No target tools found. Use --tool <tool>.");
                 }
                 println!(
                     "{} {}",
