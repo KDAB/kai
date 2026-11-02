@@ -22,3 +22,4 @@ git2 = "0.20.4"
 tempfile = "3.26.0"
 anyhow = "1.0.102"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
+unicode-segmentation = "1.13"

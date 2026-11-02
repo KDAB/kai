@@ -18,66 +18,10 @@ use std::process::ExitCode;
 
 use kai::kaicore::prompt::confirm::Confirm;
 use kai::kaicore::prompt::multiselect::MultiSelect;
+use kai::kaicore::prompt::run;
 use kai::kaicore::prompt::select::Select;
-use kai::kaicore::prompt::{Outcome, Prompt, run, theme};
+use kai::kaicore::prompt::text::{Input, Password};
 use kai::kaicore::utils::{format_label, term_width};
-use ratatui::Frame;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
-use ratatui::layout::Position;
-use ratatui::text::{Line, Span, Text};
-
-// Placeholder until prompt::text::Input exists.
-/// Collects typed characters; Enter submits them.
-#[derive(Default)]
-struct Echo {
-    typed: String,
-}
-
-impl Prompt for Echo {
-    type Output = String;
-
-    fn height(&self, _: u16) -> u16 {
-        3
-    }
-
-    fn handle_key(&mut self, key: KeyEvent) -> Outcome<String> {
-        match key.code {
-            KeyCode::Enter => Outcome::Submit(self.typed.clone()),
-            KeyCode::Backspace => {
-                self.typed.pop();
-                Outcome::Continue
-            }
-            KeyCode::Char(c) => {
-                self.typed.push(c);
-                Outcome::Continue
-            }
-            _ => Outcome::Continue,
-        }
-    }
-
-    fn render(&mut self, frame: &mut Frame) {
-        let area = frame.area();
-        let text = Text::from(vec![
-            Line::styled("Type something:", theme::TITLE),
-            Line::from(format!("> {}", self.typed)),
-            Line::styled("enter submit · esc/ctrl-c cancel", theme::INFO),
-        ]);
-        frame.render_widget(text, area);
-        // Show the real cursor at the end of the typed text.
-        let column = 2 + self.typed.chars().count() as u16;
-        frame.set_cursor_position(Position::new(area.x + column, area.y + 1));
-    }
-
-    fn summary(&self, answer: Option<&String>) -> Line<'static> {
-        match answer {
-            Some(answer) => Line::from(vec![
-                Span::styled("✓ Type something: ", theme::SUCCESS),
-                Span::raw(answer.clone()),
-            ]),
-            None => Line::styled("✗ Type something", theme::CANCELLED),
-        }
-    }
-}
 
 fn report<T: std::fmt::Debug>(result: io::Result<T>) -> ExitCode {
     match result {
@@ -158,13 +102,39 @@ fn multiselect_optional() -> MultiSelect<&'static str> {
         .initial_values(vec!["kdab", "local"])
 }
 
+/// Imitates the name question of `addrepository.rs`, with two names already in use.
+fn input_validate() -> Input {
+    let existing_names = ["kdab", "personal"];
+    Input::new("Define repository name:").validate(move |name: &str| {
+        let name = name.trim();
+        if name.is_empty() {
+            Err("Repository name cannot be empty".to_string())
+        } else if existing_names.contains(&name) {
+            Err(format!("Repository name '{name}' is already used"))
+        } else {
+            Ok(())
+        }
+    })
+}
+
 fn main() -> ExitCode {
     let prompt = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "echo".to_string());
+        .unwrap_or_else(|| "input".to_string());
     println!("before the prompt");
     let code = match prompt.as_str() {
-        "echo" => report(run(Echo::default())),
+        "input" => report(run(Input::new("Define repository URL:"))),
+        "input-default" => report(run(Input::new("Git username:").default_input("git"))),
+        "input-validate" => report(run(input_validate())),
+        // Long enough to wrap in a narrow terminal; paste a long URL to check the scrolling.
+        "input-long" => report(run(Input::new(
+            "Define repository URL (HTTPS or SSH, for example https://github.com/KDAB/kai-repository.git):",
+        ))),
+        "password" => report(run(Password::new("Git password or token:"))),
+        "password-optional" => report(run(Password::new(
+            "SSH key passphrase (leave empty if none):",
+        )
+        .required(false))),
         "confirm" => report(run(Confirm::new("Do you want to continue?"))),
         // Wider than most terminals, to check that the question and the summary wrap.
         "confirm-long" => report(run(Confirm::new(format!(
@@ -178,7 +148,7 @@ fn main() -> ExitCode {
         "multiselect-optional" => report(run(multiselect_optional())),
         other => {
             println!(
-                "unknown prompt '{other}'; available: echo, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional"
+                "unknown prompt '{other}'; available: input, input-default, input-validate, input-long, password, password-optional, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional"
             );
             ExitCode::FAILURE
         }

@@ -17,6 +17,7 @@ pub mod confirm;
 pub mod multiselect;
 pub mod runner;
 pub mod select;
+pub mod text;
 pub mod theme;
 
 pub use runner::{Outcome, Prompt, drive, run};

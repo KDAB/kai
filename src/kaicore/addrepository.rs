@@ -10,9 +10,11 @@
 
 use std::path::PathBuf;
 
+use crate::kaicore::prompt::text::Input;
 use crate::kaicore::{config, repo};
+
 use ansi_term::Colour::{Green, Red};
-use cliclack::{input, spinner};
+use cliclack::spinner;
 use git2::ErrorCode;
 use url::Url;
 
@@ -24,9 +26,7 @@ pub fn run(
 ) -> std::io::Result<()> {
     let mut url = url.trim().to_owned();
     if url.is_empty() {
-        let repository_url: String = input("Define repository URL:")
-            .interact()
-            .expect("Failed to read input");
+        let repository_url: String = Input::new("Define repository URL:").interact()?;
         let repository_url = repository_url.trim();
         if repository_url.is_empty() {
             println!(
@@ -105,8 +105,8 @@ pub fn run(
                 }
                 name.to_owned()
             }
-            None => input("Define repository name:")
-                .validate(move |name: &String| {
+            None => Input::new("Define repository name:")
+                .validate(move |name: &str| {
                     let name = name.trim();
                     if name.is_empty() {
                         Err("Repository name cannot be empty".to_string())

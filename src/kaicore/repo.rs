@@ -7,9 +7,10 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
+use crate::kaicore::prompt::text::{Input, Password};
 use crate::kaicore::utils;
+
 use ansi_term::Colour::Green;
-use cliclack::{input, password};
 use git2::{Cred, CredentialType, FetchOptions, RemoteCallbacks, Repository, build::RepoBuilder};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -164,7 +165,7 @@ fn clone_with_callbacks(
 
             if interactive && !prompted_for_username {
                 prompted_for_username = true;
-                let username: String = input("Git username:")
+                let username: String = Input::new("Git username:")
                     .default_input(cached_username.as_deref().unwrap_or("git"))
                     .interact()
                     .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
@@ -195,18 +196,18 @@ fn clone_with_callbacks(
                 let username = if let Some(username) = &cached_username {
                     username.clone()
                 } else {
-                    let prompted_username: String = input("Git SSH username:")
+                    let prompted_username: String = Input::new("Git SSH username:")
                         .default_input(&default_username)
                         .interact()
-                        .expect("git2::Error::from_str(\"Authentication canceled by user\")");
+                        .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
                     cached_username = Some(prompted_username.clone());
                     prompted_username
                 };
                 let private_key_path =
                     utils::input_path("SSH private key path:", Some("~/.ssh/id_rsa"))
                         .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
-                let passphrase = password("SSH key passphrase (leave empty if none):")
-                    .allow_empty()
+                let passphrase = Password::new("SSH key passphrase (leave empty if none):")
+                    .required(false)
                     .interact()
                     .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
 
@@ -251,14 +252,14 @@ fn clone_with_callbacks(
                 let username = if let Some(username) = &cached_username {
                     username.clone()
                 } else {
-                    let prompted_username: String = input("Git username:")
+                    let prompted_username: String = Input::new("Git username:")
                         .default_input(&default_username)
                         .interact()
                         .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
                     cached_username = Some(prompted_username.clone());
                     prompted_username
                 };
-                let password = password("Git password or token:")
+                let password = Password::new("Git password or token:")
                     .interact()
                     .map_err(|_| git2::Error::from_str("Authentication canceled by user"))?;
                 cached_userpass = Some((username, password));

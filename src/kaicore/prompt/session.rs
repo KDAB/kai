@@ -11,12 +11,13 @@
 use std::io::{self, IsTerminal, Stdout};
 
 use ratatui::backend::{Backend, CrosstermBackend};
-use ratatui::crossterm::terminal;
+use ratatui::crossterm::event::{DisableBracketedPaste, EnableBracketedPaste};
+use ratatui::crossterm::{execute, terminal};
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Widget, Wrap};
 use ratatui::{Terminal, TerminalOptions, Viewport};
 
-/// Raw mode plus an inline viewport, restored when dropped.
+/// Raw mode, bracketed paste and an inline viewport, restored when dropped.
 pub(super) struct Session {
     terminal: Terminal<CrosstermBackend<Stdout>>,
 }
@@ -35,13 +36,17 @@ impl Session {
         // Read the size before raw mode, so a failure here leaves the terminal untouched.
         let (columns, rows) = terminal::size()?;
         terminal::enable_raw_mode()?;
+        // Pasted text then arrives as one `Event::Paste`, so a pasted newline does not press
+        // Enter. Best effort: the legacy Windows console does not support it.
+        let _ = execute!(io::stdout(), EnableBracketedPaste);
         let options = TerminalOptions {
             viewport: Viewport::Inline(viewport_height(wanted_height(columns), rows)),
         };
         match Terminal::with_options(CrosstermBackend::new(io::stdout()), options) {
             Ok(terminal) => Ok(Self { terminal }),
             Err(error) => {
-                // No Session yet, so Drop will not run: undo raw mode here.
+                // No Session yet, so Drop will not run: undo the terminal modes here.
+                let _ = execute!(io::stdout(), DisableBracketedPaste);
                 let _ = terminal::disable_raw_mode();
                 Err(error)
             }
@@ -62,6 +67,7 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         // ratatui's Terminal has no Drop of its own: restore everything here.
+        let _ = execute!(io::stdout(), DisableBracketedPaste);
         let _ = terminal::disable_raw_mode();
         let _ = self.terminal.show_cursor();
     }

@@ -38,6 +38,10 @@ pub trait Prompt {
     /// Esc and Ctrl-C never reach this: they always cancel.
     fn handle_key(&mut self, key: KeyEvent) -> Outcome<Self::Output>;
 
+    /// Text pasted in one piece (bracketed paste). Ignored unless the prompt takes text, so a
+    /// paste never answers a question.
+    fn paste(&mut self, _text: &str) {}
+
     fn render(&mut self, frame: &mut Frame);
 
     /// Line left in the scrollback once the prompt is gone; `answer` is `None` when cancelled.
@@ -64,9 +68,15 @@ where
         let Some(event) = events.next() else {
             return Err(io::ErrorKind::UnexpectedEof.into());
         };
-        // Anything but a key press (resize, focus, key release on Windows) only redraws.
-        let Event::Key(key) = event? else {
-            continue;
+        // Anything but a key press or a paste (resize, focus, key release on Windows) only
+        // redraws.
+        let key = match event? {
+            Event::Key(key) => key,
+            Event::Paste(text) => {
+                prompt.paste(&text);
+                continue;
+            }
+            _ => continue,
         };
         if key.kind != KeyEventKind::Press {
             continue;
@@ -115,8 +125,8 @@ mod tests {
     use ratatui::backend::TestBackend;
     use ratatui::{Terminal, TerminalOptions, Viewport};
 
-    /// Minimal prompt for exercising `drive`: collects typed characters, Enter submits them,
-    /// `!` cancels.
+    /// Minimal prompt for exercising `drive`: collects typed and pasted characters, Enter
+    /// submits them, `!` cancels.
     #[derive(Default)]
     struct ScriptedPrompt {
         typed: String,
@@ -139,6 +149,10 @@ mod tests {
                 }
                 _ => Outcome::Continue,
             }
+        }
+
+        fn paste(&mut self, text: &str) {
+            self.typed.push_str(text);
         }
 
         fn render(&mut self, frame: &mut Frame) {
@@ -226,6 +240,16 @@ mod tests {
             press(KeyCode::Enter),
         ]);
         assert_eq!(answer.unwrap(), "");
+    }
+
+    #[test]
+    fn pasted_newlines_do_not_submit() {
+        let answer = ask(vec![
+            Ok(Event::Paste("ab\ncd".into())),
+            press(KeyCode::Char('e')),
+            press(KeyCode::Enter),
+        ]);
+        assert_eq!(answer.unwrap(), "ab\ncde");
     }
 
     #[test]
