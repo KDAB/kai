@@ -10,10 +10,9 @@
 
 use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::repo;
-use crate::kaicore::traits::{Deployable, Displayable, Selectable, SelectableItem};
+use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::utils;
-use ansi_term::Colour::{Blue, Green, Red};
-use log::debug;
+use ansi_term::Colour::{Green, Red};
 use serde::Deserialize;
 use std::fs;
 use std::io;
@@ -45,55 +44,8 @@ impl Deployable for Instructions {
 
 impl Selectable for Instructions {
     fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        if repositories.is_empty() {
-            println!(
-                "{}",
-                Red.paint("No source repositories found in config. Aborting.")
-            );
-            return None;
-        }
-
-        let mut instructions = Instructions::new();
-        repositories
-            .iter()
-            .filter(|repo| repo.enabled)
-            .for_each(|repo| {
-                let count_before = instructions.list_instructions.len();
-                if instructions.load_instructions(&repo.path).is_ok() {
-                    println!(
-                        "{} {} ({} instructions)",
-                        Blue.paint("✓ instructions loaded from path"),
-                        repo.path.display(),
-                        instructions.list_instructions.len() - count_before
-                    );
-                }
-            });
-
-        if instructions.list_instructions.is_empty() {
-            println!(
-                "{}",
-                Red.paint("No instructions found in enabled repositories.")
-            );
-            return None;
-        }
-
-        debug!("{:?}", instructions.list_instructions);
-
-        match utils::select_from_list(
-            &instructions.list_instructions,
-            "Which instructions do you want to deploy:",
-        ) {
-            Ok(selected) => {
-                utils::display_selected_items(&selected);
-                Some(Instructions {
-                    list_instructions: selected,
-                })
-            }
-            Err(error) => {
-                println!("{} {error}", Red.paint("Failed to read input:"));
-                None
-            }
-        }
+        utils::select_items(repositories)
+            .map(|list_instructions| Instructions { list_instructions })
     }
 }
 
@@ -103,33 +55,9 @@ impl Instructions {
     }
 
     pub fn load_from_repositories(repositories: &[repo::Repo]) -> Self {
-        let mut instructions = Instructions::new();
-        repositories
-            .iter()
-            .filter(|repo| repo.enabled)
-            .for_each(|repo| {
-                let _ = instructions.load_instructions(&repo.path);
-            });
-        instructions
-    }
-
-    pub fn load_instructions(&mut self, repository_path: &Path) -> io::Result<()> {
-        let mut instructions_path = repository_path.to_path_buf();
-        instructions_path.push(DeployType::Instruction.path_str());
-        if !instructions_path.exists() {
-            return Ok(());
+        Instructions {
+            list_instructions: utils::load_enabled_items(repositories),
         }
-
-        for entry in fs::read_dir(&instructions_path)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_file() && path.extension().is_some_and(|ext| ext == "md") {
-                let instruction = Self::load_instruction(&path)?;
-                self.list_instructions.push(instruction);
-            }
-        }
-        self.list_instructions.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(())
     }
 
     pub fn load_instruction(file_path: &Path) -> io::Result<Instruction> {
@@ -276,6 +204,26 @@ impl SelectableItem for Instruction {
 
     fn empty() -> Self {
         Instruction::new()
+    }
+}
+
+impl Loadable for Instruction {
+    fn deploy_type() -> DeployType {
+        DeployType::Instruction
+    }
+
+    fn load(
+        item_path: &Path,
+        _name: std::ffi::OsString,
+        _repository_path: &Path,
+    ) -> io::Result<Self> {
+        if !item_path.is_file() || item_path.extension().is_none_or(|ext| ext != "md") {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a Markdown file",
+            ));
+        }
+        Instructions::load_instruction(item_path)
     }
 }
 
@@ -440,5 +388,12 @@ Capture failures in bummer.md.
         );
         assert!(result.content.contains("## Learn from mistakes"));
         assert_eq!(result.path, instruction_path);
+    }
+
+    #[test]
+    fn load_items_reads_instruction_folder() {
+        let instructions = utils::load_items::<Instruction>(Path::new("src/kaicore/testdata/"));
+        let names: Vec<&str> = instructions.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, vec!["learn-from-mistakes"]);
     }
 }
