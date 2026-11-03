@@ -23,14 +23,11 @@ impl FromStr for ToolType {
     type Err = ();
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value.to_ascii_lowercase().as_str() {
-            "claude" => Ok(ToolType::Claude),
-            "gemini" => Ok(ToolType::Gemini),
-            "copilot" => Ok(ToolType::Copilot),
-            "opencode" => Ok(ToolType::OpenCode),
-            "codex" => Ok(ToolType::Codex),
-            _ => Err(()),
-        }
+        ToolType::all()
+            .iter()
+            .copied()
+            .find(|t| t.as_str().eq_ignore_ascii_case(value))
+            .ok_or(())
     }
 }
 
