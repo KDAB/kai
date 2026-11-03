@@ -13,6 +13,7 @@ use std::fmt;
 use crate::kaicore::agents::Agents;
 use crate::kaicore::commands::Commands;
 use crate::kaicore::instructions::Instructions;
+use crate::kaicore::manifest::Manifest;
 use crate::kaicore::skills::Skills;
 use crate::kaicore::traits::Deployable;
 use crate::kaicore::utils;
@@ -157,6 +158,7 @@ impl Context {
         if has_directory_items {
             utils::create_folder(destination_path)?;
         }
+        let mut entries = Vec::new();
 
         // Codex CLI does not load agent definition files; custom agents are brought
         // in via its `/import` command from a Claude Code setup. Skip agent
@@ -166,11 +168,11 @@ impl Context {
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Agent)
         {
-            self.element_selected
-                .agents
-                .as_ref()
-                .unwrap()
-                .deploy(&dest_file, destination_path);
+            entries.extend(self.element_selected.agents.as_ref().unwrap().deploy(
+                &dest_file,
+                destination_path,
+                self.tool_type,
+            ));
             if self.tool_type == ToolType::Gemini {
                 utils::adapt_agents_for_gemini(&dest_file);
             }
@@ -181,30 +183,39 @@ impl Context {
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Command)
         {
-            self.element_selected
-                .commands
-                .as_ref()
-                .unwrap()
-                .deploy(&dest_file, destination_path);
+            entries.extend(self.element_selected.commands.as_ref().unwrap().deploy(
+                &dest_file,
+                destination_path,
+                self.tool_type,
+            ));
         }
         if self.element_selected.skills.is_some()
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Skill)
         {
-            self.element_selected
-                .skills
-                .as_ref()
-                .unwrap()
-                .deploy(&dest_file, destination_path);
+            entries.extend(self.element_selected.skills.as_ref().unwrap().deploy(
+                &dest_file,
+                destination_path,
+                self.tool_type,
+            ));
         }
+        // An instruction failure must still reach the caller, but only after the
+        // items already copied have been recorded in the manifest.
+        let mut instructions_error = None;
         if let Some(instructions) = &self.element_selected.instructions {
             if let Some(target_file) = self
                 .tool_type
                 .instruction_file_path(&self.project_path, global)
             {
-                instructions.deploy_to_file(&target_file).map_err(|err| {
-                    std::io::Error::new(err.kind(), format!("{}: {err}", target_file.display()))
-                })?;
+                match instructions.deploy_to_file(&target_file) {
+                    Ok(()) => entries.extend(instructions.manifest_entries(self.tool_type)),
+                    Err(err) => {
+                        instructions_error = Some(std::io::Error::new(
+                            err.kind(),
+                            format!("{}: {err}", target_file.display()),
+                        ));
+                    }
+                }
             } else {
                 println!(
                     "{}",
@@ -215,7 +226,8 @@ impl Context {
                 );
             }
         }
-        Ok(())
+        Manifest::record(destination_path, entries)?;
+        instructions_error.map_or(Ok(()), Err)
     }
 
     #[cfg(test)]
@@ -321,6 +333,7 @@ mod tests {
                         description: "Example".to_string(),
                         skill_folder_path: skill_path,
                         category: String::new(),
+                        repo_name: String::new(),
                     }],
                 }),
                 instructions: None,
@@ -331,6 +344,67 @@ mod tests {
         assert!(context.deploy_elements_from_tool(false));
         assert!(project_path.join(".codex/skills/example/SKILL.md").exists());
         assert!(!project_path.join(".codex/agents").exists());
+
+        let manifest = crate::kaicore::manifest::Manifest::load(&project_path.join(".codex"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(manifest.files.len(), 1);
+        assert_eq!(manifest.files[0].name, "example");
+        assert_eq!(
+            manifest.files[0].kind,
+            crate::kaicore::deploytype::DeployType::Skill
+        );
+        assert_eq!(manifest.files[0].tool_type, ToolType::Codex);
+    }
+
+    #[test]
+    fn instruction_failure_still_records_deployed_items() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let skill_path = temp.path().join("source/skills/example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
+        // A directory in place of AGENTS.md makes the instruction write fail.
+        std::fs::create_dir_all(project_path.join("AGENTS.md")).unwrap();
+
+        let context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: None,
+                commands: None,
+                skills: Some(Skills {
+                    list_skills: vec![Skill {
+                        name: "example".to_string(),
+                        sub_folder_name: "example".to_string(),
+                        description: "Example".to_string(),
+                        skill_folder_path: skill_path,
+                        category: String::new(),
+                        repo_name: String::new(),
+                    }],
+                }),
+                instructions: Some(Instructions {
+                    list_instructions: vec![Instruction {
+                        name: "rules".to_string(),
+                        content: "Rules".to_string(),
+                        ..Default::default()
+                    }],
+                }),
+            },
+            tool_type: ToolType::Codex,
+        };
+
+        let error = context.try_deploy_elements_from_tool(false).unwrap_err();
+        assert!(error.to_string().contains("AGENTS.md"));
+
+        let manifest = crate::kaicore::manifest::Manifest::load(&project_path.join(".codex"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(manifest.files.len(), 1);
+        assert_eq!(manifest.files[0].name, "example");
+        assert_eq!(
+            manifest.files[0].kind,
+            crate::kaicore::deploytype::DeployType::Skill
+        );
     }
 
     #[test]
@@ -351,6 +425,7 @@ mod tests {
                         description: "Test rules".to_string(),
                         content: "## Test Rules\nFollow them.".to_string(),
                         path: PathBuf::new(),
+                        repo_name: String::new(),
                     }],
                 }),
             },
@@ -383,6 +458,7 @@ mod tests {
                         description: "Global rules".to_string(),
                         content: "## Global Rules\nAlways verify.".to_string(),
                         path: PathBuf::new(),
+                        repo_name: String::new(),
                     }],
                 }),
             },

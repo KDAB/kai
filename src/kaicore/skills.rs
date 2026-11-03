@@ -8,7 +8,9 @@
  **
  ****************************************************************************/
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
-use crate::kaicore::{deploytype::DeployType, repo, utils};
+use crate::kaicore::{
+    deploytype::DeployType, manifest::ManifestEntry, repo, tooltype::ToolType, utils,
+};
 use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
@@ -21,10 +23,16 @@ pub struct Skills {
 }
 
 impl Deployable for Skills {
-    fn deploy(&self, destination_file_path: &Path, _: &Path) {
-        self.list_skills.iter().for_each(|skill| {
-            skill.deploy(destination_file_path, destination_file_path);
-        });
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        _: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
+        self.list_skills
+            .iter()
+            .flat_map(|skill| skill.deploy(destination_file_path, destination_file_path, tool_type))
+            .collect()
     }
 }
 
@@ -51,6 +59,7 @@ impl Skills {
     pub fn load_skill(
         skill_path: &Path,
         sub_folder_name: &std::ffi::OsStr,
+        repo_name: String,
     ) -> std::io::Result<Skill> {
         let mut skill_md_path = skill_path.to_path_buf();
         skill_md_path.push(Skills::default_skill_file_name());
@@ -64,6 +73,7 @@ impl Skills {
                 .unwrap_or(Skill::UNCATEGORIZED.to_string()),
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             skill_folder_path: skill_path.to_path_buf(),
+            repo_name,
         })
     }
 
@@ -86,6 +96,7 @@ pub struct Skill {
     pub description: String,
     pub skill_folder_path: PathBuf,
     pub category: String,
+    pub repo_name: String,
 }
 
 impl Displayable for Skill {
@@ -122,9 +133,9 @@ impl Loadable for Skill {
     fn load(
         item_path: &Path,
         name: std::ffi::OsString,
-        _repository_path: &Path,
+        repo: &repo::Repo,
     ) -> std::io::Result<Self> {
-        Skills::load_skill(item_path, &name)
+        Skills::load_skill(item_path, &name, repo.name.clone())
     }
 }
 
@@ -137,18 +148,30 @@ impl Skill {
 }
 
 impl Deployable for Skill {
-    fn deploy(&self, destination_file_path: &Path, _: &Path) {
-        let mut dest_folder = PathBuf::from(destination_file_path);
-        dest_folder.push(&self.sub_folder_name);
-        utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill").unwrap_or_else(
-            |err| {
+    /// The manifest entry names the skill folder: the whole folder is deployed.
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        _: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
+        let dest_folder = destination_file_path.join(&self.sub_folder_name);
+        match utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill") {
+            Ok(()) => vec![ManifestEntry::new(
+                self.sub_folder_name.clone(),
+                self.repo_name.clone(),
+                tool_type,
+                DeployType::Skill,
+            )],
+            Err(err) => {
                 eprintln!(
                     "{} {} {err}",
                     Red.paint("Impossible to copy skill folder for skill"),
                     self.name
                 );
-            },
-        );
+                Vec::new()
+            }
+        }
     }
 }
 
@@ -156,6 +179,7 @@ impl Deployable for Skill {
 mod tests {
     use super::{Skill, Skills};
     use crate::kaicore::deploytype::DeployType;
+    use crate::kaicore::tooltype::ToolType;
     use std::path::PathBuf;
     #[test]
     fn test_default_skill_value() {
@@ -229,8 +253,9 @@ mod tests {
             description: "Example".to_string(),
             skill_folder_path: skill_path,
             category: String::new(),
+            repo_name: String::new(),
         };
-        skill.deploy(&destination, &destination);
+        skill.deploy(&destination, &destination, ToolType::Claude);
 
         assert!(destination.join("example/SKILL.md").exists());
         destination.join("example/helper.sh")
@@ -265,6 +290,7 @@ mod tests {
         let result = Skills::load_skill(
             skills_path.as_path(),
             std::ffi::OsStr::new("review-critical"),
+            String::new(),
         )
         .expect("Failed to load skills");
         assert_eq!(result.name, "review-critical");
@@ -282,8 +308,12 @@ mod tests {
         let mut skills_path = std::path::PathBuf::from("src/kaicore/testdata/");
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-cpp");
-        let result = Skills::load_skill(skills_path.as_path(), std::ffi::OsStr::new("review-cpp"))
-            .expect("Failed to load skill");
+        let result = Skills::load_skill(
+            skills_path.as_path(),
+            std::ffi::OsStr::new("review-cpp"),
+            String::new(),
+        )
+        .expect("Failed to load skill");
         assert_eq!(result.name, "review-cpp");
         assert_eq!(result.category, "Review");
     }
@@ -300,7 +330,7 @@ mod tests {
             format!("---\n{frontmatter}---\n\n# Body\n"),
         )
         .unwrap();
-        Skills::load_skill(&skill_path, std::ffi::OsStr::new("example"))
+        Skills::load_skill(&skill_path, std::ffi::OsStr::new("example"), String::new())
     }
 
     #[test]

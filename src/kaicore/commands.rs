@@ -9,7 +9,9 @@
 ****************************************************************************/
 
 use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::manifest::ManifestEntry;
 use crate::kaicore::repo;
+use crate::kaicore::tooltype::ToolType;
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::utils;
 use log::debug;
@@ -27,15 +29,25 @@ impl Selectable for Commands {
     }
 }
 impl Deployable for Commands {
-    fn deploy(&self, destination_file_path: &Path, _: &Path) {
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        _: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
         debug!("Copying commands...");
         let commands = self
             .list_commands
             .iter()
-            .map(|c| c.path.clone())
+            .map(|c| (c.path.as_path(), c.repo_name.as_str()))
             .collect::<Vec<_>>();
 
-        utils::copy_item_files(destination_file_path, &commands, "command");
+        utils::copy_item_files(
+            destination_file_path,
+            &commands,
+            DeployType::Command,
+            tool_type,
+        )
     }
 }
 impl Commands {
@@ -50,11 +62,13 @@ impl Commands {
     fn load_toml_command(
         command_path: &Path,
         name: std::ffi::OsString,
+        repo_name: String,
     ) -> std::io::Result<Command> {
         Ok(Command {
             name: name.display().to_string(),
             description: Self::parse_description(command_path)?,
             path: command_path.to_path_buf(),
+            repo_name,
         })
     }
     // TODO pub fn load_md_command(...) In the future
@@ -85,6 +99,7 @@ pub struct Command {
     pub name: String,
     pub description: String,
     pub path: PathBuf,
+    pub repo_name: String,
 }
 
 impl Displayable for Command {
@@ -115,9 +130,9 @@ impl Loadable for Command {
     fn load(
         item_path: &Path,
         name: std::ffi::OsString,
-        _repository_path: &Path,
+        repo: &repo::Repo,
     ) -> std::io::Result<Self> {
-        Commands::load_toml_command(item_path, name)
+        Commands::load_toml_command(item_path, name, repo.name.clone())
     }
 }
 
@@ -151,9 +166,12 @@ mod tests {
         let mut commands_path = PathBuf::from("src/kaicore/testdata/");
         commands_path.push(DeployType::Command.path_str());
         commands_path.push("gerrit-push.toml");
-        let result =
-            Commands::load_toml_command(commands_path.as_path(), "gerrit-push.toml".into())
-                .expect("Failed to load command");
+        let result = Commands::load_toml_command(
+            commands_path.as_path(),
+            "gerrit-push.toml".into(),
+            String::new(),
+        )
+        .expect("Failed to load command");
         assert_eq!(result.name, "gerrit-push.toml");
         assert_eq!(result.description, "Submit the current branch for review");
         assert_eq!(result.path, commands_path);

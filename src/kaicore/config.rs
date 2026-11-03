@@ -143,7 +143,7 @@ mod tests {
             source_repositories: Some(vec![Repo {
                 url: Url::from_file_path(&repo_path).unwrap(),
                 enabled: false,
-                name: Some("KDAB repo".into()),
+                name: "KDAB repo".into(),
                 path: repo_path.clone(),
                 repo_type: RepoType::GitClone,
             }]),

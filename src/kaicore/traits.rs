@@ -8,7 +8,9 @@
  **
  ****************************************************************************/
 use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::manifest::ManifestEntry;
 use crate::kaicore::repo;
+use crate::kaicore::tooltype::ToolType;
 use std::path::Path;
 pub trait Selectable {
     fn select(repositories: &[repo::Repo]) -> Option<Self>
@@ -17,7 +19,14 @@ pub trait Selectable {
 }
 
 pub trait Deployable {
-    fn deploy(&self, destination_file_path: &Path, destination_path: &Path);
+    /// Deploy the items and return a manifest entry for each one actually written.
+    /// Copy failures are reported to the user and left out of the result.
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        destination_path: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry>;
 }
 
 pub trait Displayable {
@@ -50,9 +59,6 @@ pub trait Loadable: SelectableItem + std::fmt::Debug {
     /// Build one item from an entry of that folder. `repository_path` is the
     /// repository root, needed by items referring to other items (an agent to
     /// its skills).
-    fn load(
-        item_path: &Path,
-        name: std::ffi::OsString,
-        repository_path: &Path,
-    ) -> std::io::Result<Self>;
+    fn load(item_path: &Path, name: std::ffi::OsString, repo: &repo::Repo)
+    -> std::io::Result<Self>;
 }

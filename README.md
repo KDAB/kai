@@ -242,6 +242,14 @@ kai <project_path> update
 
 It will only update the agents/skills/commands that were previously installed, including their dependencies, but it will not install new agents.
 
+The items to update come from the tool folder's [installation manifest](#installation-manifest):
+each one is taken from the repository it was installed from, or from another enabled
+repository providing it. Instruction blocks are updated too, and your own files are
+never overwritten, even when a repository has a file with the same name. Items that
+no enabled repository provides any more are reported and left as they are. A folder
+deployed by an older kai, without a manifest, is updated as before: every deployed
+file found in an enabled repository is rewritten.
+
 ```base
 kai <project_path> update -y
 
@@ -263,6 +271,17 @@ To remove from your global directory (`$HOME/`):
 kai --global remove
 ```
 
+Only what kai installed is removed: the agents, commands, skills and instruction
+blocks listed in the tool folder's manifest (see [Installation manifest](#installation-manifest)).
+Your own files in the tool folder (`settings.json`, your own commands…) are kept,
+and the folder itself is only removed when nothing is left in it. When a folder
+is shared by several tools (`.claude` by Claude and OpenCode), removing one tool
+keeps the items the other one still uses.
+
+A folder deployed by an older kai has no manifest. In that case kai asks before
+removing the whole tool folder, including the files it did not install; the
+default answer is no.
+
 ## List AI tool and files list
 
 To show which deployments are installed in the project directory, run:
@@ -276,6 +295,30 @@ To list deployments from your global directory (`$HOME/`):
 ```bash
 kai --global list
 ```
+
+Each tool lists the items recorded in its manifest, with the repository they come
+from. For a folder deployed by an older kai, without a manifest, the deployed
+files are listed instead.
+
+## Installation manifest
+
+Every deployment and update records what it installed in a `kai-manifest.toml`
+file at the root of the tool folder (`.claude/`, `.gemini/`, `.codex/`,
+`.github/`, `~/.copilot/`…). `remove` and `list` rely on it.
+
+```toml
+version = 1
+
+[[files]]
+name = "example"
+repository_name = "KDAB repo"
+installed_at = 2026-11-04T09:00:00Z
+tool_type = "claude"
+kind = "skill"
+```
+
+`name` is the file name for agents and commands, the folder name for skills, and
+the block name for instructions. The file is managed by kai: do not edit it by hand.
 
 ## Add repository
 

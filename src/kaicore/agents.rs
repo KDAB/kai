@@ -10,7 +10,9 @@
 use crate::kaicore::skills::Skills;
 use crate::kaicore::{
     deploytype::DeployType,
+    manifest::ManifestEntry,
     repo,
+    tooltype::ToolType,
     traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem},
     utils::{self},
 };
@@ -27,22 +29,29 @@ pub struct Agents {
 }
 
 impl Deployable for Agents {
-    fn deploy(&self, destination_file_path: &Path, destination_path: &Path) {
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        destination_path: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
         debug!("Copying agents...");
         let agents = self
             .list_agents
             .iter()
-            .map(|a| a.path.clone())
+            .map(|a| (a.path.as_path(), a.repo_name.as_str()))
             .collect::<Vec<_>>();
 
-        utils::copy_item_files(destination_file_path, &agents, "agent");
+        let mut entries =
+            utils::copy_item_files(destination_file_path, &agents, DeployType::Agent, tool_type);
 
         // Check if agents have skills to copy them as well.
-        self.list_agents.iter().for_each(|agent| {
-            if agent.skills.is_some() {
-                self.copy_agent_skills(destination_path, agent);
+        for agent in &self.list_agents {
+            if let Some(skills) = &agent.skills {
+                entries.extend(Self::copy_agent_skills(destination_path, skills, tool_type));
             }
-        });
+        }
+        entries
     }
 }
 
@@ -60,14 +69,13 @@ impl Agents {
             list_agents: utils::load_enabled_items(repositories),
         }
     }
-    fn copy_agent_skills(&self, destination_path: &Path, agent: &Agent) {
-        let mut dest_file = PathBuf::from(destination_path);
-        dest_file.push(DeployType::Skill.path_str());
-        agent
-            .skills
-            .as_ref()
-            .unwrap()
-            .deploy(dest_file.as_path(), destination_path);
+    fn copy_agent_skills(
+        destination_path: &Path,
+        skills: &Skills,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
+        let dest_file = destination_path.join(DeployType::Skill.path_str());
+        skills.deploy(&dest_file, destination_path, tool_type)
     }
 }
 
@@ -78,6 +86,7 @@ pub struct Agent {
     pub path: PathBuf,
     // Skills can be optional
     pub skills: Option<Skills>,
+    pub repo_name: String,
 }
 
 impl Displayable for Agent {
@@ -120,9 +129,9 @@ impl Loadable for Agent {
     fn load(
         item_path: &Path,
         _name: std::ffi::OsString,
-        repository_path: &Path,
+        repo: &repo::Repo,
     ) -> std::io::Result<Self> {
-        Agent::load_agent(item_path, repository_path)
+        Agent::load_agent(item_path, repo)
     }
 }
 
@@ -130,24 +139,25 @@ impl Agent {
     pub fn new() -> Self {
         Self::default()
     }
-    pub fn load_agent(agent_path: &Path, repository_path: &Path) -> std::io::Result<Agent> {
+    pub fn load_agent(agent_path: &Path, repo: &repo::Repo) -> std::io::Result<Agent> {
         debug!("Loading agent from file: {}", agent_path.display());
         let agent_medatada = Agent::parse_header_information(agent_path)?;
 
         let skills = agent_medatada
             .skills
-            .map(|s| Agent::load_skills(s, repository_path, &agent_medatada.name));
+            .map(|s| Agent::load_skills(s, repo, &agent_medatada.name));
 
         Ok(Agent {
             name: agent_medatada.name,
             description: agent_medatada.description,
             path: agent_path.to_path_buf(),
             skills,
+            repo_name: repo.name.clone(),
         })
     }
-    fn load_skills(skills_list: Vec<String>, repository_path: &Path, agent_name: &str) -> Skills {
+    fn load_skills(skills_list: Vec<String>, repo: &repo::Repo, agent_name: &str) -> Skills {
         let mut skills = Skills::new();
-        let base_skills_path = repository_path.join(DeployType::Skill.path_str());
+        let base_skills_path = repo.path.join(DeployType::Skill.path_str());
 
         skills_list.iter().for_each(|skill| {
             let skill_path = base_skills_path.join(skill);
@@ -155,12 +165,13 @@ impl Agent {
             debug!("Loading skill {skill} for agent {agent_name}");
             debug!(
                 "Loading repository_path {} for skill_path {}",
-                repository_path.display(),
+                repo.path.display(),
                 skill_path.display()
             );
             match Skills::load_skill(
                 skill_path.as_path(),
-                std::ffi::OsStr::new(skill.clone().as_str()),
+                std::ffi::OsStr::new(skill.as_str()),
+                repo.name.clone(),
             ) {
                 Ok(skill) => skills.list_skills.push(skill),
                 Err(err) => eprintln!(
@@ -189,6 +200,7 @@ impl Agent {
 mod tests {
     use super::{Agent, Agents};
     use crate::kaicore::deploytype::DeployType;
+    use crate::kaicore::repo::Repo;
     use std::path::PathBuf;
 
     #[test]
@@ -198,6 +210,7 @@ mod tests {
         assert!(agent.description.is_empty());
         assert!(agent.skills.is_none());
         assert!(agent.path.as_os_str().is_empty());
+        assert!(agent.repo_name.is_empty());
     }
 
     #[test]
@@ -214,8 +227,11 @@ mod tests {
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());
-        let result = Agent::load_agent(agents_path.as_path(), source_path.as_path())
-            .expect("Failed to load agents");
+        let result = Agent::load_agent(
+            agents_path.as_path(),
+            &Repo::local_link(&source_path),
+        )
+        .expect("Failed to load agents");
         assert_eq!(
             result.description,
             "Highly critical style review for code changes"

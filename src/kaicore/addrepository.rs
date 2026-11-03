@@ -70,7 +70,7 @@ pub fn run(
     } else {
         let existing_names: Vec<String> = list_repositories
             .iter()
-            .filter_map(|repo| repo.name.clone())
+            .map(|repo| repo.name.clone())
             .collect();
         let repository_name: String = match name {
             Some(name) => {
@@ -119,7 +119,7 @@ pub fn run(
         };
         let repo = repo::Repo {
             url: parsed_url.clone(),
-            name: Some(repository_name),
+            name: repository_name,
             enabled: true,
             path: clone_path,
             repo_type,

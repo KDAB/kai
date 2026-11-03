@@ -8,12 +8,19 @@
  **
  ****************************************************************************/
 
-use ansi_term::Colour::{Blue, Green, Red};
+use ansi_term::Colour::{Blue, Green, Red, Yellow};
+use log::debug;
+use std::fs;
+use std::io;
+use std::path::{Component, Path};
 use std::process::ExitCode;
 
+use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::instructions::Instructions;
+use crate::kaicore::manifest::{Manifest, ManifestEntry};
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
-use crate::kaicore::{deploytype::DeployType, utils};
-use std::path::Path;
+use crate::kaicore::tooltype::ToolType;
+use crate::kaicore::utils;
 
 /// Directories kai deploys into under a tool root. `instructions/` is not one of them:
 /// instructions are merged into the tool's instruction file, and `.github/instructions/`
@@ -24,20 +31,171 @@ const DEPLOYED_DIRECTORIES: [DeployType; 3] =
 /// Removes only what kai deploys under `tool_path`, never the tool root itself: it may hold
 /// unrelated data (`.github/workflows`, `~/.claude/settings.json`, credentials...).
 /// The root is removed afterwards only if it ends up empty.
-fn remove_deployed_directories(tool_path: &Path) -> std::io::Result<()> {
+fn remove_deployed_directories(tool_path: &Path) -> io::Result<()> {
     for deploy_type in DEPLOYED_DIRECTORIES {
         let folder = tool_path.join(deploy_type.path_str());
         if folder.is_dir() {
-            std::fs::remove_dir_all(&folder)?;
+            fs::remove_dir_all(&folder)?;
         }
     }
     // Fails when the root still holds other files, which must be kept.
-    let _ = std::fs::remove_dir(tool_path);
+    let _ = fs::remove_dir(tool_path);
     Ok(())
 }
 
+/// Remove what kai installed for `tool`, as listed in the manifest of its folder.
+/// Files kai did not install are left alone. Returns `false` when there is no
+/// manifest, so nothing was removed.
+fn uninstall_tool(project_path: &Path, tool: ToolType, global: bool) -> io::Result<bool> {
+    let tool_path = tool.tool_dir(project_path, global);
+    let Some(mut manifest) = Manifest::load(&tool_path)? else {
+        return Ok(false);
+    };
+
+    // `.claude` is shared by Claude and OpenCode: keep what the other tool still uses.
+    let (owned, mut remaining): (Vec<_>, Vec<_>) = manifest
+        .files
+        .into_iter()
+        .partition(|entry| entry.tool_type == tool);
+    let still_used = |entry: &ManifestEntry, remaining: &[ManifestEntry]| {
+        remaining
+            .iter()
+            .any(|e| e.name == entry.name && e.kind == entry.kind)
+    };
+
+    let mut first_error = None;
+    let mut instruction_names = Vec::new();
+    for entry in owned {
+        if still_used(&entry, &remaining) {
+            debug!("Keeping {} still used by another tool", entry.name);
+            continue;
+        }
+        // The manifest may come from a checked-out project: never follow a name
+        // out of the deploy folder.
+        if !matches!(
+            Path::new(&entry.name).components().collect::<Vec<_>>()[..],
+            [Component::Normal(_)]
+        ) {
+            println!(
+                "{} {}",
+                Yellow.paint("Ignoring invalid manifest entry:"),
+                entry.name
+            );
+            continue;
+        }
+        let path = tool_path.join(entry.kind.path_str()).join(&entry.name);
+        let result = match entry.kind {
+            DeployType::Instruction => {
+                instruction_names.push(entry.name);
+                continue;
+            }
+            DeployType::Skill => fs::remove_dir_all(&path),
+            DeployType::Agent | DeployType::Command => fs::remove_file(&path),
+        };
+        match result {
+            Ok(()) => debug!("Removed {}", path.display()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => {
+                first_error.get_or_insert(io::Error::new(
+                    err.kind(),
+                    format!("{}: {err}", path.display()),
+                ));
+                remaining.push(entry);
+            }
+        }
+    }
+
+    if !instruction_names.is_empty()
+        && let Some(target_file) = tool.instruction_file_path(project_path, global)
+        && let Err(err) = Instructions::remove_from_file(&instruction_names, &target_file)
+    {
+        first_error.get_or_insert(io::Error::new(
+            err.kind(),
+            format!("{}: {err}", target_file.display()),
+        ));
+    }
+
+    manifest.files = remaining;
+    if manifest.files.is_empty() {
+        fs::remove_file(Manifest::path(&tool_path))?;
+    } else {
+        manifest.save(&tool_path)?;
+    }
+    // Drop the folders left empty; `remove_dir` refuses to remove anything else.
+    for kind in DeployType::all() {
+        let _ = fs::remove_dir(tool_path.join(kind.path_str()));
+    }
+    let _ = fs::remove_dir(&tool_path);
+
+    first_error.map_or(Ok(true), Err)
+}
+
+/// Fallback for installations made before the manifest existed: remove the folders
+/// kai deploys into, including files kai did not install, once the user confirms it.
+fn remove_whole_tool_folder(project_path: &Path, tool: ToolType, global: bool) -> bool {
+    let tool_path = tool.tool_dir(project_path, global);
+    if !tool_path.exists() {
+        eprintln!(
+            "{} {}",
+            Red.paint("Tool path does not exist:"),
+            tool_path.display()
+        );
+        return false;
+    }
+    println!(
+        "{} {}",
+        Yellow.paint("No kai manifest found in"),
+        tool_path.display()
+    );
+    let confirmed = Confirm::new(format!(
+        "Remove the agents, skills and commands folders of {}, including files not installed by kai?",
+        tool_path.display()
+    ))
+    .interact()
+    .unwrap_or(false);
+    if !confirmed {
+        println!("{} {}", Red.paint("Nothing removed for"), tool.as_str());
+        return false;
+    }
+    match remove_deployed_directories(&tool_path) {
+        Ok(()) => {
+            println!("{} {}", Green.paint("✓ tool removed:"), tool.as_str());
+            true
+        }
+        Err(err) => {
+            eprintln!("{} {err}", Red.paint("Error removing tool directory:"));
+            false
+        }
+    }
+}
+
+/// Tools that can be removed. `check_current_tool` reports a shared folder once
+/// (`.claude` as Claude), so the tools listed in its manifest are added.
+fn removable_tools(project_path: &Path, global: bool) -> Vec<ToolType> {
+    let mut tools = Vec::new();
+    for tool in utils::check_current_tool(project_path, global) {
+        let tool_path = tool.tool_dir(project_path, global);
+        let in_manifest = Manifest::load(&tool_path)
+            .ok()
+            .flatten()
+            .map(|manifest| manifest.tools())
+            .unwrap_or_default();
+        let found = if in_manifest.is_empty() {
+            vec![tool]
+        } else {
+            in_manifest
+        };
+        for tool in found {
+            if !tools.contains(&tool) {
+                tools.push(tool);
+            }
+        }
+    }
+    tools
+}
+
 pub fn run(project_path: &Path, global: bool) -> ExitCode {
-    let existing_tools = utils::check_current_tool(project_path, global);
+    let existing_tools = removable_tools(project_path, global);
     if existing_tools.is_empty() {
         println!(
             "{}",
@@ -70,29 +228,20 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
                 Blue.paint("✓ tool selected:"),
                 utils::join_info_tool_type(&selected)
             );
-            for deploy_type in selected {
-                let tool_path = deploy_type.tool_dir(project_path, global);
-                if tool_path.exists() {
-                    match remove_deployed_directories(&tool_path) {
-                        Ok(_) => {
-                            println!(
-                                "{} {}",
-                                Green.paint("✓ tool removed:"),
-                                deploy_type.as_str()
-                            );
-                        }
-                        Err(err) => {
-                            eprintln!("{} {err}", Red.paint("Error removing tool directory:"));
+            for tool in selected {
+                match uninstall_tool(project_path, tool, global) {
+                    Ok(true) => {
+                        println!("{} {}", Green.paint("✓ tool removed:"), tool.as_str());
+                    }
+                    Ok(false) => {
+                        if !remove_whole_tool_folder(project_path, tool, global) {
                             return ExitCode::from(1);
                         }
                     }
-                } else {
-                    eprintln!(
-                        "{} {}",
-                        Red.paint("Tool path does not exist:"),
-                        tool_path.display()
-                    );
-                    return ExitCode::from(1);
+                    Err(err) => {
+                        eprintln!("{} {err}", Red.paint("Error removing tool:"));
+                        return ExitCode::from(1);
+                    }
                 }
             }
         }
@@ -106,8 +255,157 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::remove_deployed_directories;
-    use std::fs;
+    use super::*;
+
+    fn entry(name: &str, kind: DeployType, tool_type: ToolType) -> ManifestEntry {
+        ManifestEntry::new(name.to_string(), "kdab".to_string(), tool_type, kind)
+    }
+
+    fn write(path: &Path, content: &str) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    #[test]
+    fn removes_only_installed_items() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        write(&tool_path.join("agents/reviewer.md"), "agent");
+        write(&tool_path.join("commands/push.toml"), "command");
+        write(&tool_path.join("skills/example/SKILL.md"), "skill");
+        write(&tool_path.join("commands/mine.toml"), "user command");
+        write(&tool_path.join("settings.json"), "{}");
+        Manifest::record(
+            &tool_path,
+            vec![
+                entry("reviewer.md", DeployType::Agent, ToolType::Claude),
+                entry("push.toml", DeployType::Command, ToolType::Claude),
+                entry("example", DeployType::Skill, ToolType::Claude),
+            ],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::Claude, false).unwrap());
+
+        assert!(!tool_path.join("agents").exists());
+        assert!(!tool_path.join("skills").exists());
+        assert!(!tool_path.join("commands/push.toml").exists());
+        assert!(tool_path.join("commands/mine.toml").exists());
+        assert!(tool_path.join("settings.json").exists());
+        assert!(!Manifest::path(&tool_path).exists());
+    }
+
+    #[test]
+    fn removes_empty_tool_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".gemini");
+        write(&tool_path.join("commands/push.toml"), "command");
+        Manifest::record(
+            &tool_path,
+            vec![entry("push.toml", DeployType::Command, ToolType::Gemini)],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::Gemini, false).unwrap());
+        assert!(!tool_path.exists());
+    }
+
+    #[test]
+    fn keeps_items_still_used_by_the_other_tool_of_the_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        write(&tool_path.join("skills/shared/SKILL.md"), "skill");
+        write(&tool_path.join("skills/own/SKILL.md"), "skill");
+        Manifest::record(
+            &tool_path,
+            vec![
+                entry("shared", DeployType::Skill, ToolType::Claude),
+                entry("shared", DeployType::Skill, ToolType::OpenCode),
+                entry("own", DeployType::Skill, ToolType::OpenCode),
+            ],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::OpenCode, false).unwrap());
+
+        assert!(tool_path.join("skills/shared/SKILL.md").exists());
+        assert!(!tool_path.join("skills/own").exists());
+        let manifest = Manifest::load(&tool_path).unwrap().unwrap();
+        assert_eq!(manifest.files.len(), 1);
+        assert_eq!(manifest.files[0].tool_type, ToolType::Claude);
+    }
+
+    #[test]
+    fn removes_instruction_blocks() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        let claude_md = temp.path().join("CLAUDE.md");
+        write(
+            &claude_md,
+            "# Project\n\n<!-- kai:start:rules -->\nRules\n<!-- kai:end:rules -->\n",
+        );
+        Manifest::record(
+            &tool_path,
+            vec![entry("rules", DeployType::Instruction, ToolType::Claude)],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::Claude, false).unwrap());
+        assert_eq!(fs::read_to_string(&claude_md).unwrap(), "# Project\n");
+    }
+
+    #[test]
+    fn ignores_names_leaving_the_deploy_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        let outside = temp.path().join("precious");
+        write(&outside.join("data.txt"), "keep me");
+        Manifest::record(
+            &tool_path,
+            vec![entry("../../precious", DeployType::Skill, ToolType::Claude)],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::Claude, false).unwrap());
+        assert!(outside.join("data.txt").exists());
+    }
+
+    #[test]
+    fn removable_tools_include_every_tool_of_a_shared_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        write(&tool_path.join("skills/own/SKILL.md"), "skill");
+        Manifest::record(
+            &tool_path,
+            vec![entry("own", DeployType::Skill, ToolType::OpenCode)],
+        )
+        .unwrap();
+
+        assert_eq!(
+            removable_tools(temp.path(), false),
+            vec![ToolType::OpenCode]
+        );
+
+        Manifest::record(
+            &tool_path,
+            vec![entry("own", DeployType::Skill, ToolType::Claude)],
+        )
+        .unwrap();
+        assert_eq!(
+            removable_tools(temp.path(), false),
+            vec![ToolType::Claude, ToolType::OpenCode]
+        );
+    }
+
+    #[test]
+    fn without_manifest_nothing_is_removed() {
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".claude");
+        write(&tool_path.join("agents/reviewer.md"), "agent");
+
+        assert!(!uninstall_tool(temp.path(), ToolType::Claude, false).unwrap());
+        assert!(tool_path.join("agents/reviewer.md").exists());
+    }
 
     #[test]
     fn test_remove_deployed_directories_keeps_unrelated_files() {

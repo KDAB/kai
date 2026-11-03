@@ -54,11 +54,7 @@ pub fn run(current_config: &config::KaiConfig) -> ExitCode {
                     "None".to_string()
                 } else {
                     repos.iter().fold(String::new(), |acc, r| {
-                        let entry = format!(
-                            " - {} ({})",
-                            repo::display_url(&r.url),
-                            r.name.as_deref().unwrap_or("Unnamed")
-                        );
+                        let entry = format!(" - {} ({})", repo::display_url(&r.url), r.name);
                         if acc.is_empty() {
                             entry
                         } else {

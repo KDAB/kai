@@ -12,7 +12,7 @@ use std::process::ExitCode;
 
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::{repo, tooltype, update, utils};
-use ansi_term::Colour::{Blue, Green, Red};
+use ansi_term::Colour::{Blue, Green, Red, Yellow};
 use std::path::Path;
 
 pub fn run(
@@ -90,8 +90,29 @@ pub fn run(
         let tool_path = tool.tool_dir(project_path, global);
 
         files.update_files.iter().for_each(|f| {
-            println!("{}", tool_path.join(f).display());
+            println!("{}", tool_path.join(&f.path).display());
         });
+        files
+            .update_instructions
+            .list_instructions
+            .iter()
+            .for_each(|instruction| {
+                println!(
+                    "{} {}",
+                    Blue.paint("Instruction to update:"),
+                    instruction.name
+                );
+            });
+        if !files.missing.is_empty() {
+            println!(
+                "{}",
+                Yellow.paint("No longer provided by an enabled repository, kept as is:")
+            );
+            files
+                .missing
+                .iter()
+                .for_each(|entry| println!("  - {}", entry.display_path()));
+        }
         if files.update_skills.is_empty() {
             return;
         }
@@ -99,11 +120,7 @@ pub fn run(
 
         files.update_skills.iter().for_each(|skills| {
             skills.list_skills.iter().for_each(|skill| {
-                println!(
-                    "{} {}",
-                    Blue.paint("Agents need to update specific skill:"),
-                    skill.name,
-                );
+                println!("{} {}", Blue.paint("Skill to update:"), skill.name);
             });
         });
         println!("\n");

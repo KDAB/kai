@@ -50,11 +50,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
     };
 
     for repo in current_config.repositories() {
-        selector = selector.item(
-            repo,
-            repo.name.as_ref().map_or("", |name| name.as_str()),
-            repository::display_url(&repo.url),
-        );
+        selector = selector.item(repo, &repo.name, repository::display_url(&repo.url));
     }
 
     match selector.interact() {
@@ -119,7 +115,7 @@ mod tests {
         Repo {
             path: path.to_path_buf(),
             url: url::Url::from_file_path(path).unwrap(),
-            name: None,
+            name: "repo".to_string(),
             enabled: true,
             repo_type,
         }

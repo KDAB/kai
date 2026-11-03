@@ -303,7 +303,7 @@ mod tests {
         let repository = repo::Repo {
             path: source.clone(),
             url: url::Url::from_file_path(source).unwrap(),
-            name: None,
+            name: "testdata".to_string(),
             enabled: true,
             repo_type: repo::RepoType::LocalLink,
         };

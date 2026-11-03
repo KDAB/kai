@@ -66,12 +66,26 @@ pub fn display_url(url: &Url) -> String {
 pub struct Repo {
     pub path: PathBuf,
     pub url: Url,
-    pub name: Option<String>,
+    // Older configurations could store an unnamed repository.
+    #[serde(default)]
+    pub name: String,
     pub enabled: bool,
     pub repo_type: RepoType,
 }
 
 impl Repo {
+    /// Build an enabled local repository pointing to `path`.
+    #[cfg(test)]
+    pub fn local_link(path: &std::path::Path) -> Self {
+        Repo {
+            path: path.to_path_buf(),
+            url: Url::from_file_path(path.canonicalize().unwrap_or(path.to_path_buf())).unwrap(),
+            name: "local".to_string(),
+            enabled: true,
+            repo_type: RepoType::LocalLink,
+        }
+    }
+
     pub fn clone_repository(&self) -> Result<(), git2::Error> {
         let git_config = git2::Config::open_default()?;
         let path_existed_before_clone = self.path.exists();
@@ -287,6 +301,16 @@ fn clone_with_callbacks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deserialize_repository_without_name() {
+        let repo: Repo = toml::from_str(
+            "path = \"/tmp/repo\"\nurl = \"https://example.com/repo.git\"\nenabled = true\nrepo_type = \"GitClone\"\n",
+        )
+        .expect("an unnamed repository from an older configuration must still load");
+        assert!(repo.name.is_empty());
+        assert_eq!(repo.repo_type, RepoType::GitClone);
+    }
 
     #[cfg(unix)]
     #[test]

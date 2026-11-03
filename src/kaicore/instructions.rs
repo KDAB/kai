@@ -9,7 +9,9 @@
 ****************************************************************************/
 
 use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::manifest::ManifestEntry;
 use crate::kaicore::repo;
+use crate::kaicore::tooltype::ToolType;
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::utils;
 use ansi_term::Colour::{Green, Red};
@@ -31,13 +33,22 @@ pub struct Instructions {
 }
 
 impl Deployable for Instructions {
-    fn deploy(&self, destination_file_path: &Path, _: &Path) {
-        if let Err(e) = self.deploy_to_file(destination_file_path) {
-            eprintln!(
-                "{} {}: {e}",
-                Red.paint("Failed to deploy instructions to"),
-                destination_file_path.display()
-            );
+    fn deploy(
+        &self,
+        destination_file_path: &Path,
+        _: &Path,
+        tool_type: ToolType,
+    ) -> Vec<ManifestEntry> {
+        match self.deploy_to_file(destination_file_path) {
+            Ok(()) => self.manifest_entries(tool_type),
+            Err(e) => {
+                eprintln!(
+                    "{} {}: {e}",
+                    Red.paint("Failed to deploy instructions to"),
+                    destination_file_path.display()
+                );
+                Vec::new()
+            }
         }
     }
 }
@@ -60,7 +71,7 @@ impl Instructions {
         }
     }
 
-    fn load_instruction(file_path: &Path) -> io::Result<Instruction> {
+    fn load_instruction(file_path: &Path, repo_name: String) -> io::Result<Instruction> {
         let raw = fs::read_to_string(file_path)?;
         let (name, description, content) = Self::parse_instruction_content(&raw, file_path)?;
         Ok(Instruction {
@@ -68,6 +79,7 @@ impl Instructions {
             description,
             content,
             path: file_path.to_path_buf(),
+            repo_name,
         })
     }
 
@@ -101,6 +113,22 @@ impl Instructions {
         Ok((default_name, description, raw.trim().to_string()))
     }
 
+    /// One entry per instruction: they are all merged into the tool's
+    /// instruction file, so the entry names the instruction, not a file.
+    pub fn manifest_entries(&self, tool_type: ToolType) -> Vec<ManifestEntry> {
+        self.list_instructions
+            .iter()
+            .map(|inst| {
+                ManifestEntry::new(
+                    inst.name.clone(),
+                    inst.repo_name.clone(),
+                    tool_type,
+                    DeployType::Instruction,
+                )
+            })
+            .collect()
+    }
+
     pub fn deploy_to_file(&self, target_file: &Path) -> io::Result<()> {
         if let Some(parent) = target_file.parent() {
             fs::create_dir_all(parent)?;
@@ -127,6 +155,28 @@ impl Instructions {
         }
         Ok(())
     }
+
+    /// Remove the managed blocks named `names` from `target_file`. The file is
+    /// deleted when nothing but whitespace is left in it.
+    pub fn remove_from_file(names: &[String], target_file: &Path) -> io::Result<()> {
+        let mut content = match fs::read_to_string(target_file) {
+            Ok(content) => content,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(err) => return Err(err),
+        };
+        for name in names {
+            content = Instruction {
+                name: name.clone(),
+                ..Default::default()
+            }
+            .remove_from_content(&content);
+        }
+        if content.trim().is_empty() {
+            fs::remove_file(target_file)
+        } else {
+            fs::write(target_file, content)
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -135,6 +185,7 @@ pub struct Instruction {
     pub description: String,
     pub content: String,
     pub path: PathBuf,
+    pub repo_name: String,
 }
 
 impl Instruction {
@@ -148,6 +199,31 @@ impl Instruction {
 
     fn marker_end(&self) -> String {
         format!("<!-- kai:end:{} -->", self.name)
+    }
+
+    /// Remove this instruction's managed block, with the blank line
+    /// `apply_to_content` put before it. Content without the block is kept as is.
+    fn remove_from_content(&self, current: &str) -> String {
+        let start_marker = self.marker_start();
+        let end_marker = self.marker_end();
+        let Some(start_idx) = current.find(&start_marker) else {
+            return current.to_string();
+        };
+        let Some(end_rel_idx) = current[start_idx..].find(&end_marker) else {
+            return current.to_string();
+        };
+        let mut end_idx = start_idx + end_rel_idx + end_marker.len();
+        if current[end_idx..].starts_with('\n') {
+            end_idx += 1;
+        }
+        let mut before = &current[..start_idx];
+        let mut after = &current[end_idx..];
+        if before.ends_with("\n\n") {
+            before = &before[..before.len() - 1];
+        } else if before.is_empty() {
+            after = after.trim_start_matches('\n');
+        }
+        format!("{before}{after}")
     }
 
     fn apply_to_content(&self, current: &str) -> String {
@@ -212,18 +288,14 @@ impl Loadable for Instruction {
         DeployType::Instruction
     }
 
-    fn load(
-        item_path: &Path,
-        _name: std::ffi::OsString,
-        _repository_path: &Path,
-    ) -> io::Result<Self> {
+    fn load(item_path: &Path, _name: std::ffi::OsString, repo: &repo::Repo) -> io::Result<Self> {
         if !item_path.is_file() || item_path.extension().is_none_or(|ext| ext != "md") {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "not a Markdown file",
             ));
         }
-        Instructions::load_instruction(item_path)
+        Instructions::load_instruction(item_path, repo.name.clone())
     }
 }
 
@@ -278,12 +350,51 @@ Capture failures in bummer.md.
     }
 
     #[test]
+    fn remove_from_content_reverts_apply_to_content() {
+        let rules = Instruction {
+            name: "rules".to_string(),
+            content: "Rules".to_string(),
+            ..Default::default()
+        };
+        let style = Instruction {
+            name: "style".to_string(),
+            content: "Style".to_string(),
+            ..Default::default()
+        };
+        let original = "# Project\n\nSome text.\n";
+        let deployed = style.apply_to_content(&rules.apply_to_content(original));
+
+        assert_eq!(
+            rules.remove_from_content(&deployed),
+            style.apply_to_content(original)
+        );
+        assert_eq!(
+            style.remove_from_content(&rules.remove_from_content(&deployed)),
+            original
+        );
+        // Removing a block that is not there leaves the content untouched.
+        assert_eq!(rules.remove_from_content(original), original);
+    }
+
+    #[test]
+    fn remove_from_content_of_a_leading_block() {
+        let rules = Instruction {
+            name: "rules".to_string(),
+            content: "Rules".to_string(),
+            ..Default::default()
+        };
+        let deployed = format!("{}\n# Notes\n", rules.apply_to_content(""));
+        assert_eq!(rules.remove_from_content(&deployed), "# Notes\n");
+    }
+
+    #[test]
     fn test_apply_to_content_fresh() {
         let inst = Instruction {
             name: "test-inst".to_string(),
             description: "Test".to_string(),
             content: "## Test Instruction\nDo things right.".to_string(),
             path: PathBuf::new(),
+            repo_name: String::new(),
         };
 
         let result = inst.apply_to_content("Initial content.\n");
@@ -300,6 +411,7 @@ Capture failures in bummer.md.
             description: "V1".to_string(),
             content: "Version 1".to_string(),
             path: PathBuf::new(),
+            repo_name: String::new(),
         };
         let applied_v1 = inst_v1.apply_to_content("");
 
@@ -308,6 +420,7 @@ Capture failures in bummer.md.
             description: "V2".to_string(),
             content: "Version 2".to_string(),
             path: PathBuf::new(),
+            repo_name: String::new(),
         };
         let applied_v2 = inst_v2.apply_to_content(&applied_v1);
 
@@ -324,6 +437,7 @@ Capture failures in bummer.md.
             description: "Check".to_string(),
             content: "## Unique Heading\nSome content.".to_string(),
             path: PathBuf::new(),
+            repo_name: String::new(),
         };
 
         let existing = "Preamble.\n\n## Unique Heading\nSome content.\n";
@@ -360,6 +474,7 @@ Capture failures in bummer.md.
             description: "Desc".to_string(),
             content: "## Rules\nRule 1.".to_string(),
             path: PathBuf::new(),
+            repo_name: String::new(),
         };
         let instructions = Instructions {
             list_instructions: vec![inst],
@@ -379,8 +494,8 @@ Capture failures in bummer.md.
         instruction_path.push(DeployType::Instruction.path_str());
         instruction_path.push("learn-from-mistakes.md");
 
-        let result =
-            Instructions::load_instruction(&instruction_path).expect("Failed to load instruction");
+        let result = Instructions::load_instruction(&instruction_path, String::new())
+            .expect("Failed to load instruction");
         assert_eq!(result.name, "learn-from-mistakes");
         assert_eq!(
             result.description,
@@ -392,7 +507,9 @@ Capture failures in bummer.md.
 
     #[test]
     fn load_items_reads_instruction_folder() {
-        let instructions = utils::load_items::<Instruction>(Path::new("src/kaicore/testdata/"));
+        let instructions = utils::load_items::<Instruction>(&repo::Repo::local_link(Path::new(
+            "src/kaicore/testdata/",
+        )));
         let names: Vec<&str> = instructions.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(names, vec!["learn-from-mistakes"]);
     }

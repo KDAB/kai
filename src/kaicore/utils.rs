@@ -24,6 +24,7 @@ use yaml_front_matter::YamlFrontMatter;
 use crate::kaicore::{
     config,
     deploytype::DeployType,
+    manifest::{Manifest, ManifestEntry},
     repo::{self, Repo},
     tooltype,
     traits::{Displayable, Loadable, SelectableItem},
@@ -318,6 +319,29 @@ pub fn list_installed_deployments(project_path: &Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
     for tool in check_current_tool(project_path, global) {
         let tool_path = tool.tool_dir(project_path, global);
+        // The manifest lists what kai installed, for each tool sharing the folder.
+        match Manifest::load(&tool_path) {
+            Ok(Some(manifest)) if !manifest.files.is_empty() => {
+                for tool in manifest.tools() {
+                    println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+                    for entry in manifest.files.iter().filter(|e| e.tool_type == tool) {
+                        if entry.repository_name.is_empty() {
+                            println!("  - {}", entry.display_path());
+                        } else {
+                            println!(
+                                "  - {} (from {})",
+                                entry.display_path(),
+                                entry.repository_name
+                            );
+                        }
+                    }
+                }
+                continue;
+            }
+            Ok(_) => {}
+            Err(err) => eprintln!("{} {err}", Red.paint("Error reading manifest:")),
+        }
+        // No manifest: installed by an older kai, list the folder content.
         println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
         if tool_path.is_dir() {
             get_deploy_files_in_directory(&tool_path)
@@ -365,7 +389,7 @@ pub fn list_repositories(repositories: &[Repo]) {
             println!(
                 "- {} ({}) ({})",
                 repo::display_url(&f.url),
-                f.name.as_deref().unwrap_or("No name defined"),
+                f.name,
                 if f.enabled { "enabled" } else { "disabled" }
             );
 
@@ -405,16 +429,29 @@ pub fn expand_tilde_path(path: &str) -> PathBuf {
     PathBuf::from(path)
 }
 
-pub fn copy_item_files(dest_file: &Path, items: &[PathBuf], item_type: &str) {
-    let dest_file_clone = dest_file.to_path_buf();
-    items.iter().for_each(|path| {
-        debug!("Copying {}: {}", item_type, path.display());
-        let mut item_dest_file = dest_file_clone.clone();
-        item_dest_file.push(path.file_name().unwrap());
-        copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-            eprintln!("{} {:?} {err}", Red.paint("Impossible to copy"), item_type);
-        });
-    });
+/// Copy each `(source path, repository name)` item into `dest_folder` and return
+/// a manifest entry for every file successfully copied. `copy_file` already
+/// reports failures, which are skipped.
+pub fn copy_item_files(
+    dest_folder: &std::path::Path,
+    items: &[(&std::path::Path, &str)],
+    kind: DeployType,
+    tool_type: tooltype::ToolType,
+) -> Vec<ManifestEntry> {
+    items
+        .iter()
+        .filter_map(|(path, repo_name)| {
+            debug!("Copying {}: {}", kind.as_str(), path.display());
+            let file_name = path.file_name()?;
+            copy_file(path, &dest_folder.join(file_name), kind.as_str()).ok()?;
+            Some(ManifestEntry::new(
+                file_name.to_string_lossy().into_owned(),
+                repo_name.to_string(),
+                tool_type,
+                kind,
+            ))
+        })
+        .collect()
 }
 
 pub fn check_current_tool(project_path: &Path, global: bool) -> Vec<tooltype::ToolType> {
@@ -762,13 +799,13 @@ pub fn format_label(name: &str, name_width: usize, description: &str, term_width
     format!("{truncated}…")
 }
 
-/// Load every item of `T`'s kind found in `repository_path`.
+/// Load every item of `T`'s kind found in `repo`.
 ///
 /// A missing folder is not an error: a repository may hold only some of the
 /// item kinds. Entries that cannot be read or loaded are reported and skipped.
 /// The items are sorted by name, as `read_dir` returns them in no fixed order.
-pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
-    let items_path = repository_path.join(T::deploy_type().path_str());
+pub(crate) fn load_items<T: Loadable>(repo: &Repo) -> Vec<T> {
+    let items_path = repo.path.join(T::deploy_type().path_str());
     let mut items = Vec::<T>::new();
 
     match fs::read_dir(&items_path) {
@@ -778,7 +815,7 @@ pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
                     Ok(entry) => {
                         let name = entry.file_name();
                         let item_path = items_path.join(&name);
-                        match T::load(item_path.as_path(), name, repository_path) {
+                        match T::load(item_path.as_path(), name, repo) {
                             Ok(item) => items.push(item),
                             Err(err) => eprintln!(
                                 "{} {}: {err}",
@@ -809,7 +846,7 @@ pub fn load_enabled_items<T: Loadable>(repositories: &[Repo]) -> Vec<T> {
     repositories
         .iter()
         .filter(|repo| repo.enabled)
-        .flat_map(|repo| load_items::<T>(&repo.path))
+        .flat_map(|repo| load_items::<T>(repo))
         .collect()
 }
 
@@ -830,7 +867,7 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
         .filter(|repo| repo.enabled)
         .for_each(|repo| {
             debug!("Loading {} from: {}", T::type_name(), repo.path.display());
-            let loaded = load_items::<T>(&repo.path);
+            let loaded = load_items::<T>(repo);
             if !loaded.is_empty() {
                 println!(
                     "{} {} ({} {})",
@@ -1090,7 +1127,7 @@ mod tests {
         use crate::kaicore::commands::Command;
 
         let temp = tempfile::tempdir().unwrap();
-        let items: Vec<Command> = load_items(temp.path());
+        let items: Vec<Command> = load_items(&Repo::local_link(temp.path()));
         assert!(items.is_empty());
     }
 
@@ -1108,7 +1145,7 @@ mod tests {
         .unwrap();
         fs::write(commands_path.join("broken.toml"), "not = = toml\n").unwrap();
 
-        let items: Vec<Command> = load_items(temp.path());
+        let items: Vec<Command> = load_items(&Repo::local_link(temp.path()));
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].name, "valid.toml");
         assert_eq!(items[0].description, "A valid command");
@@ -1125,7 +1162,7 @@ mod tests {
             fs::write(commands_path.join(name), "description = \"d\"\n").unwrap();
         }
 
-        let items: Vec<Command> = load_items(temp.path());
+        let items: Vec<Command> = load_items(&Repo::local_link(temp.path()));
         let names: Vec<&str> = items.iter().map(|item| item.name.as_str()).collect();
         assert_eq!(names, ["a.toml", "b.toml", "c.toml"]);
     }
