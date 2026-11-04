@@ -179,7 +179,7 @@ pub fn deploy_destination_folder(
 }
 
 /// Lists every file under `path`, as paths relative to `path`.
-pub fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
+fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
     collect_files(path, false)
 }
 
@@ -245,7 +245,7 @@ fn collect_files(path: &std::path::Path, deploy_only: bool) -> io::Result<Vec<st
     Ok(files)
 }
 
-pub fn copy_file(
+fn copy_file(
     path: &std::path::Path,
     destination_path: &std::path::Path,
     type_name: &str,
@@ -733,7 +733,7 @@ pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> boo
     *tool == tooltype::ToolType::Gemini && path.starts_with(DeployType::Agent.path_str())
 }
 
-pub fn display_selected_items<T: Displayable>(items: &[T]) {
+fn display_selected_items<T: Displayable>(items: &[T]) {
     println!(
         "{}",
         Blue.paint(format!(
@@ -777,7 +777,7 @@ pub fn format_label(name: &str, name_width: usize, description: &str, term_width
 /// A missing folder is not an error: a repository may hold only some of the
 /// item kinds. Entries that cannot be read or loaded are reported and skipped.
 /// The items are sorted by name, as `read_dir` returns them in no fixed order.
-pub fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
+pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
     let items_path = repository_path.join(T::deploy_type().path_str());
     let mut items = Vec::<T>::new();
 
@@ -881,7 +881,7 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
     }
 }
 
-pub fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
+fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
     let name_width = items
         .iter()
         .map(|item| item.name().len())

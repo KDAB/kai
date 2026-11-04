@@ -60,7 +60,7 @@ impl Instructions {
         }
     }
 
-    pub fn load_instruction(file_path: &Path) -> io::Result<Instruction> {
+    fn load_instruction(file_path: &Path) -> io::Result<Instruction> {
         let raw = fs::read_to_string(file_path)?;
         let (name, description, content) = Self::parse_instruction_content(&raw, file_path)?;
         Ok(Instruction {
@@ -71,7 +71,7 @@ impl Instructions {
         })
     }
 
-    pub fn parse_instruction_content(
+    fn parse_instruction_content(
         raw: &str,
         file_path: &Path,
     ) -> io::Result<(String, String, String)> {
@@ -142,15 +142,15 @@ impl Instruction {
         Self::default()
     }
 
-    pub fn marker_start(&self) -> String {
+    fn marker_start(&self) -> String {
         format!("<!-- kai:start:{} -->", self.name)
     }
 
-    pub fn marker_end(&self) -> String {
+    fn marker_end(&self) -> String {
         format!("<!-- kai:end:{} -->", self.name)
     }
 
-    pub fn apply_to_content(&self, current: &str) -> String {
+    fn apply_to_content(&self, current: &str) -> String {
         let start_marker = self.marker_start();
         let end_marker = self.marker_end();
         let new_block = format!("{}\n{}\n{}", start_marker, self.content, end_marker);

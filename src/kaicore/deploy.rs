@@ -221,7 +221,8 @@ impl Context {
         Ok(())
     }
 
-    pub fn deploy_elements_from_tool(&self, global: bool) -> bool {
+    #[cfg(test)]
+    pub(crate) fn deploy_elements_from_tool(&self, global: bool) -> bool {
         self.try_deploy_elements_from_tool(global)
             .unwrap_or_else(|error| {
                 eprintln!("Failed to deploy: {error}");

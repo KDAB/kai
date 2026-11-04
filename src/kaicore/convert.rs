@@ -72,7 +72,7 @@ impl Context {
         ExitCode::SUCCESS
     }
     // Copy from https://nick.groenen.me/notes/recursively-copy-files-in-rust/
-    pub fn copy_recursively(
+    fn copy_recursively(
         source: impl AsRef<std::path::Path>,
         destination: impl AsRef<std::path::Path>,
     ) -> std::io::Result<()> {

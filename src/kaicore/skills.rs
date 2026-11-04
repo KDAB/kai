@@ -33,7 +33,7 @@ impl Selectable for Skills {
     }
 }
 impl Skills {
-    pub fn default_skill_file_name() -> &'static str {
+    fn default_skill_file_name() -> &'static str {
         "SKILL.md"
     }
 
