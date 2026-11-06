@@ -15,7 +15,6 @@ use kai::kaicore;
 use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
 use log::debug;
 use std::env;
-use std::io::IsTerminal;
 use std::process::ExitCode;
 
 fn is_source_add_command(command: Option<&Commands>) -> bool {
@@ -109,7 +108,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if should_run_bootstrap(args.command.as_ref(), &current_config) {
-        if !std::io::stdin().is_terminal() {
+        if !kaicore::prompt::is_interactive() {
             println!(
                 "{}",
                 Red.paint("No source repositories configured. Run kai source add first.")
@@ -189,7 +188,7 @@ fn main() -> ExitCode {
         _ => {
             let install_type = match known_deployment_location(&args) {
                 Some(install_type) => install_type,
-                None if !std::io::stdin().is_terminal() => {
+                None if !kaicore::prompt::is_interactive() => {
                     println!(
                         "{}",
                         Red.paint("Specify a project path or --global for unattended deployment.")
@@ -389,7 +388,7 @@ fn check_existing_repository_enabled(
         .filter(|repo| repo.enabled)
         .collect::<Vec<_>>();
     if enabled_repositories.is_empty() {
-        if !std::io::stdin().is_terminal() {
+        if !kaicore::prompt::is_interactive() {
             return Err(std::io::Error::other(
                 "No enabled source repositories. Enable a source before unattended installation.",
             ));
@@ -428,7 +427,7 @@ fn check_existing_repository_path(
             .as_os_str()
             .is_empty()
     {
-        if !std::io::stdin().is_terminal() {
+        if !kaicore::prompt::is_interactive() {
             return Err(std::io::Error::other(
                 "No repository folder configured. Configure it before unattended installation.",
             ));
@@ -460,7 +459,7 @@ fn extract_current_project_path(
         .unwrap_or_else(|| current_dir.unwrap_or_else(|| std::path::PathBuf::from(".")));
     match args.path.is_none() {
         true => {
-            if !std::io::stdin().is_terminal() {
+            if !kaicore::prompt::is_interactive() {
                 anyhow::bail!("Specify a project path for unattended deployment.");
             }
             let project_path = kaicore::utils::input_path(

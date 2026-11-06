@@ -8,7 +8,7 @@
  **
  ****************************************************************************/
 
-use std::io::{self, IsTerminal, Stdout};
+use std::io::{self, Stdout};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -94,7 +94,7 @@ impl Spinner {
         // Plain mode: no TTY (piped output) or the terminal could not be opened.
         // The spinner only prints the message and animates nothing, so the
         // surrounding operation (the clone) keeps working instead of aborting.
-        if !io::stdout().is_terminal() {
+        if !super::is_interactive() {
             println!("{message}");
             return;
         }

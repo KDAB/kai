@@ -8,13 +8,13 @@
  **
  ****************************************************************************/
 
+use crate::kaicore::prompt;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::traits::{Displayable, Selectable};
 use crate::kaicore::{
     agents, commands, deploy, deploytype, instructions, repo, skills, tooltype::ToolType, utils,
 };
 use ansi_term::Colour::{Blue, Green};
-use std::io::IsTerminal;
 use std::path::Path;
 
 #[derive(Debug, Clone, Default)]
@@ -57,7 +57,7 @@ fn run_interactive(
     global: bool,
 ) -> anyhow::Result<()> {
     anyhow::ensure!(
-        std::io::stdin().is_terminal(),
+        prompt::is_interactive(),
         "Specify elements and --tool for unattended installation."
     );
     // We can select deploy type.
@@ -242,7 +242,7 @@ fn run_non_interactive(
     let target_tools = if !options.tools.is_empty() {
         options.tools.clone()
     } else {
-        let selected = if std::io::stdin().is_terminal() {
+        let selected = if prompt::is_interactive() {
             utils::select_multi_tool(None, None)
         } else {
             Err(anyhow::anyhow!("No terminal available"))

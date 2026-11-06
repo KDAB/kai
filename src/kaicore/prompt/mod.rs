@@ -22,3 +22,4 @@ pub mod text;
 pub mod theme;
 
 pub use runner::{Outcome, Prompt, drive, run};
+pub use session::is_interactive;

@@ -17,6 +17,16 @@ use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Widget, Wrap};
 use ratatui::{Terminal, TerminalOptions, Viewport};
 
+/// Whether a question can be asked here.
+///
+/// The viewport is drawn on stdout, so stdout has to be a terminal; stdin may be redirected,
+/// since crossterm reads the keys from the controlling terminal rather than from stdin.
+/// Callers use this before starting an interactive flow, so the user gets their own message
+/// about the unattended alternative instead of an error from `Session::open`.
+pub fn is_interactive() -> bool {
+    io::stdout().is_terminal()
+}
+
 /// Raw mode, bracketed paste and an inline viewport, restored when dropped.
 pub(super) struct Session {
     terminal: Terminal<CrosstermBackend<Stdout>>,
@@ -27,7 +37,7 @@ impl Session {
     where
         F: Fn(u16) -> u16,
     {
-        if !io::stdout().is_terminal() {
+        if !is_interactive() {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "an interactive terminal is required to answer this question",
