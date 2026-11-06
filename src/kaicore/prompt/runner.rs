@@ -103,6 +103,7 @@ pub fn run<P: Prompt>(mut prompt: P) -> io::Result<P::Output> {
         .is_err_and(|e| e.kind() == io::ErrorKind::Interrupted);
 
     if !(result.is_ok() || cancelled) {
+        let _ = session.discard();
         return result;
     }
 

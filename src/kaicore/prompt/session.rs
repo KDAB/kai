@@ -62,6 +62,11 @@ impl Session {
         let p = Paragraph::new(summary).wrap(Wrap { trim: false });
         finish_terminal(&mut self.terminal, p)
     }
+
+    /// Give up on the prompt: clear the viewport and leave nothing in the scrollback.
+    pub(super) fn discard(mut self) -> io::Result<()> {
+        clear_terminal(&mut self.terminal)
+    }
 }
 
 impl Drop for Session {
@@ -98,6 +103,12 @@ pub(super) fn finish_terminal<B: Backend>(
         summary.render(area, buffer);
     })?;
 
+    clear_terminal(terminal)
+}
+
+/// Clear the viewport and park the cursor at its top-left corner, where the next `println!`
+/// must start.
+pub(super) fn clear_terminal<B: Backend>(terminal: &mut Terminal<B>) -> Result<(), B::Error> {
     // clear() puts the cursor back where it was, so move it explicitly afterwards.
     terminal.clear()?;
     let area = terminal.get_frame().area();
@@ -125,6 +136,30 @@ mod tests {
         assert_eq!(viewport_height(0, 24), 1);
         assert_eq!(viewport_height(5, 1), 1);
         assert_eq!(viewport_height(5, 0), 1);
+    }
+
+    #[test]
+    fn clear_empties_the_viewport_and_writes_no_summary() {
+        let mut terminal = Terminal::with_options(
+            TestBackend::new(12, 4),
+            TerminalOptions {
+                viewport: Viewport::Inline(2),
+            },
+        )
+        .unwrap();
+        terminal
+            .draw(|frame| frame.render_widget(Paragraph::new("XXXX\nXXXX"), frame.area()))
+            .unwrap();
+
+        clear_terminal(&mut terminal).unwrap();
+
+        // Nothing is pushed into the scrollback: the prompt failed, so it has nothing to say.
+        terminal.backend().assert_buffer_lines([
+            "            ",
+            "            ",
+            "            ",
+            "            ",
+        ]);
     }
 
     #[test]
