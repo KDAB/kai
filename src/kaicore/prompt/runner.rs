@@ -17,6 +17,7 @@ use ratatui::{Frame, Terminal};
 use std::io;
 
 use super::session::Session;
+use super::spinner;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome<T> {
@@ -94,6 +95,7 @@ where
 
 /// Ask `prompt` in an inline viewport. Cancelling (Esc, Ctrl-C) returns `ErrorKind::Interrupted`.
 pub fn run<P: Prompt>(mut prompt: P) -> io::Result<P::Output> {
+    let _resume: spinner::ResumeGuard = spinner::pause_active();
     let mut session = Session::open(|columns| prompt.height(columns))?;
     let events = std::iter::from_fn(|| Some(event::read()));
     let result = drive(session.terminal(), &mut prompt, events);

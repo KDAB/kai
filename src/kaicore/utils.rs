@@ -28,6 +28,8 @@ use crate::kaicore::{
     traits::{Displayable, Loadable, SelectableItem},
 };
 
+use crate::kaicore::prompt::spinner;
+
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect, select::Select};
 
 // ---------------------------------------------------------------------------
@@ -126,6 +128,8 @@ impl Autocomplete for FilePathCompleter {
 /// Prompt for a filesystem path with Tab-completion.
 /// Optionally pre-fill a default value.
 pub fn input_path(prompt: &str, default: Option<&str>) -> anyhow::Result<String> {
+    // if spinner running it will pause and resume on drop of the _guard
+    let _guard = spinner::pause_active();
     let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
     Ok(match default {
         Some(d) => builder.with_default(d).prompt()?,

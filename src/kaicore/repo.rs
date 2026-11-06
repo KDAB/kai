@@ -73,12 +73,6 @@ pub struct Repo {
 
 impl Repo {
     pub fn clone_repository(&self) -> Result<(), git2::Error> {
-        println!(
-            "{} {} to {}",
-            Green.paint("Cloning repository from"),
-            display_url(&self.url),
-            self.path.display()
-        );
         let git_config = git2::Config::open_default()?;
         let path_existed_before_clone = self.path.exists();
         match clone_with_callbacks(self.url.as_str(), &self.path, &git_config, false) {

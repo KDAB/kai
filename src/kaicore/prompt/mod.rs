@@ -17,6 +17,7 @@ pub mod confirm;
 pub mod multiselect;
 pub mod runner;
 pub mod select;
+pub mod spinner;
 pub mod text;
 pub mod theme;
 

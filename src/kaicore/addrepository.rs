@@ -10,11 +10,10 @@
 
 use std::path::PathBuf;
 
-use crate::kaicore::prompt::text::Input;
+use crate::kaicore::prompt::{spinner::Spinner, text::Input};
 use crate::kaicore::{config, repo};
 
 use ansi_term::Colour::{Green, Red};
-use cliclack::spinner;
 use git2::ErrorCode;
 use url::Url;
 
@@ -139,18 +138,19 @@ pub fn run(
             repo_type,
         };
         if repo.repo_type.owns_local_source_dir() {
-            let spinner = spinner();
-            spinner.start("Installing...");
-
+            let mut spinner = Spinner::default();
+            spinner.start(format!(
+                "Cloning repository from {} to {}",
+                repo.url,
+                repo.path.display()
+            ));
             let result = repo.clone_repository();
             if let Err(error) = result {
-                spinner.stop("Installation failed");
-                println!(
-                    "{} code={:?}, class={:?}",
-                    Red.paint("git2 details:"),
+                spinner.error(format!(
+                    "Installation failed, git2 details: code={:?}, class={:?}",
                     error.code(),
                     error.class()
-                );
+                ));
                 match error.code() {
                     ErrorCode::Auth => {
                         println!(

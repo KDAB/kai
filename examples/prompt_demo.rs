@@ -15,11 +15,14 @@
 
 use std::io;
 use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
 
 use kai::kaicore::prompt::confirm::Confirm;
 use kai::kaicore::prompt::multiselect::MultiSelect;
 use kai::kaicore::prompt::run;
 use kai::kaicore::prompt::select::Select;
+use kai::kaicore::prompt::spinner::Spinner;
 use kai::kaicore::prompt::text::{Input, Password};
 use kai::kaicore::utils::{format_label, term_width};
 
@@ -117,6 +120,39 @@ fn input_validate() -> Input {
     })
 }
 
+/// Plain animation: start, spin for a bit, succeed. `✓ Installation complete` stays behind.
+fn spinner_demo() -> ExitCode {
+    let mut spinner = Spinner::default();
+    spinner.start("Installing...");
+    thread::sleep(Duration::from_secs(2));
+    spinner.stop("Installation complete");
+    ExitCode::SUCCESS
+}
+
+/// Same, ending in failure: `✗ Installation failed` in red.
+fn spinner_error_demo() -> ExitCode {
+    let mut spinner = Spinner::default();
+    spinner.start("Installing...");
+    thread::sleep(Duration::from_secs(2));
+    spinner.error("Installation failed");
+    ExitCode::FAILURE
+}
+
+/// A prompt opens while the spinner is active: `run` pauses the spinner (clearing its
+/// line), draws the prompt alone, and the guard resumes it on the way out. Imitates the
+/// credential questions that `repo.rs` asks from inside the clone.
+fn spinner_pause_demo() -> ExitCode {
+    let mut spinner = Spinner::default();
+    spinner.start("Installing...");
+    thread::sleep(Duration::from_secs(1));
+
+    let answer = run(Input::new("Git username:").default_input("git"));
+
+    thread::sleep(Duration::from_secs(1));
+    spinner.stop("Installation complete");
+    report(answer)
+}
+
 fn main() -> ExitCode {
     let prompt = std::env::args()
         .nth(1)
@@ -146,9 +182,12 @@ fn main() -> ExitCode {
         "multiselect" => report(run(multiselect_tools())),
         "multiselect-long" => report(run(multiselect_long())),
         "multiselect-optional" => report(run(multiselect_optional())),
+        "spinner" => spinner_demo(),
+        "spinner-error" => spinner_error_demo(),
+        "spinner-pause" => spinner_pause_demo(),
         other => {
             println!(
-                "unknown prompt '{other}'; available: input, input-default, input-validate, input-long, password, password-optional, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional"
+                "unknown prompt '{other}'; available: input, input-default, input-validate, input-long, password, password-optional, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional, spinner, spinner-error, spinner-pause"
             );
             ExitCode::FAILURE
         }
