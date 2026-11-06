@@ -312,7 +312,7 @@ pub fn copy_file_with_transform(
 pub fn list_installed_deployments(project_path: &Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
     for tool in check_current_tool(project_path, global) {
-        let tool_path = project_path.join(tool.tool_path(global));
+        let tool_path = tool.tool_dir(project_path, global);
         println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
         if tool_path.is_dir() {
             get_deploy_files_in_directory(&tool_path)
@@ -416,8 +416,7 @@ pub fn check_current_tool(project_path: &Path, global: bool) -> Vec<tooltype::To
     let mut existing_tools = Vec::new();
     let mut seen_paths: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     for tool in tooltype::ToolType::all() {
-        let mut destination_path = PathBuf::from(project_path);
-        destination_path.push(tool.tool_path(global));
+        let destination_path = tool.tool_dir(project_path, global);
         if (destination_path.exists()
             || managed_instruction_path(project_path, *tool, global).is_some())
             && seen_paths.insert(destination_path)

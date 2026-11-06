@@ -244,8 +244,7 @@ impl Context {
                 );
                 return Ok(false);
             }
-            let mut destination_path = self.project_path.clone();
-            destination_path.push(self.tool_type.tool_path(global));
+            let destination_path = self.tool_type.tool_dir(&self.project_path, global);
             self.copy_files(&destination_path, global)?;
             Ok(true)
         } else {

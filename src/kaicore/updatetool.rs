@@ -87,8 +87,7 @@ pub fn run(
             Blue.paint("These files will be deployed:"),
             Green.paint(tool.description()),
         );
-        let mut tool_path = project_path.to_path_buf();
-        tool_path.push(tool.tool_path(global));
+        let tool_path = tool.tool_dir(project_path, global);
 
         files.update_files.iter().for_each(|f| {
             println!("{}", tool_path.join(f).display());

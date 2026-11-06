@@ -7,6 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
@@ -45,6 +46,28 @@ impl clap::ValueEnum for ToolType {
 }
 
 impl ToolType {
+    /// Folder holding the tool's files. In global mode the tool's own environment variable
+    /// (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, …) wins over `project_path/tool_path`.
+    pub fn tool_dir(&self, project_path: &Path, global: bool) -> PathBuf {
+        global
+            .then(|| self.env_tool_dir(env_var))
+            .flatten()
+            .unwrap_or_else(|| project_path.join(self.tool_path(global)))
+    }
+
+    fn env_tool_dir(&self, var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+        let path = |name| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+        match self {
+            ToolType::Claude => path("CLAUDE_CONFIG_DIR"),
+            ToolType::Codex => path("CODEX_HOME"),
+            ToolType::Copilot => path("COPILOT_HOME"),
+            // GEMINI_CLI_HOME replaces the home folder, not the `.gemini` folder itself.
+            ToolType::Gemini => path("GEMINI_CLI_HOME").map(|home| home.join(".gemini")),
+            // OpenCode reads `~/.claude` and ignores CLAUDE_CONFIG_DIR.
+            ToolType::OpenCode => None,
+        }
+    }
+
     pub fn tool_path(&self, global: bool) -> &'static str {
         match self {
             ToolType::Claude => ".claude",
@@ -62,37 +85,20 @@ impl ToolType {
     }
 
     pub fn instruction_file_path(&self, project_path: &Path, global: bool) -> Option<PathBuf> {
-        let file_path = match self {
-            ToolType::Claude | ToolType::OpenCode => {
-                if global {
-                    project_path.join(".claude").join("CLAUDE.md")
-                } else {
-                    project_path.join("CLAUDE.md")
-                }
-            }
-            ToolType::Codex => {
-                if global {
-                    project_path.join(".codex").join("AGENTS.md")
-                } else {
-                    project_path.join("AGENTS.md")
-                }
-            }
-            ToolType::Gemini => {
-                if global {
-                    project_path.join(".gemini").join("GEMINI.md")
-                } else {
-                    project_path.join("GEMINI.md")
-                }
-            }
+        let file_name = match self {
+            ToolType::Claude | ToolType::OpenCode => "CLAUDE.md",
+            ToolType::Codex => "AGENTS.md",
+            ToolType::Gemini => "GEMINI.md",
+            ToolType::Copilot if global => return None,
             ToolType::Copilot => {
-                if global {
-                    return None;
-                } else {
-                    project_path.join(".github").join("copilot-instructions.md")
-                }
+                return Some(project_path.join(".github").join("copilot-instructions.md"));
             }
         };
-        Some(file_path)
+        Some(if global {
+            self.tool_dir(project_path, global).join(file_name)
+        } else {
+            project_path.join(file_name)
+        })
     }
 
     pub fn as_str(&self) -> &'static str {
@@ -124,6 +130,17 @@ impl ToolType {
             ToolType::Codex,
         ]
     }
+}
+
+/// Tests shouldn't be affected by the developer's environment variables
+#[cfg(not(test))]
+fn env_var(name: &str) -> Option<OsString> {
+    std::env::var_os(name)
+}
+
+#[cfg(test)]
+fn env_var(_name: &str) -> Option<OsString> {
+    None
 }
 
 #[cfg(test)]
@@ -177,6 +194,24 @@ mod tests {
             ToolType::Copilot.instruction_file_path(project, false),
             Some(project.join(".github/copilot-instructions.md"))
         );
+    }
+
+    #[test]
+    fn test_tool_type_env_tool_dir() {
+        use std::ffi::OsString;
+        let var = |name: &str| match name {
+            "CLAUDE_CONFIG_DIR" => Some(OsString::from("/cfg/claude")),
+            "CODEX_HOME" => Some(OsString::from("/cfg/codex")),
+            "COPILOT_HOME" => Some(OsString::from("")),
+            "GEMINI_CLI_HOME" => Some(OsString::from("/cfg/gemini")),
+            _ => None,
+        };
+        let dir = |tool: ToolType| tool.env_tool_dir(var);
+        assert_eq!(dir(ToolType::Claude), Some("/cfg/claude".into()));
+        assert_eq!(dir(ToolType::Codex), Some("/cfg/codex".into()));
+        assert_eq!(dir(ToolType::Copilot), None);
+        assert_eq!(dir(ToolType::Gemini), Some("/cfg/gemini/.gemini".into()));
+        assert_eq!(dir(ToolType::OpenCode), None);
     }
 
     #[test]

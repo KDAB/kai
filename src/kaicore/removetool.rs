@@ -71,7 +71,7 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
                 utils::join_info_tool_type(&selected)
             );
             for deploy_type in selected {
-                let tool_path = project_path.join(deploy_type.tool_path(global));
+                let tool_path = deploy_type.tool_dir(project_path, global);
                 if tool_path.exists() {
                     match remove_deployed_directories(&tool_path) {
                         Ok(_) => {

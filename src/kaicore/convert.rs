@@ -28,8 +28,7 @@ impl Context {
         Self::default()
     }
     pub fn convert_to_tool(&self, global: bool) -> ExitCode {
-        let mut dest_file = PathBuf::from(&self.project_path);
-        dest_file.push(self.to_type.tool_path(global));
+        let dest_file = self.to_type.tool_dir(&self.project_path, global);
         if utils::create_folder(&dest_file).is_err() {
             return ExitCode::from(1);
         }
@@ -39,10 +38,9 @@ impl Context {
             self.to_type.as_str(),
             dest_file.display()
         );
-        let mut project_folder = PathBuf::from(&self.project_path);
-        project_folder.push(self.from_type.tool_path(global));
+        let project_folder = self.from_type.tool_dir(&self.project_path, global);
 
-        if self.from_type.tool_path(global) == self.to_type.tool_path(global) {
+        if project_folder == dest_file {
             println!(
                 "{}",
                 Red.paint(format!(
@@ -57,12 +55,10 @@ impl Context {
         match Context::copy_recursively(&project_folder, &dest_file) {
             Ok(_) => {
                 println!("{}", Green.paint("Conversion completed successfully."));
-                let mut original_tools_path = PathBuf::from(&self.project_path);
-                original_tools_path.push(self.from_type.tool_path(global));
                 println!(
                     "{} : {}",
                     Blue.paint("You can remove old files if needed."),
-                    original_tools_path.display()
+                    project_folder.display()
                 );
             }
             Err(err) => {

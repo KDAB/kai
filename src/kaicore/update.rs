@@ -49,8 +49,7 @@ impl Update {
         self.tool_type.iter().for_each(|tool| {
             debug!("Listing files for tool: {}", tool.as_str());
 
-            let mut tool_path = self.project_path.clone();
-            tool_path.push(tool.tool_path(global));
+            let tool_path = tool.tool_dir(&self.project_path, global);
 
             match utils::get_deploy_files_in_directory(&tool_path) {
                 Ok(files) => {
@@ -109,8 +108,7 @@ impl Update {
         let mut success = true;
         for (tool, files) in files_to_update {
             debug!("Updating tool: {}", tool.as_str());
-            let mut tool_path = self.project_path.clone();
-            tool_path.push(tool.tool_path(global));
+            let tool_path = tool.tool_dir(&self.project_path, global);
             debug!("Tool path: {}", tool_path.display());
             debug!("Number of skills: {}", files.update_skills.len());
             // Install skill too. Skills live in the tool's `skills` sub-folder, not at
