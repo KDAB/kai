@@ -64,6 +64,25 @@ fn main() -> ExitCode {
     // Parse command line.
     let args = Cli::parse();
 
+    if args.global
+        && matches!(
+            args.command,
+            Some(
+                Commands::Source { .. }
+                    | Commands::Tools {}
+                    | Commands::Settings {}
+                    | Commands::ChangeRepositoriesFolder {}
+            )
+        )
+    {
+        Cli::command()
+            .error(
+                ErrorKind::ArgumentConflict,
+                "'--global' cannot be used with this subcommand",
+            )
+            .exit();
+    }
+
     // The completion script is meant to be evaluated by the shell, so it
     // must be printed alone (no banner, no config bootstrap).
     if let Some(Commands::Completions { shell }) = &args.command {
@@ -136,24 +155,6 @@ fn main() -> ExitCode {
         parse_commandline_and_process(&args, current_config, &config_path, &global_path, true)
     };
 
-    if args.global
-        && matches!(
-            args.command,
-            Some(
-                Commands::Source { .. }
-                    | Commands::Tools {}
-                    | Commands::Settings {}
-                    | Commands::ChangeRepositoriesFolder {}
-            )
-        )
-    {
-        Cli::command()
-            .error(
-                ErrorKind::ArgumentConflict,
-                "'--global' cannot be used with this subcommand",
-            )
-            .exit();
-    }
     match args.command.as_ref() {
         // Listing the repositories (no subcommand) and managing them (source) are the
         // same for local and global, so neither needs a deployment location.
