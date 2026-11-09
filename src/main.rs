@@ -111,9 +111,9 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
         };
-        if kaicore::addrepository::run(&current_config, &config_path, "", &None).is_err() {
+        if let Err(error) = kaicore::addrepository::run(&current_config, &config_path, "", &None) {
             println!(
-                "{}",
+                "{} {error}",
                 Red.paint("Failed to add a source repository. Aborting.")
             );
             return ExitCode::from(1);
