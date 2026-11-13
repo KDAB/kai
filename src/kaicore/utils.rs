@@ -11,6 +11,7 @@ use ansi_term::Colour::{Blue, Green, Red};
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::{
     env,
     fs::{self, create_dir_all},
@@ -641,6 +642,13 @@ fn slugify(s: &str) -> String {
         .join("-")
 }
 
+#[derive(Deserialize, Debug)]
+pub(crate) struct SkillFrontMatter {
+    pub name: String,
+    pub description: String,
+    pub category: Option<String>,
+}
+
 /// Parsed agent/skill frontmatter metadata.
 #[derive(Deserialize, Debug)]
 pub(crate) struct AgentFrontMatter {
@@ -859,6 +867,20 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
     }
 }
 
+fn sort_items<T: SelectableItem>(items: &[T]) -> Vec<T> {
+    let mut items = items.to_vec();
+    items.sort_by(|a, b| {
+        let group_a = a.group().to_lowercase();
+        let group_b = b.group().to_lowercase();
+        match group_a.cmp(&group_b) {
+            Ordering::Equal if group_a.is_empty() => Ordering::Equal,
+            Ordering::Equal => a.name().to_lowercase().cmp(&b.name().to_lowercase()),
+            other => other,
+        }
+    });
+    items
+}
+
 fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
     let name_width = items
         .iter()
@@ -867,12 +889,14 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
         .unwrap_or(0);
     let mut selector = MultiSelect::new(prompt);
     let term_width = term_width();
-    for item in items {
+    let items = sort_items(items);
+
+    for item in &items {
         selector = selector.item(item.clone(), item.format_label(name_width, term_width), "");
     }
     selector = selector.item(T::empty(), "All of the above", "");
     match selector.interact() {
-        Ok(selected) if selected.contains(&T::empty()) => Ok(items.to_vec()),
+        Ok(selected) if selected.contains(&T::empty()) => Ok(items),
         Ok(selected) => Ok(selected),
         Err(error) => Err(error.to_string()),
     }
@@ -881,6 +905,135 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // The ordering tests below drive `sort_items`: the group/name comparator of
+    // `select_from_list`, lifted into a function of its own so that it can be
+    // reached without running an interactive prompt.
+
+    /// Build a skill carrying only the fields the ordering looks at.
+    fn skill(name: &str, category: &str) -> crate::kaicore::skills::Skill {
+        crate::kaicore::skills::Skill {
+            name: name.to_string(),
+            category: category.to_string(),
+            ..crate::kaicore::skills::Skill::new()
+        }
+    }
+
+    #[test]
+    fn test_sort_items_groups_by_category_then_name() {
+        let items = vec![
+            skill("review-qt", "Review"),
+            skill("deploy", "Build"),
+            skill("review-cpp", "Review"),
+            skill("bundle", "Build"),
+        ];
+
+        let sorted: Vec<String> = sort_items(&items)
+            .iter()
+            .map(|item| format!("{}/{}", item.category, item.name))
+            .collect();
+
+        assert_eq!(
+            sorted,
+            vec![
+                "Build/bundle",
+                "Build/deploy",
+                "Review/review-cpp",
+                "Review/review-qt",
+            ],
+            "skills must come out grouped by category and alphabetical inside a group"
+        );
+    }
+
+    #[test]
+    fn test_sort_items_keeps_each_group_contiguous() {
+        // Phase 3 walks the sorted list once to draw its headers, which only
+        // works if a category never reappears after another one.
+        let items = vec![
+            skill("zeta", "Review"),
+            skill("alpha", crate::kaicore::skills::Skill::UNCATEGORIZED),
+            skill("beta", "Review"),
+            skill("omega", crate::kaicore::skills::Skill::UNCATEGORIZED),
+        ];
+
+        let groups: Vec<String> = sort_items(&items)
+            .iter()
+            .map(|item| item.category.clone())
+            .collect();
+        let mut seen: Vec<String> = Vec::new();
+        for group in &groups {
+            if seen.last() != Some(group) {
+                assert!(
+                    !seen.contains(group),
+                    "category {group} appears in two separate runs: {groups:?}"
+                );
+                seen.push(group.clone());
+            }
+        }
+        assert_eq!(
+            seen,
+            vec!["Review", crate::kaicore::skills::Skill::UNCATEGORIZED]
+        );
+    }
+
+    #[test]
+    fn test_sort_items_leaves_ungrouped_items_in_load_order() {
+        // Commands and agents inherit the empty default group, and the plan
+        // requires their lists to look exactly as they did before.
+        use crate::kaicore::commands::Command;
+
+        let command = |name: &str| Command {
+            name: name.to_string(),
+            ..Command::new()
+        };
+        let items = vec![command("zeta"), command("alpha"), command("middle")];
+
+        let sorted: Vec<String> = sort_items(&items)
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+
+        assert_eq!(
+            sorted,
+            vec!["zeta", "alpha", "middle"],
+            "items without a group must keep the order they were loaded in"
+        );
+    }
+
+    #[test]
+    fn test_sort_items_does_not_reorder_a_single_group() {
+        // Same guarantee, stated for a list that is entirely ungrouped but
+        // already alphabetical: the sort must be a no-op either way.
+        use crate::kaicore::agents::Agent;
+
+        let agent = |name: &str| Agent {
+            name: name.to_string(),
+            ..Agent::new()
+        };
+        let items = vec![agent("c-agent"), agent("a-agent"), agent("b-agent")];
+
+        let sorted: Vec<String> = sort_items(&items)
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+
+        assert_eq!(sorted, vec!["c-agent", "a-agent", "b-agent"]);
+    }
+
+    #[test]
+    fn test_sort_items_never_introduces_the_sentinel() {
+        use crate::kaicore::skills::Skill;
+        use crate::kaicore::traits::SelectableItem;
+
+        let items = vec![skill("review-cpp", "Review"), skill("bundle", "Build")];
+        let sorted = sort_items(&items);
+
+        assert_eq!(sorted.len(), items.len());
+        assert!(
+            !sorted.contains(&Skill::empty()),
+            "the \"All of the above\" sentinel is appended after sorting, so it stays last"
+        );
+    }
 
     #[test]
     fn test_load_items_returns_nothing_when_folder_is_missing() {

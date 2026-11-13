@@ -7,13 +7,14 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
+use crate::kaicore::skills::Skills;
 use crate::kaicore::{
     deploytype::DeployType,
     repo,
-    skills::Skills,
     traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem},
-    utils,
+    utils::{self},
 };
+
 use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
@@ -131,32 +132,39 @@ impl Agent {
     }
     pub fn load_agent(agent_path: &Path, repository_path: &Path) -> std::io::Result<Agent> {
         debug!("Loading agent from file: {}", agent_path.display());
-        let (description, skills, name) = Agent::parse_header_information(agent_path)?;
-        let skills = skills.map(|s| Agent::load_skills(s, repository_path, &name));
+        let agent_medatada = Agent::parse_header_information(agent_path)?;
+
+        let skills = agent_medatada
+            .skills
+            .map(|s| Agent::load_skills(s, repository_path, &agent_medatada.name));
+
         Ok(Agent {
-            name,
-            description,
+            name: agent_medatada.name,
+            description: agent_medatada.description,
             path: agent_path.to_path_buf(),
             skills,
         })
     }
-    fn load_skills(skill_names: Vec<String>, repository_path: &Path, agent_name: &str) -> Skills {
+    fn load_skills(skills_list: Vec<String>, repository_path: &Path, agent_name: &str) -> Skills {
         let mut skills = Skills::new();
         let base_skills_path = repository_path.join(DeployType::Skill.path_str());
 
-        skill_names.iter().for_each(|skill_name| {
-            let skill_path = base_skills_path.join(skill_name);
+        skills_list.iter().for_each(|skill| {
+            let skill_path = base_skills_path.join(skill);
 
-            debug!("Loading skill {skill_name} for agent {agent_name}");
+            debug!("Loading skill {skill} for agent {agent_name}");
             debug!(
                 "Loading repository_path {} for skill_path {}",
                 repository_path.display(),
                 skill_path.display()
             );
-            match Skills::load_skill(skill_path.as_path(), std::ffi::OsStr::new(skill_name)) {
+            match Skills::load_skill(
+                skill_path.as_path(),
+                std::ffi::OsStr::new(skill.clone().as_str()),
+            ) {
                 Ok(skill) => skills.list_skills.push(skill),
                 Err(err) => eprintln!(
-                    "{} {skill_name} for agent {agent_name}: {:?}",
+                    "{} {skill} for agent {agent_name}: {:?}",
                     Red.paint("Impossible to load skill"),
                     err
                 ),
@@ -165,9 +173,7 @@ impl Agent {
         skills
     }
 
-    fn parse_header_information(
-        path: &Path,
-    ) -> std::io::Result<(String, Option<Vec<String>>, String)> {
+    fn parse_header_information(path: &Path) -> std::io::Result<utils::AgentFrontMatter> {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
@@ -175,11 +181,7 @@ impl Agent {
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         debug!("Parsed YAML front matter: {:?}", result.metadata);
-        Ok((
-            result.metadata.description,
-            result.metadata.skills,
-            result.metadata.name,
-        ))
+        Ok(result.metadata)
     }
 }
 

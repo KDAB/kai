@@ -1,6 +1,7 @@
 ---
 name: review-cpp
 description: C++ specific technical review priorities
+category: Review
 ---
 
 # C++ Technical Review Checklist

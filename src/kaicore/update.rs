@@ -228,6 +228,7 @@ mod tests {
                         sub_folder_name: "example".to_string(),
                         description: "Example".to_string(),
                         skill_folder_path: skill_path,
+                        category: String::new(),
                     }],
                 }],
             },

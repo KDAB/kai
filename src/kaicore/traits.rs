@@ -28,6 +28,9 @@ pub trait Displayable {
 pub trait SelectableItem: Clone + PartialEq + Eq + Displayable {
     fn format_label(&self, name_width: usize, term_width: usize) -> String;
     fn empty() -> Self;
+    fn group(&self) -> String {
+        Default::default()
+    }
 }
 
 /// An item loaded from one entry of a repository folder: a command file, a

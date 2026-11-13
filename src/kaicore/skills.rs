@@ -1,12 +1,12 @@
 /****************************************************************************
-**
-** This file is part of the KAI project.
-**
-** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
-**
-** SPDX-License-Identifier: MIT
-**
-****************************************************************************/
+ **
+ ** This file is part of the KAI project.
+ **
+ ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+ **
+ ** SPDX-License-Identifier: MIT
+ **
+ ****************************************************************************/
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::{deploytype::DeployType, repo, utils};
 use ansi_term::Colour::Red;
@@ -58,17 +58,20 @@ impl Skills {
         let metadata = Self::parse_file_header_information(&skill_md_path)?;
         Ok(Skill {
             name: metadata.name,
-            sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             description: metadata.description,
+            category: metadata
+                .category
+                .unwrap_or(Skill::UNCATEGORIZED.to_string()),
+            sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             skill_folder_path: skill_path.to_path_buf(),
         })
     }
 
-    fn parse_file_header_information(path: &Path) -> std::io::Result<utils::AgentFrontMatter> {
+    fn parse_file_header_information(path: &Path) -> std::io::Result<utils::SkillFrontMatter> {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
-        let result = YamlFrontMatter::parse::<utils::AgentFrontMatter>(&content)
+        let result = YamlFrontMatter::parse::<utils::SkillFrontMatter>(&content)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         debug!("Parsed YAML front matter: {:?}", result.metadata);
@@ -82,6 +85,7 @@ pub struct Skill {
     pub sub_folder_name: String,
     pub description: String,
     pub skill_folder_path: PathBuf,
+    pub category: String,
 }
 
 impl Displayable for Skill {
@@ -102,6 +106,10 @@ impl SelectableItem for Skill {
     fn empty() -> Self {
         Skill::new()
     }
+
+    fn group(&self) -> String {
+        self.category.clone()
+    }
 }
 
 impl Loadable for Skill {
@@ -119,6 +127,8 @@ impl Loadable for Skill {
 }
 
 impl Skill {
+    pub const UNCATEGORIZED: &str = "Uncategorized";
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -152,6 +162,35 @@ mod tests {
         assert!(skill.description.is_empty());
         assert!(skill.skill_folder_path.as_os_str().is_empty());
         assert!(skill.sub_folder_name.is_empty());
+        assert!(
+            skill.category.is_empty(),
+            "the default category must stay empty so the sentinel is never grouped"
+        );
+    }
+
+    #[test]
+    fn test_empty_skill_is_an_uncategorized_sentinel() {
+        use crate::kaicore::traits::SelectableItem;
+
+        let sentinel = Skill::empty();
+        assert!(sentinel.category.is_empty());
+        assert!(sentinel.group().is_empty());
+        assert_eq!(
+            sentinel,
+            Skill::empty(),
+            "the sentinel must keep comparing equal to itself"
+        );
+    }
+
+    #[test]
+    fn test_group_returns_the_category() {
+        use crate::kaicore::traits::SelectableItem;
+
+        let skill = Skill {
+            category: "Review".to_string(),
+            ..Skill::new()
+        };
+        assert_eq!(skill.group(), "Review");
     }
 
     #[test]
@@ -187,6 +226,7 @@ mod tests {
             sub_folder_name: "example".to_string(),
             description: "Example".to_string(),
             skill_folder_path: skill_path,
+            category: String::new(),
         };
         skill.deploy(&destination, &destination);
 
@@ -228,5 +268,64 @@ mod tests {
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");
         assert_eq!(result.skill_folder_path, skills_path);
+        assert_eq!(
+            result.category,
+            Skill::UNCATEGORIZED,
+            "a skill without a category must fall back to the shared label"
+        );
+    }
+
+    #[test]
+    fn test_load_skill_reads_the_declared_category() {
+        let mut skills_path = std::path::PathBuf::from("src/kaicore/testdata/");
+        skills_path.push(DeployType::Skill.path_str());
+        skills_path.push("review-cpp");
+        let result = Skills::load_skill(skills_path.as_path(), std::ffi::OsStr::new("review-cpp"))
+            .expect("Failed to load skill");
+        assert_eq!(result.name, "review-cpp");
+        assert_eq!(result.category, "Review");
+    }
+
+    /// Write a SKILL.md holding `frontmatter` and load it.
+    fn load_skill_with_frontmatter(
+        temp: &tempfile::TempDir,
+        frontmatter: &str,
+    ) -> std::io::Result<Skill> {
+        let skill_path = temp.path().join("example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(
+            skill_path.join("SKILL.md"),
+            format!("---\n{frontmatter}---\n\n# Body\n"),
+        )
+        .unwrap();
+        Skills::load_skill(&skill_path, std::ffi::OsStr::new("example"))
+    }
+
+    #[test]
+    fn test_load_skill_tolerates_undeclared_frontmatter_keys() {
+        let temp = tempfile::tempdir().unwrap();
+        let skill = load_skill_with_frontmatter(
+            &temp,
+            "name: example\ndescription: An example\ncategory: Review\nallowed-tools: Bash\nmodel: opus\n",
+        )
+        .expect("undeclared keys must not break parsing");
+        assert_eq!(skill.name, "example");
+        assert_eq!(skill.description, "An example");
+        assert_eq!(skill.category, "Review");
+    }
+
+    #[test]
+    fn test_load_skill_falls_back_when_category_is_absent() {
+        let temp = tempfile::tempdir().unwrap();
+        let skill = load_skill_with_frontmatter(&temp, "name: example\ndescription: An example\n")
+            .expect("Failed to load skill");
+        assert_eq!(skill.category, Skill::UNCATEGORIZED);
+    }
+
+    #[test]
+    fn test_uncategorized_is_a_shared_constant() {
+        // The selector header and the loader must read the same label, so the
+        // fallback lives on `Skill` rather than being spelled out twice.
+        assert_eq!(Skill::UNCATEGORIZED, "Uncategorized");
     }
 }

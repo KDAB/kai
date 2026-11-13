@@ -1,6 +1,7 @@
 ---
 name: review-qt
 description: Qt specific technical review priorities
+category: Review
 ---
 
 # Qt Technical Review Checklist
