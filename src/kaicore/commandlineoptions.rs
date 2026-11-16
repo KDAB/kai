@@ -31,32 +31,20 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 #[command(author, version, about, long_about = None)]
 pub enum SourceSubCommands {
-    #[command(arg_required_else_help = false, long_about = "Add source repository.")]
+    #[command(long_about = "Add source repository.")]
     Add {
         #[arg(help = "The path or URL of the source repository to add.")]
         url: String,
         #[arg(help = "Name of repository")]
         name: Option<String>,
     },
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Remove source repositories."
-    )]
+    #[command(long_about = "Remove source repositories.")]
     Remove {},
-    #[command(
-        arg_required_else_help = false,
-        long_about = "List source repositories."
-    )]
+    #[command(long_about = "List source repositories.")]
     List {},
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Enable source repositories."
-    )]
+    #[command(long_about = "Enable source repositories.")]
     Enable {},
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Update source repositories."
-    )]
+    #[command(long_about = "Update source repositories.")]
     Update {},
 }
 
@@ -64,7 +52,6 @@ pub enum SourceSubCommands {
 #[command(arg_required_else_help = false)]
 pub enum Commands {
     #[command(
-        arg_required_else_help = false,
         long_about = "Convert the installed agents/skills/commands for use with another tool."
     )]
     Convert {
@@ -85,10 +72,7 @@ pub enum Commands {
         )]
         to: Option<ToolType>,
     },
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Update installed agents/skills/commands to the latest version."
-    )]
+    #[command(long_about = "Update installed agents/skills/commands to the latest version.")]
     Update {
         #[arg(
             long = "agent",
@@ -100,37 +84,24 @@ pub enum Commands {
         #[arg(long = "yes", short = 'y', help = "Automatically confirm the update.")]
         autoconfirm: bool,
     },
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Remove the installed agents/skills/commands from your project."
-    )]
+    #[command(long_about = "Remove the installed agents/skills/commands from your project.")]
     Remove {},
-    #[command(
-        arg_required_else_help = false,
-        long_about = "List all deployments that are installed in the project directory."
-    )]
+    #[command(long_about = "List all deployments that are installed in the project directory.")]
     List {},
     #[command(
-        arg_required_else_help = false,
         long_about = "Manage source repositories (Add/Remove/List/Enable/Update repositories)."
     )]
     Source {
         #[command(subcommand)]
         sub_command: SourceSubCommands,
     },
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Display the current settings."
-    )]
+    #[command(long_about = "Display the current settings.")]
     Settings {},
-    #[command(
-        arg_required_else_help = false,
-        long_about = "Change the folder for repositories."
-    )]
+    #[command(long_about = "Change the folder for repositories.")]
     ChangeRepositoriesFolder {},
-    #[command(arg_required_else_help = false, long_about = "List all tools.")]
+    #[command(long_about = "List all tools.")]
     Tools {},
-    #[command(arg_required_else_help = false, long_about = "Install tools.")]
+    #[command(long_about = "Install tools.")]
     Install {
         #[arg(
             long = "agent",
