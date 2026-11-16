@@ -14,11 +14,11 @@ pub fn run(
     current_config: &config::KaiConfig,
     config_path: &Option<std::path::PathBuf>,
 ) -> ExitCode {
-    let should_continue = Confirm::new("Do you want change the repository folder?")
+    let should_continue = Confirm::new("Do you want to change the repository folder?")
         .interact()
         .unwrap_or(false);
     if !should_continue {
-        println!("{}", Red.paint("Update cancelled by user."));
+        println!("{}", Red.paint("Change cancelled by user."));
         return ExitCode::from(1);
     }
     println!("Changing repositories folder...");
