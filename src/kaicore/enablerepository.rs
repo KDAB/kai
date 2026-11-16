@@ -20,7 +20,7 @@ pub fn run(
     config_path: &Option<PathBuf>,
 ) -> std::io::Result<()> {
     if current_config.repositories().is_empty() {
-        println!("{}", Red.paint("No repositories found. Nothing to enable."));
+        eprintln!("{}", Red.paint("No repositories found. Nothing to enable."));
         return Err(std::io::Error::other(
             "No repositories found. Nothing to enable.",
         ));
@@ -72,7 +72,7 @@ pub fn run(
                 ..current_config.clone()
             };
             if let Err(error) = updated_config.save(config_path) {
-                println!(
+                eprintln!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
                     Red.paint(error.to_string())
@@ -91,7 +91,7 @@ pub fn run(
             return Err(error);
         }
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             return Err(std::io::Error::other(format!(
                 "Failed to read input: {error}"
             )));

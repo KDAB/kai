@@ -24,7 +24,7 @@ pub fn run(
     // `--from` and `--to` require each other, so clap gives us either both or neither.
     if let (Some(from_type), Some(to_type)) = (from, to) {
         if !existing_tools.contains(&from_type) {
-            println!(
+            eprintln!(
                 "{} {}",
                 from_type.as_str(),
                 Red.paint("doesn't exist. No conversion possible.")
@@ -33,7 +33,7 @@ pub fn run(
         }
 
         if existing_tools.contains(&to_type) {
-            println!(
+            eprintln!(
                 "{} {}",
                 to_type.as_str(),
                 Red.paint("already exists. No conversion possible.")
@@ -43,7 +43,7 @@ pub fn run(
         if (from_type == tooltype::ToolType::Claude && to_type == tooltype::ToolType::OpenCode)
             || (from_type == tooltype::ToolType::OpenCode && to_type == tooltype::ToolType::Claude)
         {
-            println!(
+            eprintln!(
                 "{} and {} {}",
                 from_type.as_str(),
                 to_type.as_str(),

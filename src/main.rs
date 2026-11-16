@@ -95,7 +95,7 @@ fn main() -> ExitCode {
     // Load default config file.
     let config_path = KaiConfig::config_file_path();
     if config_path.is_none() {
-        println!(
+        eprintln!(
             "{}",
             Red.paint("Unable to determine config file path. Aborting.")
         );
@@ -104,14 +104,14 @@ fn main() -> ExitCode {
     let mut current_config = KaiConfig::load(&config_path);
     if should_show_help(args.command.as_ref(), &current_config) {
         if let Err(e) = Cli::command().print_help() {
-            println!("{}", Red.paint(format!("Failed to print help: {e}")));
+            eprintln!("{}", Red.paint(format!("Failed to print help: {e}")));
             return ExitCode::from(1);
         }
         return ExitCode::SUCCESS;
     }
     if should_run_bootstrap(args.command.as_ref(), &current_config) {
         if !prompt::is_interactive() {
-            println!(
+            eprintln!(
                 "{}",
                 Red.paint("No source repositories configured. Run kai source add first.")
             );
@@ -124,7 +124,7 @@ fn main() -> ExitCode {
         current_config = match check_existing_repository_path(&current_config, &config_path) {
             Ok(updated_config) => updated_config,
             Err(e) => {
-                println!(
+                eprintln!(
                     "{}",
                     Red.paint(format!("Failed to add a source repository. Aborting: {e}"))
                 );
@@ -132,7 +132,7 @@ fn main() -> ExitCode {
             }
         };
         if let Err(error) = addrepository::run(&current_config, &config_path, "", &None) {
-            println!(
+            eprintln!(
                 "{} {error}",
                 Red.paint("Failed to add a source repository. Aborting.")
             );
@@ -142,7 +142,7 @@ fn main() -> ExitCode {
     let current_config = &KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
         let Some(global_path) = dirs::home_dir() else {
-            println!(
+            eprintln!(
                 "{}",
                 Red.paint("Unable to determine the HOME folder. Aborting.")
             );
@@ -191,7 +191,7 @@ fn main() -> ExitCode {
             let install_type = match known_deployment_location(&args) {
                 Some(install_type) => install_type,
                 None if !prompt::is_interactive() => {
-                    println!(
+                    eprintln!(
                         "{}",
                         Red.paint("Specify a project path or --global for unattended deployment.")
                     );
@@ -200,7 +200,7 @@ fn main() -> ExitCode {
                 None => match utils::define_deployment_location() {
                     Ok(install_type) => install_type,
                     Err(error) => {
-                        println!(
+                        eprintln!(
                             "{} {}",
                             Red.paint("Failed to select a deployment location:"),
                             Red.paint(error.to_string())
@@ -242,7 +242,7 @@ fn check_project_path(
         match extract_current_project_path(args, current_config.last_project_path.clone()) {
             Ok(path) => path,
             Err(error) => {
-                println!(
+                eprintln!(
                     "{} {}",
                     Red.paint("Failed to determine the project path:"),
                     Red.paint(error.to_string())
@@ -272,7 +272,7 @@ fn check_project_path(
                 ..current_config.clone()
             };
             if let Err(error) = updated_config.save(config_path) {
-                println!(
+                eprintln!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
                     Red.paint(error.to_string())
@@ -281,7 +281,7 @@ fn check_project_path(
             Some(project_path)
         }
         false => {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Path doesn't exist. Please provide a valid path."),
                 project_path.display()
@@ -356,7 +356,7 @@ fn parse_commandline_and_process(
             all,
         }) => {
             if let Err(error) = check_existing_repository_enabled(current_config, config_path) {
-                println!("{}", Red.paint(error.to_string()));
+                eprintln!("{}", Red.paint(error.to_string()));
                 return false;
             }
             let updated_config = KaiConfig::load(config_path);
@@ -374,7 +374,7 @@ fn parse_commandline_and_process(
                 global,
                 &options,
             ) {
-                println!("{} {error}", Red.paint("Installation failed:"));
+                eprintln!("{} {error}", Red.paint("Installation failed:"));
                 return false;
             }
         }

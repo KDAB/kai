@@ -155,7 +155,7 @@ impl Agent {
             );
             match Skills::load_skill(skill_path.as_path(), std::ffi::OsStr::new(skill_name)) {
                 Ok(skill) => skills.list_skills.push(skill),
-                Err(err) => println!(
+                Err(err) => eprintln!(
                     "{} {skill_name} for agent {agent_name}: {:?}",
                     Red.paint("Impossible to load skill"),
                     err

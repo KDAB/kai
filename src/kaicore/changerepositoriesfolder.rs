@@ -21,7 +21,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
     }
     println!("Changing repositories folder...");
     if let Err(error) = utils::define_repository_folder(current_config, config_path) {
-        println!("{}", Red.paint(error.to_string()));
+        eprintln!("{}", Red.paint(error.to_string()));
         return ExitCode::from(1);
     }
     ExitCode::SUCCESS

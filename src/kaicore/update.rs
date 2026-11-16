@@ -87,7 +87,7 @@ impl Update {
                     );
                 }
                 Err(err) => {
-                    println!(
+                    eprintln!(
                         "{} {}: {}",
                         Red.paint("Error reading tool directory"),
                         tool_path.display(),
@@ -162,7 +162,7 @@ impl Update {
                                 debug!("File {} updated successfully", file.display());
                             }
                             Err(err) => {
-                                println!("{} {err}", Red.paint("Error updating file:"));
+                                eprintln!("{} {err}", Red.paint("Error updating file:"));
                                 success = false;
                             }
                         };

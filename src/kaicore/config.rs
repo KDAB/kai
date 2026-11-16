@@ -31,7 +31,7 @@ impl KaiConfig {
 
     pub fn load(config_file_path: &Option<PathBuf>) -> Self {
         let Some(config_path) = config_file_path else {
-            println!("{}", Red.paint("Unable to determine config file path."));
+            eprintln!("{}", Red.paint("Unable to determine config file path."));
             return Self::default();
         };
 
@@ -40,7 +40,7 @@ impl KaiConfig {
         }
 
         let Ok(contents) = fs::read_to_string(config_path) else {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Failed to read config file:"),
                 Red.paint(config_path.to_string_lossy())

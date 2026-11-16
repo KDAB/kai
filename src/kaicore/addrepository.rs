@@ -28,7 +28,7 @@ pub fn run(
         let repository_url: String = Input::new("Define repository URL:").interact()?;
         let repository_url = repository_url.trim();
         if repository_url.is_empty() {
-            println!(
+            eprintln!(
                 "{}",
                 Red.paint("No URL provided. Please provide a valid repository URL.")
             );
@@ -44,7 +44,7 @@ pub fn run(
     let repo_type = repo::classify_url(&url);
     let mut new_url = Url::parse(&url);
     if repo_type == repo::RepoType::GitClone && new_url.is_err() {
-        println!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());
+        eprintln!("{} {}", Red.paint("Invalid URL:"), new_url.err().unwrap());
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "Invalid URL",
@@ -52,7 +52,7 @@ pub fn run(
     } else if repo::RepoType::LocalLink == repo_type && new_url.is_err() {
         let path = PathBuf::from(&url);
         if !path.exists() {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Local path does not exist:"),
                 Red.paint(path.display().to_string())
@@ -76,7 +76,7 @@ pub fn run(
     println!("{} {displayed_url}", Green.paint("Parsed URL:"));
 
     if list_repositories.iter().any(|repo| repo.url == parsed_url) {
-        println!(
+        eprintln!(
             "{} {displayed_url}",
             Red.paint("Repository already exists:")
         );
@@ -89,14 +89,14 @@ pub fn run(
             Some(name) => {
                 let name = name.trim();
                 if name.is_empty() {
-                    println!("{}", Red.paint("Repository name cannot be empty."));
+                    eprintln!("{}", Red.paint("Repository name cannot be empty."));
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::InvalidInput,
                         "Repository name cannot be empty",
                     ));
                 }
                 if existing_names.iter().any(|existing| existing == name) {
-                    println!("{} {name}", Red.paint("Repository name is already used:"));
+                    eprintln!("{} {name}", Red.paint("Repository name is already used:"));
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::InvalidInput,
                         format!("Repository name '{name}' is already used"),
@@ -153,14 +153,14 @@ pub fn run(
                 ));
                 match error.code() {
                     ErrorCode::Auth => {
-                        println!(
+                        eprintln!(
                             "{}",
                             Red.paint(
                                 "Authentication failed. Configure credentials (SSH agent/key or HTTPS token) and retry."
                             )
                         );
                         if error.class() == git2::ErrorClass::Ssh {
-                            println!(
+                            eprintln!(
                                 "{}",
                                 Red.paint(
                                     "SSH authentication failed. Make sure your SSH key is loaded in ssh-agent and the remote accepts that key."
@@ -169,7 +169,7 @@ pub fn run(
                         }
                     }
                     ErrorCode::Certificate => {
-                        println!(
+                        eprintln!(
                             "{}",
                             Red.paint(
                                 "TLS certificate validation failed. Check corporate CA/proxy settings for git/libgit2."
@@ -188,7 +188,7 @@ pub fn run(
             ..current_config.clone()
         };
         if let Err(error) = updated_config.save(config_path) {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Failed to save config:"),
                 Red.paint(error.to_string())

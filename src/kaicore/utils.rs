@@ -161,7 +161,7 @@ pub fn create_folder(destination_path: &Path) -> std::io::Result<()> {
             Ok(())
         }
         Err(err) => {
-            println!("Impossible to create folder {err}");
+            eprintln!("Impossible to create folder {err}");
             Err(err)
         }
     }
@@ -254,7 +254,7 @@ fn copy_file(path: &Path, destination_path: &Path, type_name: &str) -> std::io::
             Ok(())
         }
         Err(err) => {
-            println!(
+            eprintln!(
                 "{} {type_name} {err} to {}",
                 Red.paint("Impossible to copy"),
                 destination_path.display()
@@ -299,7 +299,7 @@ pub fn copy_file_with_transform(
             Ok(())
         }
         Err(err) => {
-            println!(
+            eprintln!(
                 "{} {type_name} {err} to {}",
                 Red.paint("Impossible to copy"),
                 destination_path.display()
@@ -317,7 +317,7 @@ pub fn list_installed_deployments(project_path: &Path, global: bool) {
         if tool_path.is_dir() {
             get_deploy_files_in_directory(&tool_path)
                 .unwrap_or_else(|err| {
-                    println!("{} {}", Red.paint("Error reading tool directory:"), err);
+                    eprintln!("{} {}", Red.paint("Error reading tool directory:"), err);
                     Vec::new()
                 })
                 .iter()
@@ -380,7 +380,7 @@ fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
         println!("  - {}", Green.paint(type_str));
         get_files_in_directory(&agents_folder)
             .unwrap_or_else(|err| {
-                println!("{} {err}", Red.paint("Error reading repository directory:"));
+                eprintln!("{} {err}", Red.paint("Error reading repository directory:"));
                 Vec::new()
             })
             .iter()
@@ -407,7 +407,7 @@ pub fn copy_item_files(dest_file: &Path, items: &[PathBuf], item_type: &str) {
         let mut item_dest_file = dest_file_clone.clone();
         item_dest_file.push(path.file_name().unwrap());
         copy_file(path, &item_dest_file, item_type).unwrap_or_else(|err| {
-            println!("{} {:?} {err}", Red.paint("Impossible to copy"), item_type);
+            eprintln!("{} {:?} {err}", Red.paint("Impossible to copy"), item_type);
         });
     });
 }
@@ -459,7 +459,7 @@ pub fn select_tool(
     match selector.interact() {
         Ok(selected) => Ok(selected),
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             Err(anyhow::anyhow!("Failed to read input: {}", error))
         }
     }
@@ -769,7 +769,7 @@ pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
                         let item_path = items_path.join(&name);
                         match T::load(item_path.as_path(), name, repository_path) {
                             Ok(item) => items.push(item),
-                            Err(err) => println!(
+                            Err(err) => eprintln!(
                                 "{} {}: {err}",
                                 Red.paint(format!("Invalid {} file", T::deploy_type().as_str())),
                                 item_path.display()
@@ -777,7 +777,7 @@ pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
                         }
                     }
                     Err(err) => {
-                        println!("{}: {err}", Red.paint("Invalid Entry"))
+                        eprintln!("{}: {err}", Red.paint("Invalid Entry"))
                     }
                 }
             }
@@ -786,7 +786,7 @@ pub(crate) fn load_items<T: Loadable>(repository_path: &Path) -> Vec<T> {
             debug!("No {} folder in {}", T::type_name(), items_path.display());
         }
         Err(err) => {
-            println!("{} {err}", Red.paint("Impossible to read folder:"))
+            eprintln!("{} {err}", Red.paint("Impossible to read folder:"))
         }
     }
     items.sort_by(|a, b| a.name().cmp(b.name()));
@@ -806,7 +806,7 @@ pub fn load_enabled_items<T: Loadable>(repositories: &[Repo]) -> Vec<T> {
 /// pick the ones to deploy.
 pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
     if repositories.is_empty() {
-        println!(
+        eprintln!(
             "{}",
             Red.paint("No source repositories found in config. Aborting.")
         );
@@ -833,7 +833,7 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
         });
 
     if items.is_empty() {
-        println!(
+        eprintln!(
             "{}",
             Red.paint(format!(
                 "No {} found in enabled repositories.",
@@ -854,7 +854,7 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
             Some(selected)
         }
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             None
         }
     }

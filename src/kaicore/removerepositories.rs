@@ -17,7 +17,7 @@ use std::process::ExitCode;
 fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
     if should_remove_source && repo.repo_type.owns_local_source_dir() {
         std::fs::remove_dir_all(&repo.path).unwrap_or_else(|err| {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Failed to remove repository source directory:"),
                 Red.paint(err.to_string())
@@ -28,7 +28,7 @@ fn remove_source_dir_if_kai_owns_it(repo: &Repo, should_remove_source: bool) {
 
 pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) -> ExitCode {
     if current_config.repositories().is_empty() {
-        println!("{}", Red.paint("No repositories found. Nothing to remove."));
+        eprintln!("{}", Red.paint("No repositories found. Nothing to remove."));
         return ExitCode::from(1);
     }
     let mut selector = MultiSelect::new("Which repositories do you want to remove:");
@@ -40,7 +40,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
             return ExitCode::from(1);
         }
         Err(err) => {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("Prompt failed:"),
                 Red.paint(err.to_string())
@@ -92,7 +92,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
                 ..current_config.clone()
             };
             if let Err(error) = updated_config.save(config_path) {
-                println!(
+                eprintln!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
                     Red.paint(error.to_string())
@@ -102,7 +102,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
             }
         }
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             return ExitCode::from(1);
         }
     }

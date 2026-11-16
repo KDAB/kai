@@ -249,7 +249,7 @@ impl Context {
             self.copy_files(&destination_path, global)?;
             Ok(true)
         } else {
-            println!("{}", Red.paint("Context is not valid for deploying."));
+            eprintln!("{}", Red.paint("Context is not valid for deploying."));
             Err(std::io::Error::other("Context is not valid for deploying."))
         }
     }

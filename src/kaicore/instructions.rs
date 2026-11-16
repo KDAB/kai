@@ -33,7 +33,7 @@ pub struct Instructions {
 impl Deployable for Instructions {
     fn deploy(&self, destination_file_path: &Path, _: &Path) {
         if let Err(e) = self.deploy_to_file(destination_file_path) {
-            println!(
+            eprintln!(
                 "{} {}: {e}",
                 Red.paint("Failed to deploy instructions to"),
                 destination_file_path.display()

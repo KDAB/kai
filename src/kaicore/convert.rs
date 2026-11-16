@@ -66,7 +66,7 @@ impl Context {
                 );
             }
             Err(err) => {
-                println!("{} {err}", Red.paint("Error during conversion:"));
+                eprintln!("{} {err}", Red.paint("Error during conversion:"));
                 return ExitCode::from(1);
             }
         }

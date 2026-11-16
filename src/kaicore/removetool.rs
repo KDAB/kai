@@ -82,12 +82,12 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
                             );
                         }
                         Err(err) => {
-                            println!("{} {err}", Red.paint("Error removing tool directory:"));
+                            eprintln!("{} {err}", Red.paint("Error removing tool directory:"));
                             return ExitCode::from(1);
                         }
                     }
                 } else {
-                    println!(
+                    eprintln!(
                         "{} {}",
                         Red.paint("Tool path does not exist:"),
                         tool_path.display()
@@ -97,7 +97,7 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
             }
         }
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             return ExitCode::from(1);
         }
     }

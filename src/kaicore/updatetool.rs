@@ -43,7 +43,7 @@ pub fn run(
     );
     let selected_tools = if let Some(tool_type) = agent {
         if !existing_tools.contains(&tool_type) {
-            println!(
+            eprintln!(
                 "{} {}",
                 Red.paint("The specified agent is not present in the existing deployments:"),
                 tool_type.as_str()
@@ -74,7 +74,7 @@ pub fn run(
     };
     let files_to_update = context.list_files_in_tool(global);
     if files_to_update.files.is_empty() {
-        println!(
+        eprintln!(
             "{}",
             Red.paint("No deployment could be read. Update aborted.")
         );
@@ -156,7 +156,7 @@ fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype:
             selected
         }
         Err(error) => {
-            println!("{} {error}", Red.paint("Failed to read input:"));
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
             Vec::new()
         }
     }

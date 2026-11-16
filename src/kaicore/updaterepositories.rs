@@ -27,7 +27,7 @@ pub fn run(current_config: &config::KaiConfig) -> ExitCode {
                         );
                     }
                     Err(e) => {
-                        println!(
+                        eprintln!(
                             "{} {} ({e})",
                             Red.paint("Failed to update repository:"),
                             repository::display_url(&repo.url)
@@ -44,7 +44,7 @@ pub fn run(current_config: &config::KaiConfig) -> ExitCode {
             }
         }
     } else {
-        println!(
+        eprintln!(
             "{}",
             Red.paint("No source repositories found in the configuration.")
         );
