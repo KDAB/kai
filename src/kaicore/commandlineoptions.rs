@@ -159,7 +159,11 @@ pub enum Commands {
             ignore_case = true
         )]
         tools: Vec<ToolType>,
-        #[arg(long = "all", help = "Install all available elements")]
+        #[arg(
+            long = "all",
+            help = "Install all available elements",
+            conflicts_with_all = ["agents", "skills", "commands", "instructions"]
+        )]
         all: bool,
     },
     #[command(
@@ -174,4 +178,15 @@ pub enum Commands {
         )]
         shell: CompletionType,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::kaicore::commandlineoptions::*;
+
+    #[test]
+    fn test_conflict_all() {
+        assert!(Cli::try_parse_from(["kai", "install", "--all", "--agent", "foo"]).is_err());
+        assert!(Cli::try_parse_from(["kai", "install", "--all"]).is_ok());
+    }
 }
