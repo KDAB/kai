@@ -136,15 +136,15 @@ impl Agent {
         agent_path: &std::path::Path,
         repository_path: &std::path::Path,
     ) -> std::io::Result<Agent> {
-        let mut agent = Agent::new();
         debug!("Loading agent from file: {}", agent_path.display());
         let (description, skills, name) = Agent::parse_header_information(agent_path)?;
         let skills = skills.map(|s| Agent::load_skills(s, repository_path, &name));
-        agent.path = agent_path.to_path_buf();
-        agent.name = name;
-        agent.description = description;
-        agent.skills = skills;
-        Ok(agent)
+        Ok(Agent {
+            name,
+            description,
+            path: agent_path.to_path_buf(),
+            skills,
+        })
     }
     fn load_skills(
         skill_names: Vec<String>,
