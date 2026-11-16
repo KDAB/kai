@@ -19,6 +19,7 @@ use crate::kaicore::utils;
 use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
 use ansi_term::Colour::{Red, Yellow};
 use log::debug;
+use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default)]
 pub struct Items {
     pub agents: Option<Agents>,
@@ -96,7 +97,7 @@ impl Items {
 
 #[derive(Debug, Clone, Default)]
 pub struct Context {
-    pub project_path: std::path::PathBuf,
+    pub project_path: PathBuf,
     pub element_selected: Items,
     pub tool_type: ToolType,
 }
@@ -147,7 +148,7 @@ impl Context {
         }
     }
 
-    fn copy_files(&self, destination_path: &std::path::Path, global: bool) -> std::io::Result<()> {
+    fn copy_files(&self, destination_path: &Path, global: bool) -> std::io::Result<()> {
         debug!(
             "Copying files from {} to {}",
             self.project_path.display(),
@@ -256,9 +257,9 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
+    use super::{Context, Items};
     use crate::kaicore::{
         agents::Agents,
-        deploy::{Context, Items},
         instructions::{Instruction, Instructions},
         skills::{Skill, Skills},
         tooltype::ToolType,

@@ -154,7 +154,7 @@ pub fn show_banner() {
     );
 }
 
-pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> {
+pub fn create_folder(destination_path: &Path) -> std::io::Result<()> {
     match create_dir_all(destination_path) {
         Ok(_f) => {
             debug!("Folder {} created", destination_path.display());
@@ -169,10 +169,10 @@ pub fn create_folder(destination_path: &std::path::Path) -> std::io::Result<()> 
 
 /// Returns `<destination_path>/<deploy_type>` (e.g. `.claude/skills`), creating it if needed.
 pub fn deploy_destination_folder(
-    destination_path: &std::path::Path,
+    destination_path: &Path,
     deploy_type: DeployType,
-) -> Option<std::path::PathBuf> {
-    let mut dest_folder = std::path::PathBuf::from(destination_path);
+) -> Option<PathBuf> {
+    let mut dest_folder = PathBuf::from(destination_path);
     dest_folder.push(deploy_type.path_str());
 
     if create_folder(&dest_folder).is_err() {
@@ -182,7 +182,7 @@ pub fn deploy_destination_folder(
 }
 
 /// Lists every file under `path`, as paths relative to `path`.
-fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::PathBuf>> {
+fn get_files_in_directory(path: &Path) -> io::Result<Vec<PathBuf>> {
     collect_files(path, false)
 }
 
@@ -192,14 +192,12 @@ fn get_files_in_directory(path: &std::path::Path) -> io::Result<Vec<std::path::P
 ///
 /// `path` must be the tool root (e.g. `.claude`), not one of the deploy directories
 /// themselves, otherwise nothing matches.
-pub fn get_deploy_files_in_directory(
-    path: &std::path::Path,
-) -> io::Result<Vec<std::path::PathBuf>> {
+pub fn get_deploy_files_in_directory(path: &Path) -> io::Result<Vec<PathBuf>> {
     collect_files(path, true)
 }
 
 /// Checks whether the first component of `relative_path` is a deploy directory.
-fn is_in_deploy_directory(relative_path: &std::path::Path) -> bool {
+fn is_in_deploy_directory(relative_path: &Path) -> bool {
     relative_path.components().next().is_some_and(|component| {
         DeployType::all()
             .iter()
@@ -207,7 +205,7 @@ fn is_in_deploy_directory(relative_path: &std::path::Path) -> bool {
     })
 }
 
-fn collect_files(path: &std::path::Path, deploy_only: bool) -> io::Result<Vec<std::path::PathBuf>> {
+fn collect_files(path: &Path, deploy_only: bool) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     debug!("Reading files in directory: {}", path.display());
     for entry in WalkDir::new(path) {
@@ -248,11 +246,7 @@ fn collect_files(path: &std::path::Path, deploy_only: bool) -> io::Result<Vec<st
     Ok(files)
 }
 
-fn copy_file(
-    path: &std::path::Path,
-    destination_path: &std::path::Path,
-    type_name: &str,
-) -> std::io::Result<()> {
+fn copy_file(path: &Path, destination_path: &Path, type_name: &str) -> std::io::Result<()> {
     remove_destination_symlink(destination_path)?;
     match fs::copy(path, destination_path) {
         Ok(_) => {
@@ -270,7 +264,7 @@ fn copy_file(
     }
 }
 
-fn remove_destination_symlink(path: &std::path::Path) -> std::io::Result<()> {
+fn remove_destination_symlink(path: &Path) -> std::io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => fs::remove_file(path),
         Ok(_) => Ok(()),
@@ -280,8 +274,8 @@ fn remove_destination_symlink(path: &std::path::Path) -> std::io::Result<()> {
 }
 
 pub fn copy_file_with_transform(
-    path: &std::path::Path,
-    destination_path: &std::path::Path,
+    path: &Path,
+    destination_path: &Path,
     type_name: &str,
     transform: Option<&dyn Fn(&str) -> String>,
 ) -> std::io::Result<()> {
@@ -315,7 +309,7 @@ pub fn copy_file_with_transform(
     }
 }
 
-pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) {
+pub fn list_installed_deployments(project_path: &Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
     for tool in check_current_tool(project_path, global) {
         let tool_path = project_path.join(tool.tool_path(global));
@@ -336,10 +330,10 @@ pub fn list_installed_deployments(project_path: &std::path::Path, global: bool) 
 }
 
 fn managed_instruction_path(
-    project_path: &std::path::Path,
+    project_path: &Path,
     tool: tooltype::ToolType,
     global: bool,
-) -> Option<std::path::PathBuf> {
+) -> Option<PathBuf> {
     let path = tool.instruction_file_path(project_path, global)?;
     let content = fs::read_to_string(&path).ok()?;
     let managed = content.lines().any(|line| {
@@ -406,7 +400,7 @@ pub fn expand_tilde_path(path: &str) -> PathBuf {
     PathBuf::from(path)
 }
 
-pub fn copy_item_files(dest_file: &std::path::Path, items: &[std::path::PathBuf], item_type: &str) {
+pub fn copy_item_files(dest_file: &Path, items: &[PathBuf], item_type: &str) {
     let dest_file_clone = dest_file.to_path_buf();
     items.iter().for_each(|path| {
         debug!("Copying {}: {}", item_type, path.display());
@@ -418,12 +412,11 @@ pub fn copy_item_files(dest_file: &std::path::Path, items: &[std::path::PathBuf]
     });
 }
 
-pub fn check_current_tool(project_path: &std::path::Path, global: bool) -> Vec<tooltype::ToolType> {
+pub fn check_current_tool(project_path: &Path, global: bool) -> Vec<tooltype::ToolType> {
     let mut existing_tools = Vec::new();
-    let mut seen_paths: std::collections::HashSet<std::path::PathBuf> =
-        std::collections::HashSet::new();
+    let mut seen_paths: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     for tool in tooltype::ToolType::all() {
-        let mut destination_path = std::path::PathBuf::from(project_path);
+        let mut destination_path = PathBuf::from(project_path);
         destination_path.push(tool.tool_path(global));
         if (destination_path.exists()
             || managed_instruction_path(project_path, *tool, global).is_some())
@@ -525,7 +518,7 @@ pub fn select_multi_tool(
 
 pub fn define_repository_folder(
     current_config: &config::KaiConfig,
-    config_path: &Option<std::path::PathBuf>,
+    config_path: &Option<PathBuf>,
 ) -> std::io::Result<config::KaiConfig> {
     let current_dir = env::current_dir().ok();
 
@@ -567,7 +560,7 @@ pub fn define_repository_folder(
 }
 
 /// Makes sure `folder_path` exists, asking the user whether to create it when it does not.
-pub fn ensure_folder_exists(folder_path: &std::path::Path) -> std::io::Result<()> {
+pub fn ensure_folder_exists(folder_path: &Path) -> std::io::Result<()> {
     if folder_path.exists() {
         return Ok(());
     }
@@ -586,7 +579,7 @@ pub fn ensure_folder_exists(folder_path: &std::path::Path) -> std::io::Result<()
     fs::create_dir_all(folder_path)
 }
 
-pub fn check_folder_is_writable(repository_path: &std::path::Path) -> std::io::Result<()> {
+pub fn check_folder_is_writable(repository_path: &Path) -> std::io::Result<()> {
     let metadata = repository_path.metadata()?;
     if metadata.permissions().readonly() {
         return Err(std::io::Error::new(
@@ -611,11 +604,7 @@ pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
         .map_err(|e| anyhow::anyhow!(e))
 }
 
-pub fn copy_recursively(
-    source: &std::path::Path,
-    destination: &std::path::Path,
-    type_name: &str,
-) -> std::io::Result<()> {
+pub fn copy_recursively(source: &Path, destination: &Path, type_name: &str) -> std::io::Result<()> {
     if source.is_dir() {
         create_dir_all(destination)?;
         for entry in fs::read_dir(source)? {
@@ -702,7 +691,7 @@ pub fn transform_frontmatter_for_gemini(content: &str) -> String {
 }
 
 /// Post-process deployed agent files in a directory for Gemini compatibility.
-pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
+pub fn adapt_agents_for_gemini(dest_agents_dir: &Path) {
     let Ok(entries) = fs::read_dir(dest_agents_dir) else {
         return;
     };
@@ -723,7 +712,7 @@ pub fn adapt_agents_for_gemini(dest_agents_dir: &std::path::Path) {
 }
 
 /// Whether this tool/path combination requires Gemini agent adaptation.
-pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &std::path::Path) -> bool {
+pub fn is_gemini_agent(tool: &tooltype::ToolType, path: &Path) -> bool {
     *tool == tooltype::ToolType::Gemini && path.starts_with(DeployType::Agent.path_str())
 }
 

@@ -9,11 +9,9 @@
 ****************************************************************************/
 use crate::kaicore::{config, prompt::confirm::Confirm, utils};
 use ansi_term::Colour::Red;
+use std::path::PathBuf;
 use std::process::ExitCode;
-pub fn run(
-    current_config: &config::KaiConfig,
-    config_path: &Option<std::path::PathBuf>,
-) -> ExitCode {
+pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) -> ExitCode {
     let should_continue = Confirm::new("Do you want to change the repository folder?")
         .interact()
         .unwrap_or(false);

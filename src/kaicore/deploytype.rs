@@ -55,7 +55,7 @@ impl DeployType {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::deploytype::DeployType;
+    use super::DeployType;
 
     #[test]
     fn test_deploy_type_as_str() {

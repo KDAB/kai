@@ -7,6 +7,7 @@
 ** SPDX-License-Identifier: MIT
 **
 ****************************************************************************/
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Default)]
@@ -60,11 +61,7 @@ impl ToolType {
         }
     }
 
-    pub fn instruction_file_path(
-        &self,
-        project_path: &std::path::Path,
-        global: bool,
-    ) -> Option<std::path::PathBuf> {
+    pub fn instruction_file_path(&self, project_path: &Path, global: bool) -> Option<PathBuf> {
         let file_path = match self {
             ToolType::Claude | ToolType::OpenCode => {
                 if global {
@@ -131,7 +128,7 @@ impl ToolType {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::tooltype;
+    use super::ToolType;
     use std::path::Path;
 
     #[test]
@@ -140,119 +137,98 @@ mod tests {
         let project = Path::new("/workspace/project");
 
         assert_eq!(
-            tooltype::ToolType::Claude.instruction_file_path(home, true),
+            ToolType::Claude.instruction_file_path(home, true),
             Some(home.join(".claude/CLAUDE.md"))
         );
         assert_eq!(
-            tooltype::ToolType::Claude.instruction_file_path(project, false),
+            ToolType::Claude.instruction_file_path(project, false),
             Some(project.join("CLAUDE.md"))
         );
 
         assert_eq!(
-            tooltype::ToolType::Codex.instruction_file_path(home, true),
+            ToolType::Codex.instruction_file_path(home, true),
             Some(home.join(".codex/AGENTS.md"))
         );
         assert_eq!(
-            tooltype::ToolType::Codex.instruction_file_path(project, false),
+            ToolType::Codex.instruction_file_path(project, false),
             Some(project.join("AGENTS.md"))
         );
 
         assert_eq!(
-            tooltype::ToolType::OpenCode.instruction_file_path(home, true),
+            ToolType::OpenCode.instruction_file_path(home, true),
             Some(home.join(".claude/CLAUDE.md"))
         );
         assert_eq!(
-            tooltype::ToolType::OpenCode.instruction_file_path(project, false),
+            ToolType::OpenCode.instruction_file_path(project, false),
             Some(project.join("CLAUDE.md"))
         );
 
         assert_eq!(
-            tooltype::ToolType::Gemini.instruction_file_path(home, true),
+            ToolType::Gemini.instruction_file_path(home, true),
             Some(home.join(".gemini/GEMINI.md"))
         );
         assert_eq!(
-            tooltype::ToolType::Gemini.instruction_file_path(project, false),
+            ToolType::Gemini.instruction_file_path(project, false),
             Some(project.join("GEMINI.md"))
         );
 
+        assert_eq!(ToolType::Copilot.instruction_file_path(home, true), None);
         assert_eq!(
-            tooltype::ToolType::Copilot.instruction_file_path(home, true),
-            None
-        );
-        assert_eq!(
-            tooltype::ToolType::Copilot.instruction_file_path(project, false),
+            ToolType::Copilot.instruction_file_path(project, false),
             Some(project.join(".github/copilot-instructions.md"))
         );
     }
 
     #[test]
     fn test_tool_type_path() {
-        assert_eq!(tooltype::ToolType::Claude.tool_path(false), ".claude");
-        assert_eq!(tooltype::ToolType::Gemini.tool_path(false), ".gemini");
-        assert_eq!(tooltype::ToolType::Copilot.tool_path(false), ".github");
-        assert_eq!(tooltype::ToolType::Copilot.tool_path(true), ".copilot");
-        assert_eq!(tooltype::ToolType::OpenCode.tool_path(false), ".claude");
-        assert_eq!(tooltype::ToolType::OpenCode.tool_path(true), ".claude");
-        assert_eq!(tooltype::ToolType::Codex.tool_path(false), ".codex");
-        assert_eq!(tooltype::ToolType::Codex.tool_path(true), ".codex");
+        assert_eq!(ToolType::Claude.tool_path(false), ".claude");
+        assert_eq!(ToolType::Gemini.tool_path(false), ".gemini");
+        assert_eq!(ToolType::Copilot.tool_path(false), ".github");
+        assert_eq!(ToolType::Copilot.tool_path(true), ".copilot");
+        assert_eq!(ToolType::OpenCode.tool_path(false), ".claude");
+        assert_eq!(ToolType::OpenCode.tool_path(true), ".claude");
+        assert_eq!(ToolType::Codex.tool_path(false), ".codex");
+        assert_eq!(ToolType::Codex.tool_path(true), ".codex");
     }
 
     #[test]
     fn test_tool_type_as_str() {
-        assert_eq!(tooltype::ToolType::Claude.as_str(), "claude");
-        assert_eq!(tooltype::ToolType::Gemini.as_str(), "gemini");
-        assert_eq!(tooltype::ToolType::Copilot.as_str(), "copilot");
-        assert_eq!(tooltype::ToolType::OpenCode.as_str(), "opencode");
-        assert_eq!(tooltype::ToolType::Codex.as_str(), "codex");
+        assert_eq!(ToolType::Claude.as_str(), "claude");
+        assert_eq!(ToolType::Gemini.as_str(), "gemini");
+        assert_eq!(ToolType::Copilot.as_str(), "copilot");
+        assert_eq!(ToolType::OpenCode.as_str(), "opencode");
+        assert_eq!(ToolType::Codex.as_str(), "codex");
     }
 
     #[test]
     fn test_tool_type_value_enum() {
         use clap::ValueEnum;
 
-        for tool_type in tooltype::ToolType::all() {
+        for tool_type in ToolType::all() {
             let possible_value = tool_type
                 .to_possible_value()
                 .expect("every deployment must be selectable on the command line");
             assert_eq!(possible_value.get_name(), tool_type.as_str());
         }
         assert_eq!(
-            tooltype::ToolType::from_str("opencode", true).unwrap(),
-            tooltype::ToolType::OpenCode
+            ToolType::from_str("opencode", true).unwrap(),
+            ToolType::OpenCode
         );
         assert_eq!(
-            tooltype::ToolType::from_str("CoPiLoT", true).unwrap(),
-            tooltype::ToolType::Copilot
+            ToolType::from_str("CoPiLoT", true).unwrap(),
+            ToolType::Copilot
         );
-        assert!(tooltype::ToolType::from_str("unknown", true).is_err());
+        assert!(ToolType::from_str("unknown", true).is_err());
     }
 
     #[test]
     fn test_tool_type_from_str() {
-        assert_eq!(
-            "claude".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::Claude
-        );
-        assert_eq!(
-            "gemini".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::Gemini
-        );
-        assert_eq!(
-            "copilot".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::Copilot
-        );
-        assert_eq!(
-            "opencode".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::OpenCode
-        );
-        assert_eq!(
-            "codex".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::Codex
-        );
-        assert_eq!(
-            "CoPiLoT".parse::<tooltype::ToolType>().unwrap(),
-            tooltype::ToolType::Copilot
-        );
-        assert!("unknown".parse::<tooltype::ToolType>().is_err());
+        assert_eq!("claude".parse::<ToolType>().unwrap(), ToolType::Claude);
+        assert_eq!("gemini".parse::<ToolType>().unwrap(), ToolType::Gemini);
+        assert_eq!("copilot".parse::<ToolType>().unwrap(), ToolType::Copilot);
+        assert_eq!("opencode".parse::<ToolType>().unwrap(), ToolType::OpenCode);
+        assert_eq!("codex".parse::<ToolType>().unwrap(), ToolType::Codex);
+        assert_eq!("CoPiLoT".parse::<ToolType>().unwrap(), ToolType::Copilot);
+        assert!("unknown".parse::<ToolType>().is_err());
     }
 }

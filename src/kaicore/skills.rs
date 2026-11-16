@@ -12,6 +12,7 @@ use crate::kaicore::{deploytype::DeployType, repo, utils};
 use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
+use std::path::{Path, PathBuf};
 use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -20,7 +21,7 @@ pub struct Skills {
 }
 
 impl Deployable for Skills {
-    fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
+    fn deploy(&self, destination_file_path: &Path, _: &Path) {
         self.list_skills.iter().for_each(|skill| {
             skill.deploy(destination_file_path, destination_file_path);
         });
@@ -48,7 +49,7 @@ impl Skills {
     }
 
     pub fn load_skill(
-        skill_path: &std::path::Path,
+        skill_path: &Path,
         sub_folder_name: &std::ffi::OsStr,
     ) -> std::io::Result<Skill> {
         let mut skill_md_path = skill_path.to_path_buf();
@@ -63,7 +64,7 @@ impl Skills {
         })
     }
 
-    fn parse_file_header_information(path: &std::path::Path) -> std::io::Result<(String, String)> {
+    fn parse_file_header_information(path: &Path) -> std::io::Result<(String, String)> {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
@@ -80,7 +81,7 @@ pub struct Skill {
     pub name: String,
     pub sub_folder_name: String,
     pub description: String,
-    pub skill_folder_path: std::path::PathBuf,
+    pub skill_folder_path: PathBuf,
 }
 
 impl Displayable for Skill {
@@ -109,9 +110,9 @@ impl Loadable for Skill {
     }
 
     fn load(
-        item_path: &std::path::Path,
+        item_path: &Path,
         name: std::ffi::OsString,
-        _repository_path: &std::path::Path,
+        _repository_path: &Path,
     ) -> std::io::Result<Self> {
         Skills::load_skill(item_path, &name)
     }
@@ -124,8 +125,8 @@ impl Skill {
 }
 
 impl Deployable for Skill {
-    fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
-        let mut dest_folder = std::path::PathBuf::from(destination_file_path);
+    fn deploy(&self, destination_file_path: &Path, _: &Path) {
+        let mut dest_folder = PathBuf::from(destination_file_path);
         dest_folder.push(&self.sub_folder_name);
         utils::copy_recursively(&self.skill_folder_path, &dest_folder, "skill").unwrap_or_else(
             |err| {
@@ -141,8 +142,9 @@ impl Deployable for Skill {
 
 #[cfg(test)]
 mod tests {
+    use super::{Skill, Skills};
     use crate::kaicore::deploytype::DeployType;
-    use crate::kaicore::skills::{Skill, Skills};
+    use std::path::PathBuf;
     #[test]
     fn test_default_skill_value() {
         let skill = Skill::new();
@@ -165,7 +167,7 @@ mod tests {
 
     /// Deploy a skill folder holding SKILL.md plus a helper script, and return
     /// the path of the deployed helper.
-    fn deploy_skill_with_helper(temp: &tempfile::TempDir) -> std::path::PathBuf {
+    fn deploy_skill_with_helper(temp: &tempfile::TempDir) -> PathBuf {
         use crate::kaicore::traits::Deployable;
 
         let skill_path = temp.path().join("source/skills/example");
@@ -214,7 +216,7 @@ mod tests {
 
     #[test]
     fn test_load_skill_from_file() {
-        let mut skills_path = std::path::PathBuf::from("src/kaicore/testdata/");
+        let mut skills_path = PathBuf::from("src/kaicore/testdata/");
         skills_path.push(DeployType::Skill.path_str());
         skills_path.push("review-critical");
         println!("Testing loading skill from file: {}", skills_path.display());

@@ -295,11 +295,11 @@ fn deploy_elements(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn unknown_names_prevent_all_writes() {
-        let source =
-            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/kaicore/testdata");
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/kaicore/testdata");
         let repository = repo::Repo {
             path: source.clone(),
             url: url::Url::from_file_path(source).unwrap(),

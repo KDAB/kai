@@ -13,8 +13,9 @@ use std::process::ExitCode;
 use crate::kaicore::{convert, tooltype, utils};
 use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
+use std::path::Path;
 pub fn run(
-    project_path: &std::path::Path,
+    project_path: &Path,
     global: bool,
     from: Option<tooltype::ToolType>,
     to: Option<tooltype::ToolType>,
@@ -82,7 +83,7 @@ pub fn run(
 
 fn convert_items(
     existing_tools: Option<Vec<tooltype::ToolType>>,
-    project_path: &std::path::Path,
+    project_path: &Path,
     global: bool,
 ) -> ExitCode {
     // Define which tool do you will use
@@ -113,7 +114,7 @@ fn convert_items(
 fn convert_to_new_tool(
     from: tooltype::ToolType,
     to: tooltype::ToolType,
-    project_path: &std::path::Path,
+    project_path: &Path,
     global: bool,
 ) -> ExitCode {
     println!(

@@ -113,8 +113,9 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
 mod tests {
     use super::*;
     use crate::kaicore::repo::RepoType;
+    use std::path::Path;
 
-    fn repo_at(path: &std::path::Path, repo_type: RepoType) -> Repo {
+    fn repo_at(path: &Path, repo_type: RepoType) -> Repo {
         Repo {
             path: path.to_path_buf(),
             url: url::Url::from_file_path(path).unwrap(),

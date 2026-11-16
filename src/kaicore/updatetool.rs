@@ -13,10 +13,11 @@ use std::process::ExitCode;
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::{repo, tooltype, update, utils};
 use ansi_term::Colour::{Blue, Green, Red};
+use std::path::Path;
 
 pub fn run(
     repositories: &[repo::Repo],
-    project_path: &std::path::Path,
+    project_path: &Path,
     global: bool,
     agent: Option<tooltype::ToolType>,
     autoconfirm: bool,

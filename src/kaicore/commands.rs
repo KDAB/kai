@@ -14,6 +14,7 @@ use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, Sele
 use crate::kaicore::utils;
 use log::debug;
 use std::fs;
+use std::path::{Path, PathBuf};
 use toml::Table;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Commands {
@@ -26,7 +27,7 @@ impl Selectable for Commands {
     }
 }
 impl Deployable for Commands {
-    fn deploy(&self, destination_file_path: &std::path::Path, _: &std::path::Path) {
+    fn deploy(&self, destination_file_path: &Path, _: &Path) {
         debug!("Copying commands...");
         let commands = self
             .list_commands
@@ -47,7 +48,7 @@ impl Commands {
         }
     }
     fn load_toml_command(
-        command_path: &std::path::Path,
+        command_path: &Path,
         name: std::ffi::OsString,
     ) -> std::io::Result<Command> {
         Ok(Command {
@@ -58,7 +59,7 @@ impl Commands {
     }
     // TODO pub fn load_md_command(...) In the future
 
-    fn parse_description(path: &std::path::Path) -> std::io::Result<String> {
+    fn parse_description(path: &Path) -> std::io::Result<String> {
         debug!("Parsing description from: {}", path.display());
 
         let content = fs::read_to_string(path)?;
@@ -83,7 +84,7 @@ impl Commands {
 pub struct Command {
     pub name: String,
     pub description: String,
-    pub path: std::path::PathBuf,
+    pub path: PathBuf,
 }
 
 impl Displayable for Command {
@@ -112,9 +113,9 @@ impl Loadable for Command {
     }
 
     fn load(
-        item_path: &std::path::Path,
+        item_path: &Path,
         name: std::ffi::OsString,
-        _repository_path: &std::path::Path,
+        _repository_path: &Path,
     ) -> std::io::Result<Self> {
         Commands::load_toml_command(item_path, name)
     }
@@ -128,8 +129,9 @@ impl Command {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::commands::{Command, Commands};
+    use super::{Command, Commands};
     use crate::kaicore::deploytype::DeployType;
+    use std::path::PathBuf;
     #[test]
     fn test_default_command_value() {
         let command = Command::new();
@@ -146,7 +148,7 @@ mod tests {
 
     #[test]
     fn test_load_command_from_file() {
-        let mut commands_path = std::path::PathBuf::from("src/kaicore/testdata/");
+        let mut commands_path = PathBuf::from("src/kaicore/testdata/");
         commands_path.push(DeployType::Command.path_str());
         commands_path.push("gerrit-push.toml");
         let result =

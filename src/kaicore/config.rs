@@ -85,8 +85,8 @@ mod tests {
     use tempfile::{TempDir, tempdir};
     use url::Url;
 
-    use crate::kaicore::config::KaiConfig;
-    use crate::kaicore::repo::Repo;
+    use super::KaiConfig;
+    use crate::kaicore::repo::{Repo, RepoType};
 
     fn test_path(root: &TempDir, name: &str) -> PathBuf {
         root.path().join(name)
@@ -145,7 +145,7 @@ mod tests {
                 enabled: false,
                 name: Some("KDAB repo".into()),
                 path: repo_path.clone(),
-                repo_type: crate::kaicore::repo::RepoType::GitClone,
+                repo_type: RepoType::GitClone,
             }]),
             repository_folder: Some(test_path(&temp_dir, "kdab2")),
         };

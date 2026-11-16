@@ -17,6 +17,7 @@ use crate::kaicore::{
 use ansi_term::Colour::Red;
 use log::debug;
 use std::fs;
+use std::path::{Path, PathBuf};
 use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -25,7 +26,7 @@ pub struct Agents {
 }
 
 impl Deployable for Agents {
-    fn deploy(&self, destination_file_path: &std::path::Path, destination_path: &std::path::Path) {
+    fn deploy(&self, destination_file_path: &Path, destination_path: &Path) {
         debug!("Copying agents...");
         let agents = self
             .list_agents
@@ -58,12 +59,8 @@ impl Agents {
             list_agents: utils::load_enabled_items(repositories),
         }
     }
-    fn copy_agent_skills(
-        &self,
-        destination_path: &std::path::Path,
-        agent: &crate::kaicore::agents::Agent,
-    ) {
-        let mut dest_file = std::path::PathBuf::from(destination_path);
+    fn copy_agent_skills(&self, destination_path: &Path, agent: &Agent) {
+        let mut dest_file = PathBuf::from(destination_path);
         dest_file.push(DeployType::Skill.path_str());
         agent
             .skills
@@ -77,7 +74,7 @@ impl Agents {
 pub struct Agent {
     pub name: String,
     pub description: String,
-    pub path: std::path::PathBuf,
+    pub path: PathBuf,
     // Skills can be optional
     pub skills: Option<Skills>,
 }
@@ -120,9 +117,9 @@ impl Loadable for Agent {
     }
 
     fn load(
-        item_path: &std::path::Path,
+        item_path: &Path,
         _name: std::ffi::OsString,
-        repository_path: &std::path::Path,
+        repository_path: &Path,
     ) -> std::io::Result<Self> {
         Agent::load_agent(item_path, repository_path)
     }
@@ -132,10 +129,7 @@ impl Agent {
     pub fn new() -> Self {
         Self::default()
     }
-    pub fn load_agent(
-        agent_path: &std::path::Path,
-        repository_path: &std::path::Path,
-    ) -> std::io::Result<Agent> {
+    pub fn load_agent(agent_path: &Path, repository_path: &Path) -> std::io::Result<Agent> {
         debug!("Loading agent from file: {}", agent_path.display());
         let (description, skills, name) = Agent::parse_header_information(agent_path)?;
         let skills = skills.map(|s| Agent::load_skills(s, repository_path, &name));
@@ -146,11 +140,7 @@ impl Agent {
             skills,
         })
     }
-    fn load_skills(
-        skill_names: Vec<String>,
-        repository_path: &std::path::Path,
-        agent_name: &str,
-    ) -> Skills {
+    fn load_skills(skill_names: Vec<String>, repository_path: &Path, agent_name: &str) -> Skills {
         let mut skills = Skills::new();
         let base_skills_path = repository_path.join(DeployType::Skill.path_str());
 
@@ -176,7 +166,7 @@ impl Agent {
     }
 
     fn parse_header_information(
-        path: &std::path::Path,
+        path: &Path,
     ) -> std::io::Result<(String, Option<Vec<String>>, String)> {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
@@ -195,8 +185,9 @@ impl Agent {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::agents::{Agent, Agents};
+    use super::{Agent, Agents};
     use crate::kaicore::deploytype::DeployType;
+    use std::path::PathBuf;
 
     #[test]
     fn test_default_agent_value() {
@@ -215,7 +206,7 @@ mod tests {
 
     #[test]
     fn test_load_agent_from_file() {
-        let source_path = std::path::PathBuf::from("src/kaicore/testdata/");
+        let source_path = PathBuf::from("src/kaicore/testdata/");
         let mut agents_path = source_path.clone();
         agents_path.push(DeployType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");

@@ -11,10 +11,17 @@
 use ansi_term::Colour::{Blue, Green, Purple, Red};
 use clap::Parser;
 use clap::{CommandFactory, error::ErrorKind};
-use kai::kaicore;
 use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
+use kai::kaicore::config::KaiConfig;
+use kai::kaicore::installtool::{self, InstallOptions};
+use kai::kaicore::utils::{self, InstallType};
+use kai::kaicore::{
+    addrepository, changerepositoriesfolder, converttool, enablerepository, prompt,
+    removerepositories, removetool, settings, tools, updaterepositories, updatetool,
+};
 use log::debug;
 use std::env;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 const MAX_PROJECT_HISTORY: usize = 10;
 
@@ -27,29 +34,23 @@ fn is_source_add_command(command: Option<&Commands>) -> bool {
     )
 }
 
-fn should_run_bootstrap(
-    command: Option<&Commands>,
-    current_config: &kaicore::config::KaiConfig,
-) -> bool {
+fn should_run_bootstrap(command: Option<&Commands>, current_config: &KaiConfig) -> bool {
     command.is_some() && !is_source_add_command(command) && current_config.repositories().is_empty()
 }
 
 /// Without a subcommand and without any source repository there is nothing to list,
 /// so the first run shows the help instead of asking for a repository.
-fn should_show_help(
-    command: Option<&Commands>,
-    current_config: &kaicore::config::KaiConfig,
-) -> bool {
+fn should_show_help(command: Option<&Commands>, current_config: &KaiConfig) -> bool {
     command.is_none() && current_config.repositories().is_empty()
 }
 
 /// The deployment location when the command line already determines it: `--global`
 /// means the HOME folder, a project path means that project. `None` means ask.
-fn known_deployment_location(args: &Cli) -> Option<kaicore::utils::InstallType> {
+fn known_deployment_location(args: &Cli) -> Option<InstallType> {
     if args.global {
-        Some(kaicore::utils::InstallType::Global)
+        Some(InstallType::Global)
     } else if args.path.is_some() {
-        Some(kaicore::utils::InstallType::Local)
+        Some(InstallType::Local)
     } else {
         None
     }
@@ -89,10 +90,10 @@ fn main() -> ExitCode {
         kai::completions::completion::run(shell);
         return ExitCode::SUCCESS;
     }
-    kaicore::utils::show_banner();
+    utils::show_banner();
 
     // Load default config file.
-    let config_path = kaicore::config::KaiConfig::config_file_path();
+    let config_path = KaiConfig::config_file_path();
     if config_path.is_none() {
         println!(
             "{}",
@@ -100,7 +101,7 @@ fn main() -> ExitCode {
         );
         return ExitCode::from(1);
     }
-    let mut current_config = kaicore::config::KaiConfig::load(&config_path);
+    let mut current_config = KaiConfig::load(&config_path);
     if should_show_help(args.command.as_ref(), &current_config) {
         if let Err(e) = Cli::command().print_help() {
             println!("{}", Red.paint(format!("Failed to print help: {e}")));
@@ -109,7 +110,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if should_run_bootstrap(args.command.as_ref(), &current_config) {
-        if !kaicore::prompt::is_interactive() {
+        if !prompt::is_interactive() {
             println!(
                 "{}",
                 Red.paint("No source repositories configured. Run kai source add first.")
@@ -130,7 +131,7 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
         };
-        if let Err(error) = kaicore::addrepository::run(&current_config, &config_path, "", &None) {
+        if let Err(error) = addrepository::run(&current_config, &config_path, "", &None) {
             println!(
                 "{} {error}",
                 Red.paint("Failed to add a source repository. Aborting.")
@@ -138,7 +139,7 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     }
-    let current_config = &kaicore::config::KaiConfig::load(&config_path);
+    let current_config = &KaiConfig::load(&config_path);
     let parse_commandline_and_process_global = || {
         let Some(global_path) = dirs::home_dir() else {
             println!(
@@ -158,7 +159,7 @@ fn main() -> ExitCode {
     match args.command.as_ref() {
         // Listing the repositories (no subcommand) and managing them (source) are the
         // same for local and global, so neither needs a deployment location.
-        None | Some(kaicore::commandlineoptions::Commands::Source { .. }) => {
+        None | Some(Commands::Source { .. }) => {
             // A project path still only makes sense without a subcommand, where it is
             // checked and remembered as the default for later runs.
             if args.command.is_none()
@@ -171,32 +172,32 @@ fn main() -> ExitCode {
                 &args,
                 current_config,
                 &config_path,
-                &std::path::PathBuf::new(),
+                &PathBuf::new(),
                 false,
             ) {
                 return ExitCode::from(1);
             }
         }
-        Some(kaicore::commandlineoptions::Commands::Tools {}) => {
-            return kaicore::tools::run();
+        Some(Commands::Tools {}) => {
+            return tools::run();
         }
-        Some(kaicore::commandlineoptions::Commands::Settings {}) => {
-            return kaicore::settings::run(current_config);
+        Some(Commands::Settings {}) => {
+            return settings::run(current_config);
         }
-        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => {
-            return kaicore::changerepositoriesfolder::run(current_config, &config_path);
+        Some(Commands::ChangeRepositoriesFolder {}) => {
+            return changerepositoriesfolder::run(current_config, &config_path);
         }
         _ => {
             let install_type = match known_deployment_location(&args) {
                 Some(install_type) => install_type,
-                None if !kaicore::prompt::is_interactive() => {
+                None if !prompt::is_interactive() => {
                     println!(
                         "{}",
                         Red.paint("Specify a project path or --global for unattended deployment.")
                     );
                     return ExitCode::from(1);
                 }
-                None => match kaicore::utils::define_deployment_location() {
+                None => match utils::define_deployment_location() {
                     Ok(install_type) => install_type,
                     Err(error) => {
                         println!(
@@ -208,7 +209,7 @@ fn main() -> ExitCode {
                     }
                 },
             };
-            if install_type == kaicore::utils::InstallType::Global {
+            if install_type == InstallType::Global {
                 if !parse_commandline_and_process_global() {
                     return ExitCode::from(1);
                 }
@@ -233,10 +234,10 @@ fn main() -> ExitCode {
 }
 
 fn check_project_path(
-    config_path: &Option<std::path::PathBuf>,
-    current_config: &kaicore::config::KaiConfig,
+    config_path: &Option<PathBuf>,
+    current_config: &KaiConfig,
     args: &Cli,
-) -> Option<std::path::PathBuf> {
+) -> Option<PathBuf> {
     let project_path =
         match extract_current_project_path(args, current_config.last_project_path.clone()) {
             Ok(path) => path,
@@ -265,7 +266,7 @@ fn check_project_path(
             history.insert(0, project_path.clone());
             history.truncate(MAX_PROJECT_HISTORY);
 
-            let updated_config = kaicore::config::KaiConfig {
+            let updated_config = KaiConfig {
                 last_project_path: Some(project_path.clone()),
                 project_history_paths: Some(history),
                 ..current_config.clone()
@@ -292,9 +293,9 @@ fn check_project_path(
 
 fn parse_commandline_and_process(
     args: &Cli,
-    current_config: &kaicore::config::KaiConfig,
-    config_path: &Option<std::path::PathBuf>,
-    project_path: &std::path::Path,
+    current_config: &KaiConfig,
+    config_path: &Option<PathBuf>,
+    project_path: &Path,
     global: bool,
 ) -> bool {
     let current_config = &match check_existing_repository_path(current_config, config_path) {
@@ -303,16 +304,15 @@ fn parse_commandline_and_process(
     };
 
     match &args.command {
-        Some(kaicore::commandlineoptions::Commands::Remove {}) => {
-            return kaicore::removetool::run(project_path, global) == ExitCode::SUCCESS;
+        Some(Commands::Remove {}) => {
+            return removetool::run(project_path, global) == ExitCode::SUCCESS;
         }
-        Some(kaicore::commandlineoptions::Commands::Convert { from, to }) => {
-            return kaicore::converttool::run(project_path, global, *from, *to)
-                == ExitCode::SUCCESS;
+        Some(Commands::Convert { from, to }) => {
+            return converttool::run(project_path, global, *from, *to) == ExitCode::SUCCESS;
         }
-        Some(kaicore::commandlineoptions::Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
-        Some(kaicore::commandlineoptions::Commands::Update { agent, autoconfirm }) => {
-            return kaicore::updatetool::run(
+        Some(Commands::ChangeRepositoriesFolder {}) => { /*nothing */ }
+        Some(Commands::Update { agent, autoconfirm }) => {
+            return updatetool::run(
                 current_config.repositories(),
                 project_path,
                 global,
@@ -320,35 +320,34 @@ fn parse_commandline_and_process(
                 *autoconfirm,
             ) == ExitCode::SUCCESS;
         }
-        Some(kaicore::commandlineoptions::Commands::List {}) => {
-            kaicore::utils::list_installed_deployments(project_path, global);
+        Some(Commands::List {}) => {
+            utils::list_installed_deployments(project_path, global);
             return true;
         }
-        Some(kaicore::commandlineoptions::Commands::Settings {}) => { /*nothing */ }
-        Some(kaicore::commandlineoptions::Commands::Completions { .. }) => { /*nothing */ }
-        Some(kaicore::commandlineoptions::Commands::Tools {}) => { /*nothing */ }
-        Some(kaicore::commandlineoptions::Commands::Source { sub_command }) => match sub_command {
-            kaicore::commandlineoptions::SourceSubCommands::Add { url, name } => {
-                if kaicore::addrepository::run(current_config, config_path, url, name).is_err() {
+        Some(Commands::Settings {}) => { /*nothing */ }
+        Some(Commands::Completions { .. }) => { /*nothing */ }
+        Some(Commands::Tools {}) => { /*nothing */ }
+        Some(Commands::Source { sub_command }) => match sub_command {
+            SourceSubCommands::Add { url, name } => {
+                if addrepository::run(current_config, config_path, url, name).is_err() {
                     return false;
                 }
             }
-            kaicore::commandlineoptions::SourceSubCommands::Remove {} => {
-                return kaicore::removerepositories::run(current_config, config_path)
-                    == ExitCode::SUCCESS;
+            SourceSubCommands::Remove {} => {
+                return removerepositories::run(current_config, config_path) == ExitCode::SUCCESS;
             }
-            kaicore::commandlineoptions::SourceSubCommands::List {} => {
-                kaicore::utils::list_repositories(current_config.repositories());
+            SourceSubCommands::List {} => {
+                utils::list_repositories(current_config.repositories());
                 return true;
             }
-            kaicore::commandlineoptions::SourceSubCommands::Enable {} => {
-                return kaicore::enablerepository::run(current_config, config_path).is_ok();
+            SourceSubCommands::Enable {} => {
+                return enablerepository::run(current_config, config_path).is_ok();
             }
-            kaicore::commandlineoptions::SourceSubCommands::Update {} => {
-                return kaicore::updaterepositories::run(current_config) == ExitCode::SUCCESS;
+            SourceSubCommands::Update {} => {
+                return updaterepositories::run(current_config) == ExitCode::SUCCESS;
             }
         },
-        Some(kaicore::commandlineoptions::Commands::Install {
+        Some(Commands::Install {
             agents,
             skills,
             commands,
@@ -360,8 +359,8 @@ fn parse_commandline_and_process(
                 println!("{}", Red.paint(error.to_string()));
                 return false;
             }
-            let updated_config = kaicore::config::KaiConfig::load(config_path);
-            let options = kaicore::installtool::InstallOptions {
+            let updated_config = KaiConfig::load(config_path);
+            let options = InstallOptions {
                 agents: agents.clone(),
                 skills: skills.clone(),
                 commands: commands.clone(),
@@ -369,7 +368,7 @@ fn parse_commandline_and_process(
                 tools: tools.clone(),
                 all: *all,
             };
-            if let Err(error) = kaicore::installtool::run(
+            if let Err(error) = installtool::run(
                 updated_config.repositories(),
                 project_path,
                 global,
@@ -380,7 +379,7 @@ fn parse_commandline_and_process(
             }
         }
         None => {
-            kaicore::utils::list_repositories(current_config.repositories());
+            utils::list_repositories(current_config.repositories());
             return true;
         }
     }
@@ -388,8 +387,8 @@ fn parse_commandline_and_process(
 }
 
 fn check_existing_repository_enabled(
-    current_config: &kaicore::config::KaiConfig,
-    config_path: &Option<std::path::PathBuf>,
+    current_config: &KaiConfig,
+    config_path: &Option<PathBuf>,
 ) -> std::io::Result<()> {
     let mut enabled_repositories = current_config
         .repositories()
@@ -397,7 +396,7 @@ fn check_existing_repository_enabled(
         .filter(|repo| repo.enabled)
         .collect::<Vec<_>>();
     if enabled_repositories.is_empty() {
-        if !kaicore::prompt::is_interactive() {
+        if !prompt::is_interactive() {
             return Err(std::io::Error::other(
                 "No enabled source repositories. Enable a source before unattended installation.",
             ));
@@ -406,9 +405,9 @@ fn check_existing_repository_enabled(
             "{}",
             Red.paint("No enabled source repositories found. Enable one now.")
         );
-        kaicore::enablerepository::run(current_config, config_path)?;
+        enablerepository::run(current_config, config_path)?;
         // Reload config after enabling repository.
-        let updated_config = kaicore::config::KaiConfig::load(config_path);
+        let updated_config = KaiConfig::load(config_path);
         enabled_repositories = updated_config
             .repositories()
             .iter()
@@ -425,9 +424,9 @@ fn check_existing_repository_enabled(
 }
 
 fn check_existing_repository_path(
-    current_config: &kaicore::config::KaiConfig,
-    config_path: &Option<std::path::PathBuf>,
-) -> std::io::Result<kaicore::config::KaiConfig> {
+    current_config: &KaiConfig,
+    config_path: &Option<PathBuf>,
+) -> std::io::Result<KaiConfig> {
     if current_config.repository_folder.is_none()
         || current_config
             .repository_folder
@@ -436,12 +435,12 @@ fn check_existing_repository_path(
             .as_os_str()
             .is_empty()
     {
-        if !kaicore::prompt::is_interactive() {
+        if !prompt::is_interactive() {
             return Err(std::io::Error::other(
                 "No repository folder configured. Configure it before unattended installation.",
             ));
         }
-        kaicore::utils::define_repository_folder(current_config, config_path)
+        utils::define_repository_folder(current_config, config_path)
             .map_err(|_| std::io::Error::other("Failed to define repository folder"))
     } else {
         println!(
@@ -460,18 +459,18 @@ fn check_existing_repository_path(
 
 fn extract_current_project_path(
     args: &Cli,
-    default_project_path: Option<std::path::PathBuf>,
-) -> anyhow::Result<std::path::PathBuf> {
+    default_project_path: Option<PathBuf>,
+) -> anyhow::Result<PathBuf> {
     // Use by default current path.
     let current_dir = env::current_dir().ok();
-    let mut default_path: std::path::PathBuf = default_project_path
-        .unwrap_or_else(|| current_dir.unwrap_or_else(|| std::path::PathBuf::from(".")));
+    let mut default_path: PathBuf =
+        default_project_path.unwrap_or_else(|| current_dir.unwrap_or_else(|| PathBuf::from(".")));
     match args.path.is_none() {
         true => {
-            if !kaicore::prompt::is_interactive() {
+            if !prompt::is_interactive() {
                 anyhow::bail!("Specify a project path for unattended deployment.");
             }
-            let project_path = kaicore::utils::input_path(
+            let project_path = utils::input_path(
                 "What is your project path?",
                 Some(&default_path.to_string_lossy()),
             );
@@ -485,13 +484,13 @@ fn extract_current_project_path(
         }
         false => {
             // Get value from command line.
-            default_path = std::path::PathBuf::from(args.path.clone().unwrap());
+            default_path = PathBuf::from(args.path.clone().unwrap());
         }
     }
-    if let Err(error) = kaicore::utils::ensure_folder_exists(&default_path) {
+    if let Err(error) = utils::ensure_folder_exists(&default_path) {
         return Err(anyhow::anyhow!(error));
     }
-    if let Err(error) = kaicore::utils::check_folder_is_writable(&default_path) {
+    if let Err(error) = utils::check_folder_is_writable(&default_path) {
         return Err(anyhow::anyhow!(error));
     }
     Ok(default_path)
@@ -500,7 +499,6 @@ fn extract_current_project_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kai::kaicore::config::KaiConfig;
 
     #[test]
     fn explicit_targets_bypass_location_prompt() {
@@ -514,14 +512,11 @@ mod tests {
             "codex",
         ])
         .unwrap();
-        assert_eq!(
-            known_deployment_location(&local),
-            Some(kaicore::utils::InstallType::Local)
-        );
+        assert_eq!(known_deployment_location(&local), Some(InstallType::Local));
         let global = Cli::try_parse_from(["kai", "--global", "install"]).unwrap();
         assert_eq!(
             known_deployment_location(&global),
-            Some(kaicore::utils::InstallType::Global)
+            Some(InstallType::Global)
         );
     }
 
@@ -570,10 +565,7 @@ mod tests {
         assert!(args.global);
         assert_eq!(args.path, None);
         assert!(matches!(args.command, Some(Commands::Install { .. })));
-        assert_eq!(
-            known_deployment_location(&args),
-            Some(kaicore::utils::InstallType::Global)
-        );
+        assert_eq!(known_deployment_location(&args), Some(InstallType::Global));
     }
 
     #[test]
@@ -582,10 +574,7 @@ mod tests {
         assert!(!args.global);
         assert_eq!(args.path.as_deref(), Some("/some/project"));
         assert!(matches!(args.command, Some(Commands::Install { .. })));
-        assert_eq!(
-            known_deployment_location(&args),
-            Some(kaicore::utils::InstallType::Local)
-        );
+        assert_eq!(known_deployment_location(&args), Some(InstallType::Local));
     }
 
     #[test]

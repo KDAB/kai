@@ -15,9 +15,10 @@ use std::process::ExitCode;
 
 use crate::kaicore::tooltype;
 use crate::kaicore::utils;
+use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default)]
 pub struct Context {
-    pub project_path: std::path::PathBuf,
+    pub project_path: PathBuf,
     pub from_type: tooltype::ToolType,
     pub to_type: tooltype::ToolType,
 }
@@ -27,7 +28,7 @@ impl Context {
         Self::default()
     }
     pub fn convert_to_tool(&self, global: bool) -> ExitCode {
-        let mut dest_file = std::path::PathBuf::from(&self.project_path);
+        let mut dest_file = PathBuf::from(&self.project_path);
         dest_file.push(self.to_type.tool_path(global));
         if utils::create_folder(&dest_file).is_err() {
             return ExitCode::from(1);
@@ -38,7 +39,7 @@ impl Context {
             self.to_type.as_str(),
             dest_file.display()
         );
-        let mut project_folder = std::path::PathBuf::from(&self.project_path);
+        let mut project_folder = PathBuf::from(&self.project_path);
         project_folder.push(self.from_type.tool_path(global));
 
         if self.from_type.tool_path(global) == self.to_type.tool_path(global) {
@@ -56,7 +57,7 @@ impl Context {
         match Context::copy_recursively(&project_folder, &dest_file) {
             Ok(_) => {
                 println!("{}", Green.paint("Conversion completed successfully."));
-                let mut original_tools_path = std::path::PathBuf::from(&self.project_path);
+                let mut original_tools_path = PathBuf::from(&self.project_path);
                 original_tools_path.push(self.from_type.tool_path(global));
                 println!(
                     "{} : {}",
@@ -73,8 +74,8 @@ impl Context {
     }
     // Copy from https://nick.groenen.me/notes/recursively-copy-files-in-rust/
     fn copy_recursively(
-        source: impl AsRef<std::path::Path>,
-        destination: impl AsRef<std::path::Path>,
+        source: impl AsRef<Path>,
+        destination: impl AsRef<Path>,
     ) -> std::io::Result<()> {
         fs::create_dir_all(&destination)?;
         for entry in fs::read_dir(source)? {
@@ -95,7 +96,8 @@ impl Context {
 
 #[cfg(test)]
 mod tests {
-    use crate::kaicore::{convert::Context, tooltype};
+    use super::Context;
+    use crate::kaicore::tooltype;
 
     #[test]
     fn test_default_context_value() {

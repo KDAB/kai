@@ -11,9 +11,9 @@
 use ansi_term::Colour::{Blue, Green, Red};
 use std::process::ExitCode;
 
-use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
-use crate::kaicore::utils;
+use crate::kaicore::{deploytype::DeployType, utils};
+use std::path::Path;
 
 /// Directories kai deploys into under a tool root. `instructions/` is not one of them:
 /// instructions are merged into the tool's instruction file, and `.github/instructions/`
@@ -24,7 +24,7 @@ const DEPLOYED_DIRECTORIES: [DeployType; 3] =
 /// Removes only what kai deploys under `tool_path`, never the tool root itself: it may hold
 /// unrelated data (`.github/workflows`, `~/.claude/settings.json`, credentials...).
 /// The root is removed afterwards only if it ends up empty.
-fn remove_deployed_directories(tool_path: &std::path::Path) -> std::io::Result<()> {
+fn remove_deployed_directories(tool_path: &Path) -> std::io::Result<()> {
     for deploy_type in DEPLOYED_DIRECTORIES {
         let folder = tool_path.join(deploy_type.path_str());
         if folder.is_dir() {
@@ -36,7 +36,7 @@ fn remove_deployed_directories(tool_path: &std::path::Path) -> std::io::Result<(
     Ok(())
 }
 
-pub fn run(project_path: &std::path::Path, global: bool) -> ExitCode {
+pub fn run(project_path: &Path, global: bool) -> ExitCode {
     let existing_tools = utils::check_current_tool(project_path, global);
     if existing_tools.is_empty() {
         println!(

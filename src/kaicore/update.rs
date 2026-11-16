@@ -18,17 +18,18 @@ use crate::kaicore::{
 use ansi_term::Colour::{Green, Red};
 use log::debug;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
 pub struct UpdateContext {
-    pub update_files: Vec<std::path::PathBuf>,
+    pub update_files: Vec<PathBuf>,
     pub update_skills: Vec<Skills>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Update {
     pub repositories: Vec<repo::Repo>,
-    pub project_path: std::path::PathBuf,
+    pub project_path: PathBuf,
     pub tool_type: Vec<tooltype::ToolType>,
 }
 
@@ -125,7 +126,7 @@ impl Update {
                             tool.as_str(),
                             skill.skill_folder_path.display()
                         );
-                        skill.deploy(&skills_path, std::path::Path::new(""));
+                        skill.deploy(&skills_path, Path::new(""));
                     });
                 });
             }
@@ -191,9 +192,9 @@ impl Update {
 
 #[cfg(test)]
 mod tests {
+    use super::{Update, UpdateContext};
     use crate::kaicore::skills::{Skill, Skills};
     use crate::kaicore::tooltype::ToolType;
-    use crate::kaicore::update::{Update, UpdateContext};
     use std::collections::HashMap;
 
     #[test]

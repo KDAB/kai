@@ -375,7 +375,7 @@ Capture failures in bummer.md.
 
     #[test]
     fn test_load_instruction_from_file() {
-        let mut instruction_path = std::path::PathBuf::from("src/kaicore/testdata/");
+        let mut instruction_path = PathBuf::from("src/kaicore/testdata/");
         instruction_path.push(DeployType::Instruction.path_str());
         instruction_path.push("learn-from-mistakes.md");
 

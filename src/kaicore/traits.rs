@@ -9,6 +9,7 @@
  ****************************************************************************/
 use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::repo;
+use std::path::Path;
 pub trait Selectable {
     fn select(repositories: &[repo::Repo]) -> Option<Self>
     where
@@ -16,7 +17,7 @@ pub trait Selectable {
 }
 
 pub trait Deployable {
-    fn deploy(&self, destination_file_path: &std::path::Path, destination_path: &std::path::Path);
+    fn deploy(&self, destination_file_path: &Path, destination_path: &Path);
 }
 
 pub trait Displayable {
@@ -43,8 +44,8 @@ pub trait Loadable: SelectableItem + std::fmt::Debug {
     /// repository root, needed by items referring to other items (an agent to
     /// its skills).
     fn load(
-        item_path: &std::path::Path,
+        item_path: &Path,
         name: std::ffi::OsString,
-        repository_path: &std::path::Path,
+        repository_path: &Path,
     ) -> std::io::Result<Self>;
 }
