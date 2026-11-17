@@ -12,6 +12,7 @@ use crate::kaicore::config;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::repo as repository;
 use ansi_term::Colour::{Blue, Green, Red};
+use std::io::ErrorKind;
 use std::path::PathBuf;
 
 pub fn run(
@@ -84,6 +85,10 @@ pub fn run(
             } else {
                 println!("{}", Green.paint("Repositories enabled"));
             }
+        }
+        Err(error) if error.kind() == ErrorKind::Interrupted => {
+            println!("{}", Red.paint("Aborted."));
+            return Err(error);
         }
         Err(error) => {
             println!("{} {error}", Red.paint("Failed to read input:"));
