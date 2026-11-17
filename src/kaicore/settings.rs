@@ -50,18 +50,22 @@ pub fn run(current_config: &config::KaiConfig) -> ExitCode {
             current_config
                 .source_repositories
                 .as_ref()
-                .map(|repos| repos.iter().fold(String::new(), |acc, r| {
-                    let entry = format!(
-                        " - {} ({})",
-                        repo::display_url(&r.url),
-                        r.name.as_deref().unwrap_or("Unnamed")
-                    );
-                    if acc.is_empty() {
-                        entry
-                    } else {
-                        format!("{acc}\n {entry}")
-                    }
-                }))
+                .map(|repos| if repos.is_empty() {
+                    "None".to_string()
+                } else {
+                    repos.iter().fold(String::new(), |acc, r| {
+                        let entry = format!(
+                            " - {} ({})",
+                            repo::display_url(&r.url),
+                            r.name.as_deref().unwrap_or("Unnamed")
+                        );
+                        if acc.is_empty() {
+                            entry
+                        } else {
+                            format!("{acc}\n {entry}")
+                        }
+                    })
+                })
                 .unwrap_or_else(|| "None".to_string())
         )
     );
