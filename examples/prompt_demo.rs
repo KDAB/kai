@@ -19,7 +19,7 @@ use std::thread;
 use std::time::Duration;
 
 use kai::kaicore::prompt::confirm::Confirm;
-use kai::kaicore::prompt::multiselect::MultiSelect;
+use kai::kaicore::prompt::multiselect::{MultiSelect, MultiSelectLayout};
 use kai::kaicore::prompt::run;
 use kai::kaicore::prompt::select::Select;
 use kai::kaicore::prompt::spinner::Spinner;
@@ -89,6 +89,96 @@ fn multiselect_long() -> MultiSelect<usize> {
             index + 1,
             format_label(name, name_width, &description, term_width),
             "",
+        );
+    }
+    select.item(0, "All of the above", "")
+}
+
+/// Imitates `utils::select_from_list` for skills: items sorted by category and then by
+/// name, labels built by `format_label`, one group per category, and the "All of the
+/// above" sentinel without a group so that it stays a loose leaf at the end. Enough
+/// rows to scroll in a small terminal; fold a group with ← to watch the viewport shrink.
+fn multiselect_tree() -> MultiSelect<usize> {
+    let skills = [
+        (
+            "architecture",
+            "adr-writer",
+            "write an architecture decision record",
+        ),
+        (
+            "architecture",
+            "dependency-map",
+            "map the module dependencies",
+        ),
+        (
+            "architecture",
+            "layering-check",
+            "flag calls that skip a layer",
+        ),
+        (
+            "coding-standards",
+            "cpp-style",
+            "apply the C++ coding conventions",
+        ),
+        (
+            "coding-standards",
+            "naming",
+            "check identifiers against the guidelines",
+        ),
+        (
+            "coding-standards",
+            "qt-style",
+            "apply the Qt coding conventions",
+        ),
+        (
+            "git",
+            "commit-message",
+            "write a commit message for the staged change",
+        ),
+        (
+            "git",
+            "rebase-helper",
+            "split and reorder commits before review",
+        ),
+        (
+            "gui-automation",
+            "squish-test",
+            "write a Squish test for a dialog",
+        ),
+        ("review", "review-cpp", "review C++ changes"),
+        (
+            "review",
+            "review-critical",
+            "look only for crashes and data loss",
+        ),
+        ("review", "review-qml", "review QML changes"),
+        ("review", "review-qt", "review Qt usage"),
+        (
+            "workflow",
+            "plan-phase",
+            "write the plan for the next phase",
+        ),
+        (
+            "workflow",
+            "status-report",
+            "summarize the work done this week",
+        ),
+        ("Uncategorized", "scratch", "a skill without a category"),
+    ];
+    let name_width = skills
+        .iter()
+        .map(|(_, name, _)| name.len())
+        .max()
+        .unwrap_or(0);
+    let term_width = term_width();
+    let mut select =
+        MultiSelect::new("Which skills do you want to deploy:").layout(MultiSelectLayout::Tree);
+    for (index, (category, name, description)) in skills.iter().enumerate() {
+        select = select.item_with_group(
+            index + 1,
+            format_label(name, name_width, description, term_width),
+            "",
+            *category,
         );
     }
     select.item(0, "All of the above", "")
@@ -181,13 +271,14 @@ fn main() -> ExitCode {
         "select-long" => report(run(select_long())),
         "multiselect" => report(run(multiselect_tools())),
         "multiselect-long" => report(run(multiselect_long())),
+        "multiselect-tree" => report(run(multiselect_tree())),
         "multiselect-optional" => report(run(multiselect_optional())),
         "spinner" => spinner_demo(),
         "spinner-error" => spinner_error_demo(),
         "spinner-pause" => spinner_pause_demo(),
         other => {
             println!(
-                "unknown prompt '{other}'; available: input, input-default, input-validate, input-long, password, password-optional, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-optional, spinner, spinner-error, spinner-pause"
+                "unknown prompt '{other}'; available: input, input-default, input-validate, input-long, password, password-optional, confirm, confirm-long, select, select-long, multiselect, multiselect-long, multiselect-tree, multiselect-optional, spinner, spinner-error, spinner-pause"
             );
             ExitCode::FAILURE
         }

@@ -8,7 +8,9 @@
  **
  ****************************************************************************/
 
+use std::collections::HashSet;
 use std::io;
+use std::ops::Range;
 
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -16,15 +18,21 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, Paragraph, Wrap};
 
-use crate::kaicore::prompt::Prompt;
-
+use super::Prompt;
 use super::list::{Item, ListCursor};
+use super::rows::{GroupMark, Row, build_rows, group_mark, header_of};
 use super::{Outcome, run, theme};
 
 #[derive(PartialEq)]
 pub enum SelectionPolicy {
     Single,
     Multiple,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MultiSelectLayout {
+    List,
+    Tree,
 }
 
 pub struct MultiSelect<T>
@@ -39,6 +47,9 @@ where
     // Require at least one item selected
     required: bool,
     error: Option<String>,
+    layout: MultiSelectLayout,
+    collapsed: HashSet<String>,
+    rows: Vec<Row>,
 }
 
 impl<T> MultiSelect<T>
@@ -54,17 +65,41 @@ where
             policy: SelectionPolicy::Multiple,
             required: true,
             error: None,
+            layout: MultiSelectLayout::List,
+            collapsed: HashSet::new(),
+            rows: Vec::new(),
         }
     }
 
     #[must_use]
-    pub fn item(mut self, data: T, title: impl Into<String>, info: impl Into<String>) -> Self {
+    pub fn layout(mut self, layout: MultiSelectLayout) -> Self {
+        if self.layout != layout {
+            self.layout = layout;
+            self.refresh();
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn item(self, data: T, title: impl Into<String>, info: impl Into<String>) -> Self {
+        self.item_with_group(data, title, info, "")
+    }
+
+    #[must_use]
+    pub fn item_with_group(
+        mut self,
+        data: T,
+        title: impl Into<String>,
+        info: impl Into<String>,
+        group: impl Into<String>,
+    ) -> Self {
         self.items.push(Item {
             data,
             title: title.into(),
             info: info.into(),
+            group: group.into(),
         });
-        self.cursor.resize(self.items.len());
+        self.refresh();
         self
     }
 
@@ -89,48 +124,83 @@ where
         Paragraph::new(Line::styled(self.title.clone(), theme::TITLE)).wrap(Wrap { trim: false })
     }
 
-    pub fn display(&self, index: usize) -> Line<'_> {
-        match self.items.get(index) {
+    /// Draws the visible row at `row`, which is a row index, not an item index.
+    fn display(&self, row: usize) -> Line<'_> {
+        let current = self.cursor.current_index() == row;
+        match self.rows.get(row) {
             None => Line::raw("<empty>"),
-            Some(item) => {
-                let selected = self.selection.contains(&index);
-                let icon = match self.policy {
-                    SelectionPolicy::Multiple => {
-                        if selected {
-                            "◼"
-                        } else {
-                            "◻"
-                        }
-                    }
-                    SelectionPolicy::Single => {
-                        if selected {
-                            "●"
-                        } else {
-                            "○"
-                        }
-                    }
-                };
-                item.display(self.cursor.current_index() == index, icon)
-            }
+            Some(Row::Leaf { item }) => self.display_leaf(*item, current),
+            Some(Row::Header {
+                label,
+                expanded,
+                children,
+            }) => self.display_group(label, *expanded, children, current),
         }
+    }
+
+    fn display_leaf(&self, index: usize, current: bool) -> Line<'_> {
+        let Some(item) = self.items.get(index) else {
+            return Line::raw("<empty>");
+        };
+        let selected = self.selection.binary_search(&index).is_ok();
+        let icon = match (&self.policy, selected) {
+            (SelectionPolicy::Multiple, true) => "◼",
+            (SelectionPolicy::Multiple, false) => "◻",
+            (SelectionPolicy::Single, true) => "●",
+            (SelectionPolicy::Single, false) => "○",
+        };
+        let mut line = item.display(current, icon);
+        // Leaves under a header are indented; loose leaves and the flat list are not.
+        if self.layout == MultiSelectLayout::Tree && !item.group.is_empty() {
+            line.spans.insert(0, Span::raw("  "));
+        }
+        line
+    }
+
+    fn display_group(
+        &self,
+        label: &str,
+        expanded: bool,
+        children: &Range<usize>,
+        current: bool,
+    ) -> Line<'static> {
+        let arrow = if expanded { "▾" } else { "▸" };
+        // The full and empty marks are the leaves' own, so the eye ties them together.
+        let mark = match group_mark(children, &self.selection) {
+            GroupMark::Full => "◼",
+            GroupMark::Empty => "◻",
+            GroupMark::Partial => "◧",
+        };
+        let style = if current {
+            theme::SELECTION
+        } else {
+            theme::TITLE
+        };
+        Line::from(vec![
+            Span::styled(format!(" {arrow} {mark} {label}"), style),
+            Span::raw("  "),
+            Span::styled(format!("({})", children.len()), theme::INFO),
+        ])
     }
 
     fn help(&self) -> Line<'static> {
         match &self.error {
             Some(error) => Line::styled(error.clone(), theme::ERROR),
             None => {
-                let mut help = match self.policy {
-                    SelectionPolicy::Multiple => {
-                        String::from("↑/↓ move · space toggle · a all · enter confirm · esc cancel")
-                    }
-                    SelectionPolicy::Single => {
-                        String::from("↑/↓ move · space toggle · enter confirm · esc cancel")
-                    }
+                let fold = match self.layout {
+                    MultiSelectLayout::List => "",
+                    MultiSelectLayout::Tree => " · ←/→ fold",
                 };
-                // Tell the user there are items off screen.
-                if self.cursor.current_range().len() < self.items.len() {
+                let all = match self.policy {
+                    SelectionPolicy::Multiple => " · a all",
+                    SelectionPolicy::Single => "",
+                };
+                let mut help =
+                    format!("↑/↓ move{fold} · space toggle{all} · enter confirm · esc cancel");
+
+                if self.cursor.current_range().len() < self.cursor.len() {
                     let position = self.cursor.current_index() + 1;
-                    help.push_str(&format!(" · {position}/{}", self.items.len()));
+                    help.push_str(&format!(" · {position}/{}", self.cursor.len()));
                 }
                 if !self.selection.is_empty() {
                     help.push_str(&format!(" · {} selected", self.selection.len()));
@@ -186,6 +256,45 @@ where
         }
         frame.render_widget(List::new(items), area);
     }
+
+    /// Selects every child of a group, or clears them all when they already are.
+    /// A group cannot be selected under `SelectionPolicy::Single`, so then it does nothing.
+    fn toggle_group(&mut self, children: Range<usize>) {
+        if self.policy == SelectionPolicy::Single {
+            return;
+        }
+        if group_mark(&children, &self.selection) == GroupMark::Full {
+            self.selection.retain(|index| !children.contains(index));
+        } else {
+            for index in children {
+                self.select(index);
+            }
+        }
+    }
+
+    /// Folds or unfolds the group whose header is at row `header`, leaving the cursor on it.
+    /// The selection is left untouched.
+    fn set_expanded(&mut self, header: usize, expanded: bool) {
+        let Some(Row::Header { label, .. }) = self.rows.get(header) else {
+            return;
+        };
+        let label = label.clone();
+        if expanded {
+            self.collapsed.remove(&label);
+        } else {
+            self.collapsed.insert(label);
+        }
+        // Rows after the header shift, so put the cursor back on it explicitly
+        // instead of trusting the clamp in `resize`.
+        self.refresh();
+        self.cursor.set_current_index(header);
+    }
+
+    fn refresh(&mut self) {
+        let groups: Vec<&str> = self.items.iter().map(|item| item.group.as_str()).collect();
+        self.rows = build_rows(&groups, self.layout, &self.collapsed);
+        self.cursor.resize(self.rows.len());
+    }
 }
 
 impl<T> MultiSelect<T>
@@ -215,7 +324,7 @@ where
     fn height(&self, columns: u16) -> u16 {
         let title = self.title().line_count(columns.max(1)).max(1);
         // The List draws each item on exactly one line (truncated, never wrapped).
-        let items = self.items.len();
+        let items = self.cursor.len();
         u16::try_from(title + items + 1 /*info*/).unwrap_or(u16::MAX)
     }
 
@@ -230,18 +339,42 @@ where
             return Outcome::Continue;
         }
 
+        let current = self.cursor.current_index();
         match key.code {
-            KeyCode::Char(' ') => {
-                let current = self.cursor.current_index();
-                self.toggle_selection(current);
+            KeyCode::Char(' ') => match self.rows.get(current).cloned() {
+                Some(Row::Leaf { item }) => self.toggle_selection(item),
+                Some(Row::Header { children, .. }) => self.toggle_group(children),
+                None => {}
+            },
+            KeyCode::Left => {
+                // On a leaf this folds the group it belongs to and moves the cursor up to it.
+                if let Some(header) = header_of(&self.rows, current) {
+                    self.set_expanded(header, false);
+                }
+            }
+            KeyCode::Right => {
+                if let Some(Row::Header { expanded, .. }) = self.rows.get(current) {
+                    if *expanded {
+                        // The first child is the next row.
+                        self.cursor.set_current_index(current + 1);
+                    } else {
+                        self.set_expanded(current, true);
+                    }
+                }
+            }
+            KeyCode::Enter if matches!(self.rows.get(current), Some(Row::Header { .. })) => {
+                // Enter on a header folds or unfolds it; it never submits.
+                if let Some(Row::Header { expanded, .. }) = self.rows.get(current) {
+                    self.set_expanded(current, !*expanded);
+                }
             }
             KeyCode::Char('a') => match self.policy {
                 SelectionPolicy::Single => {}
                 SelectionPolicy::Multiple => {
-                    if self.selection.len() == self.cursor.len() {
+                    if self.selection.len() == self.items.len() {
                         self.selection = vec![];
                     } else {
-                        self.selection = (0..self.cursor.len()).collect();
+                        self.selection = (0..self.items.len()).collect();
                     }
                 }
             },
@@ -1013,5 +1146,375 @@ mod tests {
         let mut terminal = Terminal::new(TestBackend::new(80, 5)).unwrap();
         let error = drive(&mut terminal, &mut tools(), [key(KeyCode::Esc)]).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::Interrupted);
+    }
+
+    /// Two groups and a loose sentinel, as `select_from_list` builds them for skills.
+    fn grouped(layout: MultiSelectLayout) -> MultiSelect<&'static str> {
+        MultiSelect::new("Pick skills")
+            .layout(layout)
+            .item_with_group("a", "Alpha", "", "Build")
+            .item_with_group("b", "Beta", "", "Build")
+            .item_with_group("c", "Gamma", "", "Review")
+            .item("all", "All of the above", "")
+    }
+
+    #[test]
+    fn tree_renders_headers_and_indented_leaves() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        assert_eq!(
+            rendered(&mut select, 40, 8)[..7],
+            [
+                "Pick skills",
+                " ▾ ◻ Build  (2)",
+                "   ◻ Alpha",
+                "   ◻ Beta",
+                " ▾ ◻ Review  (1)",
+                "   ◻ Gamma",
+                " ◻ All of the above",
+            ]
+        );
+    }
+
+    #[test]
+    fn tree_height_counts_the_headers() {
+        let select = grouped(MultiSelectLayout::Tree);
+        assert_eq!(select.height(40), 1 + 6 + 1);
+    }
+
+    #[test]
+    fn list_layout_ignores_the_groups() {
+        let mut select = grouped(MultiSelectLayout::List);
+        assert_eq!(
+            rendered(&mut select, 40, 6)[..5],
+            [
+                "Pick skills",
+                " ◻ Alpha",
+                " ◻ Beta",
+                " ◻ Gamma",
+                " ◻ All of the above",
+            ]
+        );
+        assert_eq!(select.height(40), 1 + 4 + 1);
+    }
+
+    #[test]
+    fn tree_layout_set_after_the_items_renders_the_same() {
+        let mut after = MultiSelect::new("Pick skills")
+            .item_with_group("a", "Alpha", "", "Build")
+            .item_with_group("b", "Beta", "", "Build")
+            .item_with_group("c", "Gamma", "", "Review")
+            .item("all", "All of the above", "")
+            .layout(MultiSelectLayout::Tree);
+        let mut before = grouped(MultiSelectLayout::Tree);
+        assert_eq!(rendered(&mut after, 40, 8), rendered(&mut before, 40, 8));
+    }
+
+    #[test]
+    fn tree_highlights_the_row_under_the_cursor() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        let buffer = rendered_cells(&mut select, 40, 8);
+        assert_eq!(buffer[(5, 1)].fg, theme::SELECTION.fg.unwrap(), "header");
+        assert_eq!(buffer[(5, 2)].fg, Color::Reset, "first leaf");
+
+        // The first leaf is row 1 but item 0: the highlight must follow the row.
+        press(&mut select, KeyCode::Down);
+        let buffer = rendered_cells(&mut select, 40, 8);
+        assert_eq!(buffer[(5, 1)].fg, theme::TITLE.fg.unwrap(), "header");
+        assert_eq!(
+            buffer[(5, 2)].fg,
+            theme::SELECTION.fg.unwrap(),
+            "first leaf"
+        );
+        assert_eq!(buffer[(5, 3)].fg, Color::Reset, "second leaf");
+    }
+
+    #[test]
+    fn tree_header_count_is_dimmed() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        let buffer = rendered_cells(&mut select, 40, 8);
+        // " ▾ ◻ Build  (2)": the count starts at column 12.
+        assert_eq!(buffer[(12, 1)].symbol(), "(");
+        assert_eq!(buffer[(12, 1)].fg, theme::INFO.fg.unwrap());
+    }
+
+    #[test]
+    fn tree_header_mark_follows_the_selection_of_its_children() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+
+        select.selection = vec![0];
+        let rows = rendered(&mut select, 40, 8);
+        assert_eq!(rows[1], " ▾ ◧ Build  (2)");
+        assert_eq!(rows[2], "   ◼ Alpha");
+        assert_eq!(rows[4], " ▾ ◻ Review  (1)");
+
+        select.selection = vec![0, 1];
+        let rows = rendered(&mut select, 40, 8);
+        assert_eq!(rows[1], " ▾ ◼ Build  (2)");
+        assert_eq!(rows[4], " ▾ ◻ Review  (1)");
+    }
+
+    #[test]
+    fn collapsed_group_hides_its_leaves_and_keeps_its_mark() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        select.selection = vec![0];
+        select.collapsed.insert("Build".to_string());
+        select.refresh();
+
+        assert_eq!(
+            rendered(&mut select, 40, 6)[..5],
+            [
+                "Pick skills",
+                " ▸ ◧ Build  (2)",
+                " ▾ ◻ Review  (1)",
+                "   ◻ Gamma",
+                " ◻ All of the above",
+            ]
+        );
+        assert_eq!(select.height(40), 1 + 4 + 1);
+    }
+
+    #[test]
+    fn left_on_a_leaf_folds_its_group_and_moves_to_the_header() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press_all(&mut select, &[KeyCode::Down, KeyCode::Down, KeyCode::Left]);
+        assert_eq!(select.cursor.current_index(), 0);
+        assert_eq!(
+            rendered(&mut select, 40, 6)[..5],
+            [
+                "Pick skills",
+                " ▸ ◻ Build  (2)",
+                " ▾ ◻ Review  (1)",
+                "   ◻ Gamma",
+                " ◻ All of the above",
+            ]
+        );
+    }
+
+    #[test]
+    fn right_unfolds_a_folded_header_and_keeps_the_cursor_on_it() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press_all(&mut select, &[KeyCode::Left, KeyCode::Right]);
+        assert_eq!(select.cursor.current_index(), 0);
+        assert_eq!(rendered(&mut select, 40, 8)[2], "   ◻ Alpha");
+    }
+
+    #[test]
+    fn right_on_an_unfolded_header_enters_its_first_child() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press_all(&mut select, &[KeyCode::Down, KeyCode::Down, KeyCode::Down]);
+        assert_eq!(select.cursor.current_index(), 3, "on the Review header");
+        press(&mut select, KeyCode::Right);
+        assert_eq!(select.cursor.current_index(), 4, "on Gamma");
+    }
+
+    #[test]
+    fn folding_a_later_group_keeps_the_cursor_on_its_header() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        // Fold Build first so that every row after it shifts, then fold Review from its leaf.
+        press_all(
+            &mut select,
+            &[KeyCode::Left, KeyCode::Down, KeyCode::Down, KeyCode::Left],
+        );
+        assert_eq!(select.cursor.current_index(), 1);
+        assert_eq!(rendered(&mut select, 40, 5)[2], " ▸ ◻ Review  (1)");
+    }
+
+    #[test]
+    fn left_and_right_do_nothing_on_a_loose_leaf_or_in_the_flat_list() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press(&mut select, KeyCode::End);
+        press_all(&mut select, &[KeyCode::Left, KeyCode::Right]);
+        assert_eq!(select.cursor.current_index(), 5);
+        assert_eq!(select.cursor.len(), 6);
+
+        let mut flat = grouped(MultiSelectLayout::List);
+        press(&mut flat, KeyCode::Down);
+        press_all(&mut flat, &[KeyCode::Left, KeyCode::Right]);
+        assert_eq!(flat.cursor.current_index(), 1);
+        assert_eq!(flat.cursor.len(), 4);
+    }
+
+    #[test]
+    fn enter_on_a_header_folds_it_without_submitting_or_complaining() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        assert_eq!(press(&mut select, KeyCode::Enter), Outcome::Continue);
+        assert_eq!(select.error, None, "required must not fire on a header");
+        assert_eq!(select.cursor.len(), 4);
+
+        assert_eq!(press(&mut select, KeyCode::Enter), Outcome::Continue);
+        assert_eq!(select.cursor.len(), 6);
+    }
+
+    #[test]
+    fn space_on_a_leaf_toggles_its_item_not_its_row() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        // Row 4 is Gamma, which is item 2.
+        press_all(
+            &mut select,
+            &[KeyCode::Down, KeyCode::Down, KeyCode::Down, KeyCode::Down],
+        );
+        press(&mut select, KeyCode::Char(' '));
+        assert_eq!(
+            press(&mut select, KeyCode::Enter),
+            Outcome::Submit(vec!["c"])
+        );
+    }
+
+    #[test]
+    fn space_on_a_header_selects_the_whole_group_then_clears_it() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press(&mut select, KeyCode::Char(' '));
+        assert_eq!(select.selection, [0, 1]);
+        press(&mut select, KeyCode::Char(' '));
+        assert!(select.selection.is_empty());
+    }
+
+    #[test]
+    fn space_on_a_partly_selected_header_selects_the_rest() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press_all(
+            &mut select,
+            &[KeyCode::Down, KeyCode::Char(' '), KeyCode::Up],
+        );
+        assert_eq!(rendered(&mut select, 40, 8)[1], " ▾ ◧ Build  (2)");
+        press(&mut select, KeyCode::Char(' '));
+        assert_eq!(select.selection, [0, 1]);
+    }
+
+    #[test]
+    fn space_on_a_header_does_nothing_under_the_single_policy() {
+        let mut select = single(grouped(MultiSelectLayout::Tree));
+        press(&mut select, KeyCode::Char(' '));
+        assert!(select.selection.is_empty());
+    }
+
+    #[test]
+    fn submitting_with_a_folded_group_returns_its_selected_items() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press_all(
+            &mut select,
+            &[
+                KeyCode::Char(' '),
+                KeyCode::Left,
+                KeyCode::Down,
+                KeyCode::Down,
+            ],
+        );
+        press(&mut select, KeyCode::Char(' '));
+        // Build is folded and still selected; the cursor is on Gamma.
+        assert_eq!(press(&mut select, KeyCode::End), Outcome::Continue);
+        assert_eq!(
+            press(&mut select, KeyCode::Enter),
+            Outcome::Submit(vec!["a", "b", "c"])
+        );
+    }
+
+    #[test]
+    fn a_selects_every_item_even_with_a_folded_group() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        // Fold Build, then leave its header: enter on a header folds, it does not submit.
+        press_all(
+            &mut select,
+            &[KeyCode::Left, KeyCode::Char('a'), KeyCode::End],
+        );
+        // Count what is submitted, not what is drawn: rows and items differ here.
+        assert_eq!(
+            press(&mut select, KeyCode::Enter),
+            Outcome::Submit(vec!["a", "b", "c", "all"])
+        );
+    }
+
+    #[test]
+    fn both_layouts_submit_the_same_items() {
+        for layout in [MultiSelectLayout::List, MultiSelectLayout::Tree] {
+            let mut select = grouped(layout).initial_values(vec!["b"]);
+            press(&mut select, KeyCode::Char('a'));
+            press(&mut select, KeyCode::Char('a'));
+            press(&mut select, KeyCode::Char('a'));
+            // The last row is the sentinel, a leaf in both layouts.
+            press(&mut select, KeyCode::End);
+            assert_eq!(
+                press(&mut select, KeyCode::Enter),
+                Outcome::Submit(vec!["a", "b", "c", "all"]),
+                "{layout:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn tree_help_adds_the_fold_hint() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        assert_eq!(
+            rendered(&mut select, 100, 8)[7],
+            "↑/↓ move · ←/→ fold · space toggle · a all · enter confirm · esc cancel"
+        );
+        let mut select = grouped(MultiSelectLayout::List);
+        assert_eq!(rendered(&mut select, 100, 6)[5], HELP);
+    }
+
+    #[test]
+    fn position_counts_the_visible_rows() {
+        let mut select = grouped(MultiSelectLayout::Tree);
+        press(&mut select, KeyCode::Left);
+        // Four rows remain; a two-row list leaves two of them off screen.
+        let help = rendered(&mut select, 100, 4).pop().unwrap();
+        assert!(help.ends_with(" · 1/4"), "{help}");
+    }
+
+    // Captured from the flat list as it rendered before the tree existed, styles
+    // included. The commands and agents selectors must keep drawing exactly this.
+    const FLAT_TOOLS: &str = r#"Buffer {
+    area: Rect { x: 0, y: 0, width: 80, height: 5 },
+    content: [
+        "Pick tools                                                                      ",
+        " ◼ Claude                                                                       ",
+        " ◻ Copilot  (chat)                                                              ",
+        " ◻ Cursor                                                                       ",
+        "↑/↓ move · space toggle · a all · enter confirm · esc cancel · 1 selected       ",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Blue, bg: Reset, underline: Reset, modifier: BOLD,
+        x: 10, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 0, y: 2, fg: Cyan, bg: Reset, underline: Reset, modifier: BOLD,
+        x: 10, y: 2, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 12, y: 2, fg: DarkGray, bg: Reset, underline: Reset, modifier: NONE,
+        x: 18, y: 2, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 0, y: 4, fg: DarkGray, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}"#;
+    const FLAT_SCROLLED: &str = r#"Buffer {
+    area: Rect { x: 0, y: 0, width: 80, height: 5 },
+    content: [
+        "Pick numbers                                                                    ",
+        " ◻ item-0                                                                       ",
+        " ◼ item-1                                                                       ",
+        " ◻ item-2                                                                       ",
+        "↑/↓ move · space toggle · a all · enter confirm · esc cancel · 2/10 · 1 selected",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Blue, bg: Reset, underline: Reset, modifier: BOLD,
+        x: 12, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 0, y: 2, fg: Cyan, bg: Reset, underline: Reset, modifier: BOLD,
+        x: 9, y: 2, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 0, y: 4, fg: DarkGray, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}"#;
+
+    #[test]
+    fn flat_list_renders_exactly_as_before_the_tree() {
+        let mut select = tools();
+        press_all(&mut select, &[KeyCode::Char(' '), KeyCode::Down]);
+        let buffer = rendered_cells(&mut select, 80, 5);
+        assert_eq!(format!("{buffer:?}"), FLAT_TOOLS);
+        assert_eq!(select.height(80), 5);
+    }
+
+    #[test]
+    fn scrolled_flat_list_renders_exactly_as_before_the_tree() {
+        let mut select = numbers(10);
+        press_all(&mut select, &[KeyCode::Down, KeyCode::Char(' ')]);
+        let buffer = rendered_cells(&mut select, 80, 5);
+        assert_eq!(format!("{buffer:?}"), FLAT_SCROLLED);
+        assert_eq!(select.height(80), 1 + 10 + 1);
     }
 }

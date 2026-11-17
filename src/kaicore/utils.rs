@@ -31,7 +31,11 @@ use crate::kaicore::{
 
 use crate::kaicore::prompt::spinner;
 
-use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect, select::Select};
+use crate::kaicore::prompt::{
+    confirm::Confirm,
+    multiselect::{MultiSelect, MultiSelectLayout},
+    select::Select,
+};
 
 // ---------------------------------------------------------------------------
 // Filesystem path completer for inquire prompts
@@ -874,7 +878,12 @@ fn sort_items<T: SelectableItem>(items: &[T]) -> Vec<T> {
         let group_b = b.group().to_lowercase();
         match group_a.cmp(&group_b) {
             Ordering::Equal if group_a.is_empty() => Ordering::Equal,
-            Ordering::Equal => a.name().to_lowercase().cmp(&b.name().to_lowercase()),
+            // The tree groups by the exact label, so "Review" and "review" must not
+            // interleave: break the tie on the exact spelling before the name.
+            Ordering::Equal => a
+                .group()
+                .cmp(&b.group())
+                .then_with(|| a.name().to_lowercase().cmp(&b.name().to_lowercase())),
             other => other,
         }
     });
@@ -887,13 +896,24 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
         .map(|item| item.name().len())
         .max()
         .unwrap_or(0);
-    let mut selector = MultiSelect::new(prompt);
+    let layout = if T::GROUPED {
+        MultiSelectLayout::Tree
+    } else {
+        MultiSelectLayout::List
+    };
+    let mut selector = MultiSelect::new(prompt).layout(layout);
     let term_width = term_width();
     let items = sort_items(items);
 
     for item in &items {
-        selector = selector.item(item.clone(), item.format_label(name_width, term_width), "");
+        selector = selector.item_with_group(
+            item.clone(),
+            item.format_label(name_width, term_width),
+            "",
+            item.group(),
+        );
     }
+    // The sentinel has no group, so the tree draws it as a loose leaf at the end.
     selector = selector.item(T::empty(), "All of the above", "");
     match selector.interact() {
         Ok(selected) if selected.contains(&T::empty()) => Ok(items),
@@ -917,6 +937,36 @@ mod tests {
             category: category.to_string(),
             ..crate::kaicore::skills::Skill::new()
         }
+    }
+
+    #[test]
+    fn test_sort_items_keeps_groups_that_differ_only_in_case_apart() {
+        let items = vec![
+            skill("c", "Review"),
+            skill("b", "review"),
+            skill("a", "Review"),
+        ];
+
+        let sorted: Vec<String> = sort_items(&items)
+            .iter()
+            .map(|item| format!("{}/{}", item.category, item.name))
+            .collect();
+
+        // The tree groups by the exact label: interleaving would draw "Review" twice.
+        assert_eq!(sorted, vec!["Review/a", "Review/c", "review/b"]);
+    }
+
+    #[test]
+    fn test_only_skills_ask_for_the_tree() {
+        use crate::kaicore::agents::Agent;
+        use crate::kaicore::commands::Command;
+        use crate::kaicore::instructions::Instruction;
+        use crate::kaicore::skills::Skill;
+
+        const { assert!(Skill::GROUPED) };
+        const { assert!(!Command::GROUPED) };
+        const { assert!(!Agent::GROUPED) };
+        const { assert!(!Instruction::GROUPED) };
     }
 
     #[test]

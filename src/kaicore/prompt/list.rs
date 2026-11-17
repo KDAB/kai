@@ -24,6 +24,7 @@ where
     pub(super) data: T,
     pub(super) title: String,
     pub(super) info: String,
+    pub(super) group: String,
 }
 
 impl<T> Item<T>
@@ -500,6 +501,7 @@ mod tests {
             data: (),
             title: "Claude".to_string(),
             info: info.to_string(),
+            group: String::new(),
         }
     }
 

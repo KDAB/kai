@@ -48,6 +48,7 @@ where
             data,
             title: title.into(),
             info: info.into(),
+            group: String::new(),
         });
         self.cursor.resize(self.items.len());
         self

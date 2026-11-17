@@ -11,6 +11,7 @@
 //! Interactive prompts drawn with ratatui in an inline viewport.
 
 mod list;
+mod rows;
 mod session;
 
 pub mod confirm;
