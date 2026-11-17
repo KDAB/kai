@@ -16,6 +16,7 @@ use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
 use log::debug;
 use std::env;
 use std::process::ExitCode;
+const MAX_PROJECT_HISTORY: usize = 10;
 
 fn is_source_add_command(command: Option<&Commands>) -> bool {
     matches!(
@@ -256,9 +257,17 @@ fn check_project_path(
                 Green.paint("✓ project path:"),
                 project_path.display()
             );
+            let mut history = current_config
+                .project_history_paths
+                .clone()
+                .unwrap_or_default();
+            history.retain(|p| p != &project_path);
+            history.insert(0, project_path.clone());
+            history.truncate(MAX_PROJECT_HISTORY);
 
             let updated_config = kaicore::config::KaiConfig {
                 last_project_path: Some(project_path.clone()),
+                project_history_paths: Some(history),
                 ..current_config.clone()
             };
             if let Err(error) = updated_config.save(config_path) {

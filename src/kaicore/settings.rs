@@ -27,6 +27,24 @@ pub fn run(current_config: &config::KaiConfig) -> ExitCode {
     );
     println!(
         "{}\n {}",
+        Blue.paint("Project history paths:"),
+        Purple.italic().paint(
+            current_config
+                .project_history_paths
+                .as_ref()
+                .map(|path| path.iter().fold(String::new(), |acc, r| {
+                    let entry = format!(" - {}", r.to_string_lossy());
+                    if acc.is_empty() {
+                        entry
+                    } else {
+                        format!("{acc}\n {entry}")
+                    }
+                }))
+                .unwrap_or_else(|| "None".to_string())
+        )
+    );
+    println!(
+        "{}\n {}",
         Blue.paint("Source repositories:"),
         Purple.italic().paint(
             current_config
