@@ -17,7 +17,7 @@ use crate::kaicore::skills::Skills;
 use crate::kaicore::traits::Deployable;
 use crate::kaicore::utils;
 use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
-use ansi_term::Colour::{Red, Yellow};
+use ansi_term::Colour::Yellow;
 use log::debug;
 use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default)]
@@ -107,11 +107,7 @@ impl Context {
         Self::default()
     }
     fn is_valid(&self) -> bool {
-        !self.project_path.as_os_str().is_empty()
-            && (self.element_selected.agents.is_some()
-                || self.element_selected.commands.is_some()
-                || self.element_selected.skills.is_some()
-                || self.element_selected.instructions.is_some())
+        !self.project_path.as_os_str().is_empty() && !self.element_selected.is_empty()
     }
 
     fn has_deployable_items_for_tool(&self, global: bool) -> bool {
@@ -248,7 +244,6 @@ impl Context {
             self.copy_files(&destination_path, global)?;
             Ok(true)
         } else {
-            eprintln!("{}", Red.paint("Context is not valid for deploying."));
             Err(std::io::Error::other("Context is not valid for deploying."))
         }
     }
