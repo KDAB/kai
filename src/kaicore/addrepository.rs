@@ -50,26 +50,13 @@ pub fn run(
             "Invalid URL",
         ));
     } else if repo::RepoType::LocalLink == repo_type && new_url.is_err() {
-        let path = PathBuf::from(&url);
-        if !path.exists() {
-            eprintln!(
-                "{} {}",
-                Red.paint("Local path does not exist:"),
-                Red.paint(path.display().to_string())
-            );
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "Local path does not exist",
-            ));
+        match local_path_to_url(&url) {
+            Ok(local_url) => new_url = Ok(local_url),
+            Err(error) => {
+                eprintln!("{} {url}", Red.paint(format!("{error}:")));
+                return Err(error);
+            }
         }
-        let local_url = Url::from_file_path(&path);
-        if local_url.is_err() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "Failed to convert local path to URL",
-            ));
-        }
-        new_url = Ok(local_url.unwrap());
     }
     let parsed_url = new_url.unwrap();
     let displayed_url = repo::display_url(&parsed_url);
@@ -201,4 +188,58 @@ pub fn run(
         }
     }
     Ok(())
+}
+
+/// Converts a local path, absolute or relative (".", "../foo", ...), into a `file://` URL.
+/// The path is made absolute first, as `Url::from_file_path` rejects relative paths.
+fn local_path_to_url(input: &str) -> std::io::Result<Url> {
+    let path = std::fs::canonicalize(input).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Local path does not exist",
+        )
+    })?;
+    Url::from_file_path(&path).map_err(|()| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Failed to convert local path to URL",
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_path_to_url_accepts_current_dir() {
+        let expected =
+            Url::from_file_path(std::env::current_dir().unwrap().canonicalize().unwrap()).unwrap();
+        assert_eq!(local_path_to_url(".").unwrap(), expected);
+    }
+
+    #[test]
+    fn local_path_to_url_accepts_relative_path() {
+        let expected = Url::from_file_path(std::fs::canonicalize("src").unwrap()).unwrap();
+        assert_eq!(local_path_to_url("src").unwrap(), expected);
+        assert_eq!(local_path_to_url("./src/../src").unwrap(), expected);
+    }
+
+    #[test]
+    fn local_path_to_url_accepts_absolute_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let expected = Url::from_file_path(temp.path().canonicalize().unwrap()).unwrap();
+        assert_eq!(
+            local_path_to_url(temp.path().to_str().unwrap()).unwrap(),
+            expected
+        );
+    }
+
+    #[test]
+    fn local_path_to_url_rejects_missing_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let missing = temp.path().join("does-not-exist");
+        let error = local_path_to_url(missing.to_str().unwrap()).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
 }
