@@ -55,16 +55,16 @@ impl Skills {
         let mut skill_md_path = skill_path.to_path_buf();
         skill_md_path.push(Skills::default_skill_file_name());
 
-        let (description, name) = Self::parse_file_header_information(&skill_md_path)?;
+        let metadata = Self::parse_file_header_information(&skill_md_path)?;
         Ok(Skill {
-            name,
+            name: metadata.name,
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
-            description,
+            description: metadata.description,
             skill_folder_path: skill_path.to_path_buf(),
         })
     }
 
-    fn parse_file_header_information(path: &Path) -> std::io::Result<(String, String)> {
+    fn parse_file_header_information(path: &Path) -> std::io::Result<utils::AgentFrontMatter> {
         debug!("Parsing description from: {}", path.display());
         // YamlFrontMatter uses contents file not path => we need to read the file content first
         let content = fs::read_to_string(path)?;
@@ -72,7 +72,7 @@ impl Skills {
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
         debug!("Parsed YAML front matter: {:?}", result.metadata);
-        Ok((result.metadata.description, result.metadata.name))
+        Ok(result.metadata)
     }
 }
 
