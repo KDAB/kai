@@ -51,7 +51,7 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
         utils::join_info_tool_type(&existing_tools)
     );
     utils::list_installed_deployments(project_path, global);
-    let should_continue = Confirm::new("Do you want removing these tools?")
+    let should_continue = Confirm::new("Do you want to remove these tools?")
         .interact()
         .unwrap_or(false);
     if !should_continue {
