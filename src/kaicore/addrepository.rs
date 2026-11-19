@@ -180,6 +180,7 @@ pub fn run(
                 Red.paint("Failed to save config:"),
                 Red.paint(error.to_string())
             );
+            return Err(error);
         } else {
             println!(
                 "{} {parsed_url} ({repo_name})",
