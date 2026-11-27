@@ -73,6 +73,7 @@ fn main() -> ExitCode {
                     | Commands::Tools {}
                     | Commands::Settings {}
                     | Commands::ChangeRepositoriesFolder {}
+                    | Commands::Catalog { .. }
             )
         )
     {
@@ -186,6 +187,12 @@ fn main() -> ExitCode {
         }
         Some(Commands::ChangeRepositoriesFolder {}) => {
             return changerepositoriesfolder::run(current_config, &config_path);
+        }
+        Some(Commands::Catalog { custom_catalog }) => {
+            return match catalog::run(current_config, &config_path, custom_catalog) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::from(1),
+            };
         }
         _ => {
             let install_type = match known_deployment_location(&args) {
@@ -378,9 +385,7 @@ fn parse_commandline_and_process(
                 return false;
             }
         }
-        Some(Commands::Catalog { custom_catalog }) => {
-            return catalog::run(current_config, config_path, custom_catalog).is_ok();
-        }
+        Some(Commands::Catalog { .. }) => { /*nothing */ }
         None => {
             utils::list_repositories(current_config.repositories());
             return true;
