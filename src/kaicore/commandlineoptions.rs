@@ -149,8 +149,15 @@ pub enum Commands {
         )]
         shell: CompletionType,
     },
-    #[command(long_about = "Use catalog.")]
-    Catalog { custom_catalog: Option<String> },
+    #[command(
+        long_about = "Use catalog. Without a path, the default catalog data file shipped with kai (data/catalogs.json) is used."
+    )]
+    Catalog {
+        #[arg(
+            help = "Path to a custom catalog JSON file. If omitted, the default catalog data file shipped with kai (data/catalogs.json) is used."
+        )]
+        custom_catalog: Option<String>,
+    },
 }
 
 #[cfg(test)]
