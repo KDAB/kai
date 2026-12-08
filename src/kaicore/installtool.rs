@@ -241,29 +241,21 @@ fn run_non_interactive(
 
     let target_tools = if !options.tools.is_empty() {
         options.tools.clone()
+    } else if prompt::is_interactive() {
+        utils::select_multi_tool(None, None)?
     } else {
-        let selected = if prompt::is_interactive() {
-            utils::select_multi_tool(None, None)
-        } else {
-            Err(anyhow::anyhow!("No terminal available"))
-        };
-        match selected {
-            Ok(selected) => selected,
-            Err(_) => {
-                let existing = utils::check_current_tool(project_path, global);
-                if existing.is_empty() {
-                    anyhow::bail!(
-                        "No tools specified and no existing deployments found. Use --tool <tool> to specify target tool(s)."
-                    );
-                }
-                println!(
-                    "{} {}",
-                    Blue.paint("No tools specified, deploying to existing tools:"),
-                    utils::join_info_tool_type(&existing)
-                );
-                existing
-            }
+        let existing = utils::check_current_tool(project_path, global);
+        if existing.is_empty() {
+            anyhow::bail!(
+                "No tools specified and no existing deployments found. Use --tool <tool> to specify target tool(s)."
+            );
         }
+        println!(
+            "{} {}",
+            Blue.paint("No tools specified, deploying to existing tools:"),
+            utils::join_info_tool_type(&existing)
+        );
+        existing
     };
 
     deploy_elements(&target_tools, &element_selected, project_path, global)
