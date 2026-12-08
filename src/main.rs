@@ -25,17 +25,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 const MAX_PROJECT_HISTORY: usize = 10;
 
-fn is_source_add_command(command: Option<&Commands>) -> bool {
-    matches!(
-        command,
-        Some(Commands::Source {
-            sub_command: SourceSubCommands::Add { .. }
-        })
-    )
-}
-
+/// Commands that manage kai itself (sources, tools, settings, catalog) work without
+/// any source repository, so only the other commands ask for one on first run.
 fn should_run_bootstrap(command: Option<&Commands>, current_config: &KaiConfig) -> bool {
-    command.is_some() && !is_source_add_command(command) && current_config.repositories().is_empty()
+    command.is_some_and(|command| {
+        !matches!(
+            command,
+            Commands::Source { .. }
+                | Commands::Tools {}
+                | Commands::Settings {}
+                | Commands::Catalog { .. }
+        )
+    }) && current_config.repositories().is_empty()
 }
 
 /// Without a subcommand and without any source repository there is nothing to list,
@@ -542,6 +543,20 @@ mod tests {
         let command = source_add_command();
         let config = KaiConfig::default();
         assert!(!should_run_bootstrap(Some(&command), &config));
+    }
+
+    #[test]
+    fn bootstrap_is_skipped_for_management_commands_on_empty_config() {
+        let config = KaiConfig::default();
+        for args in [
+            &["kai", "source", "list"][..],
+            &["kai", "tools"],
+            &["kai", "settings"],
+            &["kai", "catalog"],
+        ] {
+            let command = Cli::parse_from(args).command.unwrap();
+            assert!(!should_run_bootstrap(Some(&command), &config), "{args:?}");
+        }
     }
 
     fn install_command() -> Commands {
