@@ -147,6 +147,7 @@ impl Spinner {
         if let Some(mut term) = data.take_terminal() {
             let line = Line::from(String::from(message)).style(style);
             let _ = finish_terminal(&mut term, Paragraph::new(line));
+            let _ = term.show_cursor();
         } else {
             println!("{message}");
         }
