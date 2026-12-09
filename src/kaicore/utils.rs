@@ -253,21 +253,7 @@ fn collect_files(path: &Path, deploy_only: bool) -> io::Result<Vec<PathBuf>> {
 }
 
 fn copy_file(path: &Path, destination_path: &Path, type_name: &str) -> std::io::Result<()> {
-    remove_destination_symlink(destination_path)?;
-    match fs::copy(path, destination_path) {
-        Ok(_) => {
-            debug!("Copy of {type_name} {}", destination_path.display());
-            Ok(())
-        }
-        Err(err) => {
-            eprintln!(
-                "{} {type_name} {err} to {}",
-                Red.paint("Impossible to copy"),
-                destination_path.display()
-            );
-            Err(err)
-        }
-    }
+    copy_file_with_transform(path, destination_path, type_name, None)
 }
 
 fn remove_destination_symlink(path: &Path) -> std::io::Result<()> {
