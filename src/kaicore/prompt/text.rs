@@ -197,6 +197,19 @@ impl TextField {
         }
     }
 
+    /// The line left after the prompt closes; a masked answer is never shown.
+    fn summary(&self, answer: Option<&String>) -> Line<'static> {
+        let title = &self.title;
+        match answer {
+            Some(_) if self.masked => Line::styled(format!("✓ {title}"), theme::SUCCESS),
+            Some(answer) => Line::from(vec![
+                Span::styled(format!("✓ {title} "), theme::SUCCESS),
+                Span::raw(answer.clone()),
+            ]),
+            None => Line::styled(format!("✗ {title}"), theme::CANCELLED),
+        }
+    }
+
     /// What Enter submits: the text, or the default while the text is empty.
     fn answer(&self) -> &str {
         match &self.default_input {
@@ -373,14 +386,7 @@ impl Prompt for Input {
     }
 
     fn summary(&self, answer: Option<&Self::Output>) -> Line<'static> {
-        let title = &self.field.title;
-        match answer {
-            Some(opt) => Line::from(vec![
-                Span::styled(format!("✓ {title} "), theme::SUCCESS),
-                Span::raw(opt.to_string()),
-            ]),
-            None => Line::styled(format!("✗ {title}"), theme::CANCELLED),
-        }
+        self.field.summary(answer)
     }
 }
 
@@ -427,11 +433,7 @@ impl Prompt for Password {
 
     /// The answer is never shown.
     fn summary(&self, answer: Option<&Self::Output>) -> Line<'static> {
-        let title = &self.field.title;
-        match answer {
-            Some(_) => Line::styled(format!("✓ {title}"), theme::SUCCESS),
-            None => Line::styled(format!("✗ {title}"), theme::CANCELLED),
-        }
+        self.field.summary(answer)
     }
 }
 
