@@ -36,39 +36,57 @@ pub(super) fn build_rows(
     layout: MultiSelectLayout,
     collapsed: &HashSet<String>,
 ) -> Vec<Row> {
-    if layout == MultiSelectLayout::List {
-        return (0..labels.len()).map(|item| Row::Leaf { item }).collect();
-    }
-
     let mut rows = Vec::new();
-    let mut i = 0;
-    while i < labels.len() {
-        let label = labels[i];
-
-        // An item without a group (the "All of the above" sentinel) stands alone.
-        if label.is_empty() {
-            rows.push(Row::Leaf { item: i });
-            i += 1;
-            continue;
-        }
-
-        let mut end = i + 1;
-        while end < labels.len() && labels[end] == label {
-            end += 1;
-        }
-
-        let expanded = !collapsed.contains(label);
-        rows.push(Row::Header {
-            label: label.to_string(),
-            expanded,
-            children: i..end,
-        });
-        if expanded {
-            rows.extend((i..end).map(|item| Row::Leaf { item }));
-        }
-        i = end;
+    let mut open_header = None;
+    for (item, label) in labels.iter().enumerate() {
+        append_row(&mut rows, &mut open_header, item, label, layout, collapsed);
     }
     rows
+}
+
+/// Adds the rows for `item`, which must come right after the items already in `rows`,
+/// in constant time. `open_header` is the row of the last group's header: pass `None`
+/// for a new list and keep passing the same variable for the following items.
+pub(super) fn append_row(
+    rows: &mut Vec<Row>,
+    open_header: &mut Option<usize>,
+    item: usize,
+    label: &str,
+    layout: MultiSelectLayout,
+    collapsed: &HashSet<String>,
+) {
+    // An item without a group (the "All of the above" sentinel) stands alone.
+    if layout == MultiSelectLayout::List || label.is_empty() {
+        rows.push(Row::Leaf { item });
+        return;
+    }
+
+    // Only consecutive items with the same label share a group.
+    if let Some(Row::Header {
+        label: open_label,
+        expanded,
+        children,
+    }) = open_header.and_then(|header| rows.get_mut(header))
+        && open_label == label
+        && children.end == item
+    {
+        children.end += 1;
+        if *expanded {
+            rows.push(Row::Leaf { item });
+        }
+        return;
+    }
+
+    let expanded = !collapsed.contains(label);
+    *open_header = Some(rows.len());
+    rows.push(Row::Header {
+        label: label.to_string(),
+        expanded,
+        children: item..item + 1,
+    });
+    if expanded {
+        rows.push(Row::Leaf { item });
+    }
 }
 
 pub(super) fn group_mark(children: &Range<usize>, selection: &[usize]) -> GroupMark {

@@ -20,7 +20,7 @@ use ratatui::widgets::{List, Paragraph, Wrap};
 
 use super::Prompt;
 use super::list::{Item, ListCursor};
-use super::rows::{GroupMark, Row, build_rows, group_mark, header_of};
+use super::rows::{GroupMark, Row, append_row, build_rows, group_mark, header_of};
 use super::{Outcome, run, theme};
 
 #[derive(PartialEq)]
@@ -50,6 +50,8 @@ where
     layout: MultiSelectLayout,
     collapsed: HashSet<String>,
     rows: Vec<Row>,
+    // Row of the last group's header, so `item_with_group` can extend that group.
+    open_header: Option<usize>,
 }
 
 impl<T> MultiSelect<T>
@@ -68,6 +70,7 @@ where
             layout: MultiSelectLayout::List,
             collapsed: HashSet::new(),
             rows: Vec::new(),
+            open_header: None,
         }
     }
 
@@ -93,13 +96,23 @@ where
         info: impl Into<String>,
         group: impl Into<String>,
     ) -> Self {
-        self.items.push(Item {
+        let item = Item {
             data,
             title: title.into(),
             info: info.into(),
             group: group.into(),
-        });
-        self.refresh();
+        };
+        // Appending keeps building the list linear; a full `refresh` per item would be quadratic.
+        append_row(
+            &mut self.rows,
+            &mut self.open_header,
+            self.items.len(),
+            &item.group,
+            self.layout,
+            &self.collapsed,
+        );
+        self.items.push(item);
+        self.cursor.resize(self.rows.len());
         self
     }
 
@@ -293,6 +306,10 @@ where
     fn refresh(&mut self) {
         let groups: Vec<&str> = self.items.iter().map(|item| item.group.as_str()).collect();
         self.rows = build_rows(&groups, self.layout, &self.collapsed);
+        self.open_header = self
+            .rows
+            .iter()
+            .rposition(|row| matches!(row, Row::Header { .. }));
         self.cursor.resize(self.rows.len());
     }
 }
@@ -1207,6 +1224,18 @@ mod tests {
             .layout(MultiSelectLayout::Tree);
         let mut before = grouped(MultiSelectLayout::Tree);
         assert_eq!(rendered(&mut after, 40, 8), rendered(&mut before, 40, 8));
+    }
+
+    #[test]
+    fn items_added_after_the_tree_layout_extend_the_last_group() {
+        let mut select = MultiSelect::new("Pick skills")
+            .item_with_group("a", "Alpha", "", "Build")
+            .layout(MultiSelectLayout::Tree)
+            .item_with_group("b", "Beta", "", "Build")
+            .item_with_group("c", "Gamma", "", "Review")
+            .item("all", "All of the above", "");
+        let mut expected = grouped(MultiSelectLayout::Tree);
+        assert_eq!(rendered(&mut select, 40, 8), rendered(&mut expected, 40, 8));
     }
 
     #[test]
