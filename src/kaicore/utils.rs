@@ -560,6 +560,7 @@ pub fn define_repository_folder(
             .into();
 
     ensure_folder_exists(&repository_path)?;
+    let repository_path = repository_path.canonicalize()?;
 
     if check_folder_is_writable(&repository_path).is_err() {
         return Err(std::io::Error::other("Repository folder is not writable"));
@@ -580,7 +581,10 @@ pub fn define_repository_folder(
             "{} {} ({})",
             Green.paint("Repository folder added:"),
             repository_path.display(),
-            repository_path.file_name().unwrap().to_string_lossy()
+            repository_path.file_name().map_or_else(
+                || repository_path.to_string_lossy(),
+                |name| name.to_string_lossy()
+            )
         );
     }
     Ok(updated_config)
