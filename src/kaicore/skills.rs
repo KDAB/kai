@@ -70,7 +70,7 @@ impl Skills {
             description: metadata.description,
             category: metadata
                 .category
-                .unwrap_or(Skill::UNCATEGORIZED.to_string()),
+                .unwrap_or_else(|| format!("Repo: {}", repo_name)),
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             skill_folder_path: skill_path.to_path_buf(),
             repo_name,
@@ -140,8 +140,6 @@ impl Loadable for Skill {
 }
 
 impl Skill {
-    pub const UNCATEGORIZED: &str = "Uncategorized";
-
     pub fn new() -> Self {
         Self::default()
     }
@@ -296,11 +294,6 @@ mod tests {
         assert_eq!(result.name, "review-critical");
         assert_eq!(result.description, "Review diffs for must-fix issues only.");
         assert_eq!(result.skill_folder_path, skills_path);
-        assert_eq!(
-            result.category,
-            Skill::UNCATEGORIZED,
-            "a skill without a category must fall back to the shared label"
-        );
     }
 
     #[test]
@@ -351,13 +344,6 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let skill = load_skill_with_frontmatter(&temp, "name: example\ndescription: An example\n")
             .expect("Failed to load skill");
-        assert_eq!(skill.category, Skill::UNCATEGORIZED);
-    }
-
-    #[test]
-    fn test_uncategorized_is_a_shared_constant() {
-        // The selector header and the loader must read the same label, so the
-        // fallback lives on `Skill` rather than being spelled out twice.
-        assert_eq!(Skill::UNCATEGORIZED, "Uncategorized");
+        assert_eq!(skill.category, "Repo: ".to_string());
     }
 }

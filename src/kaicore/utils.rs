@@ -1038,9 +1038,9 @@ mod tests {
         // works if a category never reappears after another one.
         let items = vec![
             skill("zeta", "Review"),
-            skill("alpha", crate::kaicore::skills::Skill::UNCATEGORIZED),
+            skill("alpha", "Repo: kdab"),
             skill("beta", "Review"),
-            skill("omega", crate::kaicore::skills::Skill::UNCATEGORIZED),
+            skill("omega", "Repo: kdab"),
         ];
 
         let groups: Vec<String> = sort_items(&items)
@@ -1057,10 +1057,7 @@ mod tests {
                 seen.push(group.clone());
             }
         }
-        assert_eq!(
-            seen,
-            vec!["Review", crate::kaicore::skills::Skill::UNCATEGORIZED]
-        );
+        assert_eq!(seen, vec!["Repo: kdab", "Review"]);
     }
 
     #[test]
