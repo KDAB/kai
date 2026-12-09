@@ -152,7 +152,7 @@ where
         let mut line = item.display(current, icon);
         // Leaves under a header are indented; loose leaves and the flat list are not.
         if self.layout == MultiSelectLayout::Tree && !item.group.is_empty() {
-            line.spans.insert(0, Span::raw("  "));
+            line.spans.insert(0, Span::raw("    "));
         }
         line
     }
@@ -1166,10 +1166,10 @@ mod tests {
             [
                 "Pick skills",
                 " ▾ ◻ Build  (2)",
-                "   ◻ Alpha",
-                "   ◻ Beta",
+                "     ◻ Alpha",
+                "     ◻ Beta",
                 " ▾ ◻ Review  (1)",
-                "   ◻ Gamma",
+                "     ◻ Gamma",
                 " ◻ All of the above",
             ]
         );
@@ -1244,7 +1244,7 @@ mod tests {
         select.selection = vec![0];
         let rows = rendered(&mut select, 40, 8);
         assert_eq!(rows[1], " ▾ ◧ Build  (2)");
-        assert_eq!(rows[2], "   ◼ Alpha");
+        assert_eq!(rows[2], "     ◼ Alpha");
         assert_eq!(rows[4], " ▾ ◻ Review  (1)");
 
         select.selection = vec![0, 1];
@@ -1266,7 +1266,7 @@ mod tests {
                 "Pick skills",
                 " ▸ ◧ Build  (2)",
                 " ▾ ◻ Review  (1)",
-                "   ◻ Gamma",
+                "     ◻ Gamma",
                 " ◻ All of the above",
             ]
         );
@@ -1284,7 +1284,7 @@ mod tests {
                 "Pick skills",
                 " ▸ ◻ Build  (2)",
                 " ▾ ◻ Review  (1)",
-                "   ◻ Gamma",
+                "     ◻ Gamma",
                 " ◻ All of the above",
             ]
         );
@@ -1295,7 +1295,7 @@ mod tests {
         let mut select = grouped(MultiSelectLayout::Tree);
         press_all(&mut select, &[KeyCode::Left, KeyCode::Right]);
         assert_eq!(select.cursor.current_index(), 0);
-        assert_eq!(rendered(&mut select, 40, 8)[2], "   ◻ Alpha");
+        assert_eq!(rendered(&mut select, 40, 8)[2], "     ◻ Alpha");
     }
 
     #[test]
