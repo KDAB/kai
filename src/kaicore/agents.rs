@@ -221,17 +221,14 @@ mod tests {
 
     #[test]
     fn test_load_agent_from_file() {
-        let source_path = PathBuf::from("src/kaicore/testdata/");
-        let mut agents_path = source_path.clone();
+        let testdata_path = PathBuf::from("src/kaicore/testdata/");
+        let mut agents_path = testdata_path.clone();
         agents_path.push(DeployType::Agent.path_str());
         agents_path.push("code-review-strict.agent.md");
 
         println!("Testing loading agent from file: {}", agents_path.display());
-        let result = Agent::load_agent(
-            agents_path.as_path(),
-            &Repo::local_link(&source_path),
-        )
-        .expect("Failed to load agents");
+        let result = Agent::load_agent(agents_path.as_path(), &Repo::local_link(&testdata_path))
+            .expect("Failed to load agents");
         assert_eq!(
             result.description,
             "Highly critical style review for code changes"

@@ -117,7 +117,7 @@ Kai will directly reference the local repository, so edits in <local path> will 
 
 ### Directory Location
 
-Kai requires the path to the source directory, which contains:
+Kai requires the path to a source repository directory, which contains:
 
 - Agents
 - Commands
