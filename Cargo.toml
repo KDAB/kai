@@ -8,7 +8,7 @@ ansi_term = "0.12"
 clap = { version = "4.5.57", features = ["derive"] }
 inquire = "0.9"
 log = "0.4"
-env_logger = "0.11"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color"] }
 toml = "1.2"
 yaml-front-matter = "0.1.0"
 serde = "1.0.228"
@@ -18,7 +18,13 @@ dirs = "6.0.0"
 url = { version = "2.5.8", features = ["serde"] }
 git2 = "0.20.4"
 anyhow = "1.0.102"
-ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
+ratatui = { version = "0.30.2", default-features = false, features = [
+    "crossterm",
+    "layout-cache",
+    "macros",
+    "underline-color",
+    "unstable-rendered-line-info",
+] }
 unicode-segmentation = "1.13"
 serde_json = "1.0.154"
 
