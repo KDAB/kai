@@ -308,7 +308,10 @@ fn parse_commandline_and_process(
 ) -> bool {
     let current_config = &match check_existing_repository_path(current_config, config_path) {
         Ok(updated_config) => updated_config,
-        Err(_) => return false,
+        Err(error) => {
+            eprintln!("{}", Red.paint(error.to_string()));
+            return false;
+        }
     };
 
     match &args.command {
