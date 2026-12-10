@@ -137,10 +137,11 @@ pub fn input_path(prompt: &str, default: Option<&str>) -> anyhow::Result<String>
     // if spinner running it will pause and resume on drop of the _guard
     let _guard = spinner::pause_active();
     let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
-    Ok(match default {
+    let answer = match default {
         Some(d) => builder.with_default(d).prompt()?,
         None => builder.prompt()?,
-    })
+    };
+    Ok(expand_tilde_path(&answer).to_string_lossy().into_owned())
 }
 
 pub fn show_banner() {
@@ -406,6 +407,11 @@ fn display_lists_files(f: &Repo, deploy_type: DeployType, type_str: &str) {
 }
 
 pub fn expand_tilde_path(path: &str) -> PathBuf {
+    if path == "~"
+        && let Some(home) = dirs::home_dir()
+    {
+        return home;
+    }
     if let Some(stripped) = path.strip_prefix("~/")
         && let Some(home) = dirs::home_dir()
     {

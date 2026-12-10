@@ -498,12 +498,13 @@ fn extract_current_project_path(
         }
         false => {
             // Get value from command line.
-            default_path = PathBuf::from(args.path.clone().unwrap());
+            default_path = utils::expand_tilde_path(args.path.as_deref().unwrap());
         }
     }
     if let Err(error) = utils::ensure_folder_exists(&default_path) {
         return Err(anyhow::anyhow!(error));
     }
+    let default_path = default_path.canonicalize()?;
     if let Err(error) = utils::check_folder_is_writable(&default_path) {
         return Err(anyhow::anyhow!(error));
     }
