@@ -450,7 +450,9 @@ fn check_existing_repository_path(
             ));
         }
         utils::define_repository_folder(current_config, config_path)
-            .map_err(|_| std::io::Error::other("Failed to define repository folder"))
+            .map_err(|error| {
+                std::io::Error::other(format!("Failed to define repository folder: {error}"))
+            })
     } else {
         println!(
             "{} {}",

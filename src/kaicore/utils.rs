@@ -566,7 +566,9 @@ pub fn define_repository_folder(
         return Err(std::io::Error::other("Repository folder is not writable"));
     }
 
-    if repository_path == *result {
+    // Only a change of an already configured folder can be a no-op: on first run the
+    // proposed default is the current directory, and accepting it is valid.
+    if current_config.repository_folder.as_ref() == Some(&repository_path) {
         return Err(std::io::Error::other("Same repository folder used."));
     }
 
