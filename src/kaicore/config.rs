@@ -47,8 +47,17 @@ impl KaiConfig {
             );
             return Self::default();
         };
-        let settings: KaiConfig = toml::from_str(&contents).unwrap_or_default();
-        settings
+        match toml::from_str(&contents) {
+            Ok(config) => config,
+            Err(err) => {
+                eprintln!(
+                    "{} {}: {err}",
+                    Red.paint("Failed to parse config file, using defaults:"),
+                    Red.paint(config_path.to_string_lossy())
+                );
+                Self::default()
+            }
+        }
     }
 
     pub fn save(&self, config_file_path: &Option<PathBuf>) -> io::Result<()> {
