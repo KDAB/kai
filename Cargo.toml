@@ -9,7 +9,7 @@ clap = { version = "4.5.57", features = ["derive"] }
 inquire = "0.9"
 log = "0.4"
 env_logger = "0.11"
-toml = "0.8"
+toml = "1.2"
 yaml-front-matter = "0.1.0"
 serde = "1.0.228"
 serde_yaml = "0.9.34"

@@ -130,8 +130,8 @@ fn datetime_from_unix(secs: u64) -> Datetime {
         time: Some(Time {
             hour: (rem / 3_600) as u8,
             minute: (rem % 3_600 / 60) as u8,
-            second: (rem % 60) as u8,
-            nanosecond: 0,
+            second: Some((rem % 60) as u8),
+            nanosecond: None,
         }),
         offset: Some(Offset::Z),
     }
