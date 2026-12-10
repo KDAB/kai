@@ -12,10 +12,7 @@ use crate::kaicore::{
     deploytype::DeployType, manifest::ManifestEntry, repo, tooltype::ToolType, utils,
 };
 use ansi_term::Colour::Red;
-use log::debug;
-use std::fs;
 use std::path::{Path, PathBuf};
-use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Skills {
@@ -64,7 +61,8 @@ impl Skills {
         let mut skill_md_path = skill_path.to_path_buf();
         skill_md_path.push(Skills::default_skill_file_name());
 
-        let metadata = Self::parse_file_header_information(&skill_md_path)?;
+        let metadata =
+            utils::parse_header_information::<utils::SkillFrontMatter>(&skill_md_path)?;
         Ok(Skill {
             name: metadata.name,
             description: metadata.description,
@@ -75,17 +73,6 @@ impl Skills {
             skill_folder_path: skill_path.to_path_buf(),
             repo_name,
         })
-    }
-
-    fn parse_file_header_information(path: &Path) -> std::io::Result<utils::SkillFrontMatter> {
-        debug!("Parsing description from: {}", path.display());
-        // YamlFrontMatter uses contents file not path => we need to read the file content first
-        let content = fs::read_to_string(path)?;
-        let result = YamlFrontMatter::parse::<utils::SkillFrontMatter>(&content)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-
-        debug!("Parsed YAML front matter: {:?}", result.metadata);
-        Ok(result.metadata)
     }
 }
 

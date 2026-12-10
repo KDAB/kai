@@ -10,7 +10,7 @@
 use ansi_term::Colour::{Blue, Green, Red};
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::cmp::Ordering;
 use std::{
     env,
@@ -949,6 +949,19 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
         Ok(selected) => Ok(selected),
         Err(error) => Err(error.to_string()),
     }
+}
+
+pub(crate) fn parse_header_information<T: DeserializeOwned + std::fmt::Debug>(
+    path: &Path,
+) -> std::io::Result<T> {
+    debug!("Parsing description from: {}", path.display());
+    // YamlFrontMatter uses contents file not path => we need to read the file content first
+    let content = fs::read_to_string(path)?;
+    let result = YamlFrontMatter::parse::<T>(&content)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+
+    debug!("Parsed YAML front matter: {:?}", result.metadata);
+    Ok(result.metadata)
 }
 
 #[cfg(test)]

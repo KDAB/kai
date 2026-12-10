@@ -19,9 +19,7 @@ use crate::kaicore::{
 
 use ansi_term::Colour::Red;
 use log::debug;
-use std::fs;
 use std::path::{Path, PathBuf};
-use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Agents {
@@ -141,7 +139,8 @@ impl Agent {
     }
     pub fn load_agent(agent_path: &Path, repo: &repo::Repo) -> std::io::Result<Agent> {
         debug!("Loading agent from file: {}", agent_path.display());
-        let agent_medatada = Agent::parse_header_information(agent_path)?;
+        let agent_medatada =
+            utils::parse_header_information::<utils::AgentFrontMatter>(agent_path)?;
 
         let skills = agent_medatada
             .skills
@@ -182,17 +181,6 @@ impl Agent {
             }
         });
         skills
-    }
-
-    fn parse_header_information(path: &Path) -> std::io::Result<utils::AgentFrontMatter> {
-        debug!("Parsing description from: {}", path.display());
-        // YamlFrontMatter uses contents file not path => we need to read the file content first
-        let content = fs::read_to_string(path)?;
-        let result = YamlFrontMatter::parse::<utils::AgentFrontMatter>(&content)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-
-        debug!("Parsed YAML front matter: {:?}", result.metadata);
-        Ok(result.metadata)
     }
 }
 
