@@ -7,7 +7,7 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use ansi_term::Colour::{Blue, Green, Purple};
+use nu_ansi_term::Color::{Blue, Green, Purple};
 
 use crate::kaicore::tooltype;
 use std::process::ExitCode;

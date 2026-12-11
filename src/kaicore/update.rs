@@ -17,8 +17,8 @@ use crate::kaicore::{
     skills::{Skill, Skills},
     tooltype, utils,
 };
-use ansi_term::Colour::{Green, Red};
 use log::debug;
+use nu_ansi_term::Color::{Green, Red};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 

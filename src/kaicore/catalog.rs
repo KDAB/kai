@@ -8,8 +8,8 @@
 **
 ****************************************************************************/
 use crate::kaicore::{addrepository, config, prompt::select::Select, repo};
-use ansi_term::Colour::Red;
 use anyhow::Context;
+use nu_ansi_term::Color::Red;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::{fs, path::Path};

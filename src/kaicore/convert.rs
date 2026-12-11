@@ -8,8 +8,8 @@
 **
 ****************************************************************************/
 
-use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
+use nu_ansi_term::Color::{Blue, Green, Red};
 use std::fs;
 use std::process::ExitCode;
 

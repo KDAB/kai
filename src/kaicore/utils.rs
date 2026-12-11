@@ -7,9 +7,9 @@
  ** SPDX-License-Identifier: MIT
  **
  ****************************************************************************/
-use ansi_term::Colour::{Blue, Green, Red};
 use inquire::{Autocomplete, CustomUserError};
 use log::debug;
+use nu_ansi_term::Color::{Blue, Green, Red};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::cmp::Ordering;
 use std::{
@@ -19,8 +19,8 @@ use std::{
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
-use yaml_front_matter::YamlFrontMatter;
 
+use crate::kaicore::frontmatter;
 use crate::kaicore::{
     config,
     deploytype::DeployType,
@@ -702,7 +702,7 @@ struct GeminiFrontMatter {
 /// - Slugify the `name` field
 /// - Remove unrecognized keys (`skills`)
 pub fn transform_frontmatter_for_gemini(content: &str) -> String {
-    let document = match YamlFrontMatter::parse::<AgentFrontMatter>(content) {
+    let document = match frontmatter::parse::<AgentFrontMatter>(content) {
         Ok(doc) => doc,
         Err(e) => {
             debug!("Failed to parse agent frontmatter: {e}");
@@ -715,7 +715,7 @@ pub fn transform_frontmatter_for_gemini(content: &str) -> String {
         description: document.metadata.description,
     };
 
-    let yaml = match serde_yaml::to_string(&front_matter) {
+    let yaml = match serde_saphyr::to_string(&front_matter) {
         Ok(yaml) => yaml,
         Err(e) => {
             debug!("Failed to serialize agent frontmatter: {e}");
@@ -955,9 +955,9 @@ pub(crate) fn parse_header_information<T: DeserializeOwned + std::fmt::Debug>(
     path: &Path,
 ) -> std::io::Result<T> {
     debug!("Parsing description from: {}", path.display());
-    // YamlFrontMatter uses contents file not path => we need to read the file content first
+    // frontmatter::parse uses the file contents not path => we need to read the file content first
     let content = fs::read_to_string(path)?;
-    let result = YamlFrontMatter::parse::<T>(&content)
+    let result = frontmatter::parse::<T>(&content)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
 
     debug!("Parsed YAML front matter: {:?}", result.metadata);
@@ -1307,7 +1307,7 @@ description: 'Use when: reviewing code'
         let expected = "\
 ---
 name: my-agent
-description: 'Use when: reviewing code'
+description: \"Use when: reviewing code\"
 ---
 
 # Body
@@ -1329,7 +1329,7 @@ description: |
 ";
         let output = transform_frontmatter_for_gemini(input);
         let document =
-            YamlFrontMatter::parse::<AgentFrontMatter>(&output).expect("output must be valid YAML");
+            frontmatter::parse::<AgentFrontMatter>(&output).expect("output must be valid YAML");
         assert_eq!(document.metadata.name, "my-agent");
         assert_eq!(document.metadata.description, "line one\nline two\n");
     }

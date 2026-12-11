@@ -11,8 +11,8 @@
 use std::process::ExitCode;
 
 use crate::kaicore::{convert, tooltype, utils};
-use ansi_term::Colour::{Blue, Green, Red};
 use log::debug;
+use nu_ansi_term::Color::{Blue, Green, Red};
 use std::path::Path;
 pub fn run(
     project_path: &Path,

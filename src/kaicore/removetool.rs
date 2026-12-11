@@ -8,8 +8,8 @@
  **
  ****************************************************************************/
 
-use ansi_term::Colour::{Blue, Green, Red, Yellow};
 use log::debug;
+use nu_ansi_term::Color::{Blue, Green, Red, Yellow};
 use std::fs;
 use std::io;
 use std::path::{Component, Path};

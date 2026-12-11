@@ -11,7 +11,7 @@ use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, Sele
 use crate::kaicore::{
     deploytype::DeployType, manifest::ManifestEntry, repo, tooltype::ToolType, utils,
 };
-use ansi_term::Colour::Red;
+use nu_ansi_term::Color::Red;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -12,7 +12,7 @@ use std::process::ExitCode;
 
 use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::{repo, tooltype, update, utils};
-use ansi_term::Colour::{Blue, Green, Red, Yellow};
+use nu_ansi_term::Color::{Blue, Green, Red, Yellow};
 use std::path::Path;
 
 pub fn run(

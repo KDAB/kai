@@ -9,17 +9,17 @@
 ****************************************************************************/
 
 use crate::kaicore::deploytype::DeployType;
+use crate::kaicore::frontmatter;
 use crate::kaicore::manifest::ManifestEntry;
 use crate::kaicore::repo;
 use crate::kaicore::tooltype::ToolType;
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::utils;
-use ansi_term::Colour::{Green, Red};
+use nu_ansi_term::Color::{Green, Red};
 use serde::Deserialize;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use yaml_front_matter::YamlFrontMatter;
 
 #[derive(Deserialize, Debug)]
 pub(crate) struct InstructionFrontMatter {
@@ -88,7 +88,7 @@ impl Instructions {
         file_path: &Path,
     ) -> io::Result<(String, String, String)> {
         // 1. Try parsing YAML frontmatter first
-        if let Ok(doc) = YamlFrontMatter::parse::<InstructionFrontMatter>(raw) {
+        if let Ok(doc) = frontmatter::parse::<InstructionFrontMatter>(raw) {
             return Ok((
                 doc.metadata.name,
                 doc.metadata.description,

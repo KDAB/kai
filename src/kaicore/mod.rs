@@ -20,6 +20,7 @@ pub mod converttool;
 pub mod deploy;
 pub mod deploytype;
 pub mod enablerepository;
+pub mod frontmatter;
 pub mod installtool;
 pub mod instructions;
 pub mod manifest;

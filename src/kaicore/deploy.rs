@@ -18,8 +18,8 @@ use crate::kaicore::skills::Skills;
 use crate::kaicore::traits::Deployable;
 use crate::kaicore::utils;
 use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
-use ansi_term::Colour::Yellow;
 use log::debug;
+use nu_ansi_term::Color::Yellow;
 use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Default)]
 pub struct Items {

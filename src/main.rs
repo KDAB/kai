@@ -8,7 +8,6 @@
 **
 ****************************************************************************/
 
-use ansi_term::Colour::{Blue, Green, Purple, Red};
 use clap::Parser;
 use clap::{CommandFactory, error::ErrorKind};
 use kai::kaicore::commandlineoptions::{Cli, Commands, SourceSubCommands};
@@ -20,6 +19,7 @@ use kai::kaicore::{
     removerepositories, removetool, settings, tools, updaterepositories, updatetool,
 };
 use log::debug;
+use nu_ansi_term::Color::{Blue, Green, Purple, Red};
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

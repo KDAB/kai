@@ -17,8 +17,8 @@ use crate::kaicore::{
     utils::{self},
 };
 
-use ansi_term::Colour::Red;
 use log::debug;
+use nu_ansi_term::Color::Red;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

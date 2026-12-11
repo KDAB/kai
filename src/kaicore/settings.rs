@@ -9,7 +9,7 @@
 ****************************************************************************/
 use crate::kaicore::config;
 use crate::kaicore::repo;
-use ansi_term::Colour::{Blue, Green, Purple};
+use nu_ansi_term::Color::{Blue, Green, Purple};
 use std::process::ExitCode;
 
 pub fn run(current_config: &config::KaiConfig) -> ExitCode {

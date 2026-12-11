@@ -14,7 +14,7 @@ use crate::kaicore::traits::{Displayable, Selectable};
 use crate::kaicore::{
     agents, commands, deploy, deploytype, instructions, repo, skills, tooltype::ToolType, utils,
 };
-use ansi_term::Colour::{Blue, Green};
+use nu_ansi_term::Color::{Blue, Green};
 use std::path::Path;
 
 #[derive(Debug, Clone, Default)]

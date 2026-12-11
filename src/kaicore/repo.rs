@@ -10,8 +10,8 @@
 use crate::kaicore::prompt::text::{Input, Password};
 use crate::kaicore::utils;
 
-use ansi_term::Colour::Green;
 use git2::{Cred, CredentialType, FetchOptions, RemoteCallbacks, Repository, build::RepoBuilder};
+use nu_ansi_term::Color::Green;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use url::Url;

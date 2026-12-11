@@ -9,7 +9,7 @@
 ****************************************************************************/
 
 use crate::kaicore::{repo::Repo, utils};
-use ansi_term::Colour::Red;
+use nu_ansi_term::Color::Red;
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::PathBuf};
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

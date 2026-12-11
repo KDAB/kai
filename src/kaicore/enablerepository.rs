@@ -11,7 +11,7 @@
 use crate::kaicore::config;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::repo as repository;
-use ansi_term::Colour::{Blue, Green, Red};
+use nu_ansi_term::Color::{Blue, Green, Red};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 

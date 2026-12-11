@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use crate::kaicore::prompt::{spinner::Spinner, text::Input};
 use crate::kaicore::{config, repo};
 
-use ansi_term::Colour::{Green, Red};
 use git2::ErrorCode;
+use nu_ansi_term::Color::{Green, Red};
 use url::Url;
 
 pub fn run(
