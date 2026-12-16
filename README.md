@@ -33,6 +33,10 @@ pre-commit install
 
 ## How to install kai
 
+Prebuilt binaries for Linux (x86_64, aarch64), macOS (Apple silicon) and Windows (x86_64) are
+attached to each [release](https://github.com/KDAB/kai/releases); they are built when a `v*` tag
+is pushed. The Linux binaries need glibc 2.35 or newer (Ubuntu 22.04, Debian 12).
+
 To install the project in ~/.cargo/bin
 
 ```bash
