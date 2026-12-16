@@ -41,15 +41,12 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          # Static libgit2 (and OpenSSL off Windows), so no Homebrew or distro library is needed at run time.
-          features="--features git2/vendored-libgit2"
           if [[ "${{ runner.os }}" == "Windows" ]]; then
             # Avoid requiring the VC++ redistributable.
             export RUSTFLAGS="-C target-feature=+crt-static"
-          else
-            features="$features,git2/vendored-openssl"
           fi
-          cargo build --release --locked --target ${{ matrix.target }} $features
+          # Static libgit2 and OpenSSL (Windows uses none), so no Homebrew or distro library is needed at run time.
+          cargo build --release --locked --target ${{ matrix.target }} --features vendored
       - name: Check dynamic libraries
         if: runner.os != 'Windows'
         # Explicit bash enables pipefail, so a failing ldd/otool fails the step.
