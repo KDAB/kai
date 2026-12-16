@@ -25,6 +25,12 @@ To build the project, run:
 cargo b
 ```
 
+Before contributing, install the [pre-commit](https://pre-commit.com) hooks that CI runs:
+
+```bash
+pre-commit install
+```
+
 ## How to install kai
 
 To install the project in ~/.cargo/bin
