@@ -29,4 +29,3 @@ Output format:
 
 Keep the response under ~300 words.
 Do not suggest large refactors unless absolutely necessary for correctness or safety.
-
