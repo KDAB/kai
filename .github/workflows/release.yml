@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and attach binaries to (e.g. v0.4.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest available images: the binaries need glibc >= 2.35.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        shell: bash
+        run: |
+          # Static libgit2 (and OpenSSL off Windows), so no Homebrew or distro library is needed at run time.
+          features="--features git2/vendored-libgit2"
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            # Avoid requiring the VC++ redistributable.
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          else
+            features="$features,git2/vendored-openssl"
+          fi
+          cargo build --release --locked --target ${{ matrix.target }} $features
+      - name: Check dynamic libraries
+        if: runner.os != 'Windows'
+        # Explicit bash enables pipefail, so a failing ldd/otool fails the step.
+        shell: bash
+        run: |
+          bin="target/${{ matrix.target }}/release/kai"
+          if [[ "${{ runner.os }}" == "Linux" ]]; then ldd "$bin"; else otool -L "$bin"; fi | tee libs.txt
+          if grep -E 'libssl|libcrypto|libssh2|libgit2|/opt/homebrew|/usr/local' libs.txt; then
+            echo "::error::kai links a library that is not part of the base system"
+            exit 1
+          fi
+      - name: Package
+        shell: bash
+        run: |
+          name="kai-${TAG}-${{ matrix.target }}"
+          mkdir "$name"
+          cp README.md LICENSE "$name/"
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            cp "target/${{ matrix.target }}/release/kai.exe" "$name/"
+            7z a "$name.zip" "$name" > /dev/null
+            sha256sum "$name.zip" > "$name.zip.sha256"
+          else
+            cp "target/${{ matrix.target }}/release/kai" "$name/"
+            tar czf "$name.tar.gz" "$name"
+            shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kai-${{ matrix.target }}
+          path: |
+            kai-*.tar.gz*
+            kai-*.zip*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! out=$(gh release view "$TAG" 2>&1 > /dev/null); then
+            if [[ "$out" != *"release not found"* ]]; then
+              echo "$out"
+              exit 1
+            fi
+            gh release create "$TAG" --verify-tag --generate-notes --title "${TAG#v}"
+          fi
+          gh release upload "$TAG" dist/* --clobber
