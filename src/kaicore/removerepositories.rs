@@ -1,12 +1,7 @@
-/****************************************************************************
- **
- ** This file is part of the KAI project.
- **
- ** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
- **
- ** SPDX-License-Identifier: MIT
- **
- ****************************************************************************/
+// SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+//
+// SPDX-License-Identifier: MIT
+
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::{config, prompt::confirm::Confirm, repo as repository, repo::Repo};
 use nu_ansi_term::Color::{Blue, Green, Red};

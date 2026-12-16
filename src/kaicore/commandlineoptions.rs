@@ -1,12 +1,6 @@
-/****************************************************************************
-**
-** This file is part of the KAI project.
-**
-** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
-**
-** SPDX-License-Identifier: MIT
-**
-****************************************************************************/
+// SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+//
+// SPDX-License-Identifier: MIT
 
 use crate::{completions::completion::CompletionType, kaicore::tooltype::ToolType};
 use clap::{Parser, Subcommand};

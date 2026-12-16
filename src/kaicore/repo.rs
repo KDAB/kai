@@ -1,12 +1,7 @@
-/****************************************************************************
-**
-** This file is part of the KAI project.
-**
-** SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
-**
-** SPDX-License-Identifier: MIT
-**
-****************************************************************************/
+// SPDX-FileCopyrightText: 2026 Klarälvdalens Datakonsult AB, a KDAB Group company <info@kdab.com>
+//
+// SPDX-License-Identifier: MIT
+
 use crate::kaicore::prompt::text::{Input, Password};
 use crate::kaicore::utils;
 
