@@ -150,9 +150,7 @@ pub fn show_banner() {
     println!("{}", banner);
     println!(
         "{}",
-        Green
-            .italic()
-            .paint("Welcome to KDAB AI resources!\n")
+        Green.italic().paint("Welcome to KDAB AI resources!\n")
     );
 }
 

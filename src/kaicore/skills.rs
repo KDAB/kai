@@ -56,8 +56,7 @@ impl Skills {
         let mut skill_md_path = skill_path.to_path_buf();
         skill_md_path.push(Skills::default_skill_file_name());
 
-        let metadata =
-            utils::parse_header_information::<utils::SkillFrontMatter>(&skill_md_path)?;
+        let metadata = utils::parse_header_information::<utils::SkillFrontMatter>(&skill_md_path)?;
         Ok(Skill {
             name: metadata.name,
             description: metadata.description,
