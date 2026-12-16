@@ -31,6 +31,14 @@ Before contributing, install the [pre-commit](https://pre-commit.com) hooks that
 pre-commit install
 ```
 
+CI also checks dependencies (known vulnerabilities, licenses, sources) with
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny), configured in `deny.toml`. To run it locally:
+
+```bash
+cargo install --locked cargo-deny
+cargo deny check
+```
+
 ## How to install kai
 
 Prebuilt binaries for Linux (x86_64, aarch64), macOS (Apple silicon) and Windows (x86_64) are
