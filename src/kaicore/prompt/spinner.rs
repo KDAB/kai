@@ -315,9 +315,9 @@ mod tests {
         // Reaching the assertion at all proves it did not panic.
         let _ = draw_frame(&mut terminal, "⠋", "Installing...");
 
-        // 8 columns hold "⠋ Instal"; the rest of the message is clipped away.
+        // 8 columns hold the glyph, a space and the first 6 characters; the rest is clipped away.
         // The glyph keeps `theme::INFO`, the rest is plain.
-        let expected = Line::from(vec![Span::styled("⠋", theme::INFO), Span::raw(" Instal")]);
+        let expected = Line::from(vec![Span::styled("⠋", theme::INFO), Span::raw(" Instal")]); // codespell:ignore instal
         terminal.backend().assert_buffer_lines([expected]);
     }
 }

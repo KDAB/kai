@@ -159,4 +159,3 @@ For **C++** code, apply the comprehensive checklist in `/review-cpp` skill.
 For **C++/Qt** code, apply both checklist in `/review-cpp` and `/review-qt` skills.
 
 Other languages: apply equivalent best practices and idioms.
-

@@ -14,7 +14,7 @@ pub struct KaiConfig {
     pub project_history_paths: Option<Vec<PathBuf>>,
     // Source repositories.
     pub source_repositories: Option<Vec<Repo>>,
-    // Folder where repositiories are cloned.
+    // Folder where repositories are cloned.
     pub repository_folder: Option<PathBuf>,
 }
 

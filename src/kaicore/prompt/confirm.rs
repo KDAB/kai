@@ -113,32 +113,32 @@ mod tests {
     #[test]
     fn pressing_enter_continue() {
         let mut confirm = Confirm::new("title");
-        let awnser = confirm.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        assert_eq!(awnser, Outcome::Submit(false));
+        let answer = confirm.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(answer, Outcome::Submit(false));
     }
 
     #[test]
     fn pressing_toggle_and_enter_continue() {
         let mut confirm = Confirm::new("title");
-        let awnser = confirm.handle_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
-        assert_eq!(awnser, Outcome::Continue);
+        let answer = confirm.handle_key(KeyEvent::new(KeyCode::Left, KeyModifiers::NONE));
+        assert_eq!(answer, Outcome::Continue);
 
-        let awnser = confirm.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        assert_eq!(awnser, Outcome::Submit(true));
+        let answer = confirm.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        assert_eq!(answer, Outcome::Submit(true));
     }
 
     #[test]
     fn pressing_n_return_false() {
         let mut confirm = Confirm::new("title");
-        let awnser = confirm.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
-        assert_eq!(awnser, Outcome::Submit(false));
+        let answer = confirm.handle_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
+        assert_eq!(answer, Outcome::Submit(false));
     }
 
     #[test]
     fn pressing_y_return_true() {
         let mut confirm = Confirm::new("title");
-        let awnser = confirm.handle_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-        assert_eq!(awnser, Outcome::Submit(true));
+        let answer = confirm.handle_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
+        assert_eq!(answer, Outcome::Submit(true));
     }
 
     #[test]
@@ -148,8 +148,8 @@ mod tests {
 
         for key in [KeyCode::Left, KeyCode::Right, KeyCode::Up, KeyCode::Down] {
             let before = confirm.accept;
-            let awnser = confirm.handle_key(KeyEvent::new(key, KeyModifiers::NONE));
-            assert_eq!(awnser, Outcome::Continue);
+            let answer = confirm.handle_key(KeyEvent::new(key, KeyModifiers::NONE));
+            assert_eq!(answer, Outcome::Continue);
             assert_ne!(confirm.accept, before);
         }
     }
