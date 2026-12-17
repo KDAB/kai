@@ -157,41 +157,29 @@ impl Context {
         // Codex CLI does not load agent definition files; custom agents are brought
         // in via its `/import` command from a Claude Code setup. Skip agent
         // deployment for Codex and deploy agents to the Claude target instead.
-        if self.element_selected.agents.is_some()
+        if let Some(agents) = self.element_selected.agents.as_ref()
             && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Agent)
         {
-            entries.extend(self.element_selected.agents.as_ref().unwrap().deploy(
-                &dest_file,
-                destination_path,
-                self.tool_type,
-            ));
+            entries.extend(agents.deploy(&dest_file, destination_path, self.tool_type));
             if self.tool_type == ToolType::Gemini {
                 utils::adapt_agents_for_gemini(&dest_file);
             }
         }
         // Codex CLI does not support custom slash commands — skip command deployment.
-        if self.element_selected.commands.is_some()
+        if let Some(commands) = self.element_selected.commands.as_ref()
             && self.tool_type != ToolType::Codex
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Command)
         {
-            entries.extend(self.element_selected.commands.as_ref().unwrap().deploy(
-                &dest_file,
-                destination_path,
-                self.tool_type,
-            ));
+            entries.extend(commands.deploy(&dest_file, destination_path, self.tool_type));
         }
-        if self.element_selected.skills.is_some()
+        if let Some(skills) = self.element_selected.skills.as_ref()
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Skill)
         {
-            entries.extend(self.element_selected.skills.as_ref().unwrap().deploy(
-                &dest_file,
-                destination_path,
-                self.tool_type,
-            ));
+            entries.extend(skills.deploy(&dest_file, destination_path, self.tool_type));
         }
         // An instruction failure must still reach the caller, but only after the
         // items already copied have been recorded in the manifest.
