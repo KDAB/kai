@@ -269,7 +269,7 @@ fn check_project_path(
                 project_history_paths: Some(history),
                 ..current_config.clone()
             };
-            if let Err(error) = updated_config.save(config_path) {
+            if let Err(error) = updated_config.save(config_path.as_deref()) {
                 eprintln!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
@@ -342,7 +342,7 @@ fn parse_commandline_and_process(
                 return true;
             }
             SourceSubCommands::Enable {} => {
-                return enablerepository::run(current_config, config_path).is_ok();
+                return enablerepository::run(current_config, config_path.as_deref()).is_ok();
             }
             SourceSubCommands::Update {} => {
                 return updaterepositories::run(current_config) == ExitCode::SUCCESS;
@@ -420,7 +420,7 @@ fn check_existing_repository_enabled(
             "{}",
             Red.paint("No enabled source repositories found. Enable one now.")
         );
-        enablerepository::run(current_config, config_path)?;
+        enablerepository::run(current_config, config_path.as_deref())?;
         // Reload config after enabling repository.
         let updated_config = KaiConfig::load(config_path);
         enabled_repositories = updated_config

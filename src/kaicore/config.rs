@@ -5,7 +5,10 @@
 use crate::kaicore::{repo::Repo, utils};
 use nu_ansi_term::Color::Red;
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct KaiConfig {
     // Last project path.
@@ -54,7 +57,7 @@ impl KaiConfig {
         }
     }
 
-    pub fn save(&self, config_file_path: &Option<PathBuf>) -> io::Result<()> {
+    pub fn save(&self, config_file_path: Option<&Path>) -> io::Result<()> {
         let Some(config_path) = config_file_path else {
             return Err(io::Error::other("Unable to determine config file path."));
         };
@@ -119,7 +122,7 @@ mod tests {
 
         let config_file_path = test_path(&temp_dir, "config.toml");
 
-        config.save(&Some(config_file_path.clone())).unwrap();
+        config.save(Some(&config_file_path)).unwrap();
 
         let loaded_config = KaiConfig::load(&Some(config_file_path));
         assert_eq!(config.last_project_path, loaded_config.last_project_path);
@@ -155,7 +158,7 @@ mod tests {
 
         let config_file_path = test_path(&temp_dir, "config.toml");
 
-        config.save(&Some(config_file_path.clone())).unwrap();
+        config.save(Some(&config_file_path)).unwrap();
 
         let loaded_config = KaiConfig::load(&Some(config_file_path));
         assert_eq!(config.last_project_path, loaded_config.last_project_path);

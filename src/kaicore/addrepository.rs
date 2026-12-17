@@ -168,7 +168,7 @@ pub fn run(
             source_repositories: Some(list_repositories),
             ..current_config.clone()
         };
-        if let Err(error) = updated_config.save(config_path) {
+        if let Err(error) = updated_config.save(config_path.as_deref()) {
             eprintln!(
                 "{} {}",
                 Red.paint("Failed to save config:"),

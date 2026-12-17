@@ -74,7 +74,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
                 },
                 ..current_config.clone()
             };
-            if let Err(error) = updated_config.save(config_path) {
+            if let Err(error) = updated_config.save(config_path.as_deref()) {
                 eprintln!(
                     "{} {}",
                     Red.paint("Failed to save config:"),
