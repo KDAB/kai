@@ -49,8 +49,8 @@ impl Deployable for Agents {
 }
 
 impl Selectable for Agents {
-    fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        utils::select_items(repositories).map(|list_agents| Agents { list_agents })
+    fn select(repositories: &[repo::Repo]) -> std::io::Result<Option<Self>> {
+        Ok(utils::select_items(repositories)?.map(|list_agents| Agents { list_agents }))
     }
 }
 impl Agents {

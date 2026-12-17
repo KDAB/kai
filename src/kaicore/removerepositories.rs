@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+use crate::kaicore::prompt;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::{config, prompt::confirm::Confirm, repo as repository, repo::Repo};
 use nu_ansi_term::Color::{Blue, Green, Red};
-use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -30,16 +30,8 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
 
     let should_remove_source = match Confirm::new("Do you want to remove sources?").interact() {
         Ok(value) => value,
-        Err(err) if err.kind() == ErrorKind::Interrupted => {
-            println!("{}", Red.paint("Aborted."));
-            return ExitCode::from(1);
-        }
-        Err(err) => {
-            eprintln!(
-                "{} {}",
-                Red.paint("Prompt failed:"),
-                Red.paint(err.to_string())
-            );
+        Err(error) => {
+            prompt::report_error(&error);
             return ExitCode::from(1);
         }
     };
@@ -93,7 +85,7 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
             }
         }
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
+            prompt::report_error(&error);
             return ExitCode::from(1);
         }
     }

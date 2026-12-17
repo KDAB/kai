@@ -18,8 +18,8 @@ pub struct Commands {
 }
 
 impl Selectable for Commands {
-    fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        utils::select_items(repositories).map(|list_commands| Commands { list_commands })
+    fn select(repositories: &[repo::Repo]) -> std::io::Result<Option<Self>> {
+        Ok(utils::select_items(repositories)?.map(|list_commands| Commands { list_commands }))
     }
 }
 impl Deployable for Commands {

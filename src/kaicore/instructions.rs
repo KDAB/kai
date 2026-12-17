@@ -48,9 +48,9 @@ impl Deployable for Instructions {
 }
 
 impl Selectable for Instructions {
-    fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        utils::select_items(repositories)
-            .map(|list_instructions| Instructions { list_instructions })
+    fn select(repositories: &[repo::Repo]) -> std::io::Result<Option<Self>> {
+        Ok(utils::select_items(repositories)?
+            .map(|list_instructions| Instructions { list_instructions }))
     }
 }
 

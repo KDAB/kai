@@ -202,11 +202,7 @@ fn main() -> ExitCode {
                 None => match utils::define_deployment_location() {
                     Ok(install_type) => install_type,
                     Err(error) => {
-                        eprintln!(
-                            "{} {}",
-                            Red.paint("Failed to select a deployment location:"),
-                            Red.paint(error.to_string())
-                        );
+                        prompt::report_error(&error);
                         return ExitCode::from(1);
                     }
                 },
@@ -360,8 +356,7 @@ fn parse_commandline_and_process(
             tools,
             all,
         }) => {
-            if let Err(error) = check_existing_repository_enabled(current_config, config_path) {
-                eprintln!("{}", Red.paint(error.to_string()));
+            if check_existing_repository_enabled(current_config, config_path).is_err() {
                 return false;
             }
             let updated_config = KaiConfig::load(config_path);
@@ -379,7 +374,11 @@ fn parse_commandline_and_process(
                 global,
                 &options,
             ) {
-                eprintln!("{} {error}", Red.paint("Installation failed:"));
+                if let Some(prompt_error) = cancelled_prompt(&error) {
+                    prompt::report_error(prompt_error);
+                } else {
+                    eprintln!("{} {error}", Red.paint("Installation failed:"));
+                }
                 return false;
             }
         }
@@ -392,6 +391,14 @@ fn parse_commandline_and_process(
     true
 }
 
+/// The prompt error inside `error` if it is a cancelled prompt.
+fn cancelled_prompt(error: &anyhow::Error) -> Option<&std::io::Error> {
+    error
+        .downcast_ref::<std::io::Error>()
+        .filter(|prompt_error| prompt_error.kind() == std::io::ErrorKind::Interrupted)
+}
+
+/// Errors, those of `enablerepository::run` included, are already reported to the user.
 fn check_existing_repository_enabled(
     current_config: &KaiConfig,
     config_path: &Option<PathBuf>,
@@ -403,9 +410,11 @@ fn check_existing_repository_enabled(
         .collect::<Vec<_>>();
     if enabled_repositories.is_empty() {
         if !prompt::is_interactive() {
-            return Err(std::io::Error::other(
+            let error = std::io::Error::other(
                 "No enabled source repositories. Enable a source before unattended installation.",
-            ));
+            );
+            eprintln!("{}", Red.paint(error.to_string()));
+            return Err(error);
         }
         println!(
             "{}",
@@ -420,9 +429,10 @@ fn check_existing_repository_enabled(
             .filter(|repo| repo.enabled)
             .collect::<Vec<_>>();
         if enabled_repositories.is_empty() {
-            return Err(std::io::Error::other(
-                "No enabled source repositories found after enabling.",
-            ));
+            let error =
+                std::io::Error::other("No enabled source repositories found after enabling.");
+            eprintln!("{}", Red.paint(error.to_string()));
+            return Err(error);
         }
     }
 
@@ -507,6 +517,36 @@ fn extract_current_project_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_prompt_finds_an_interrupted_io_error() {
+        // GIVEN
+        let error = anyhow::Error::from(std::io::Error::from(std::io::ErrorKind::Interrupted));
+        // WHEN
+        let prompt_error = cancelled_prompt(&error);
+        // THEN
+        assert!(prompt_error.is_some());
+    }
+
+    #[test]
+    fn cancelled_prompt_ignores_other_io_errors() {
+        // GIVEN
+        let error = anyhow::Error::from(std::io::Error::other("no terminal"));
+        // WHEN
+        let prompt_error = cancelled_prompt(&error);
+        // THEN
+        assert!(prompt_error.is_none());
+    }
+
+    #[test]
+    fn cancelled_prompt_ignores_non_io_errors() {
+        // GIVEN
+        let error = anyhow::anyhow!("No elements selected");
+        // WHEN
+        let prompt_error = cancelled_prompt(&error);
+        // THEN
+        assert!(prompt_error.is_none());
+    }
 
     #[test]
     fn explicit_targets_bypass_location_prompt() {

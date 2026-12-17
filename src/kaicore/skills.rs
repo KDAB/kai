@@ -29,8 +29,8 @@ impl Deployable for Skills {
 }
 
 impl Selectable for Skills {
-    fn select(repositories: &[repo::Repo]) -> Option<Self> {
-        utils::select_items(repositories).map(|list_skills| Skills { list_skills })
+    fn select(repositories: &[repo::Repo]) -> std::io::Result<Option<Self>> {
+        Ok(utils::select_items(repositories)?.map(|list_skills| Skills { list_skills }))
     }
 }
 impl Skills {

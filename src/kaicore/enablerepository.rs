@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 use crate::kaicore::config;
+use crate::kaicore::prompt;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::repo as repository;
 use nu_ansi_term::Color::{Blue, Green, Red};
-use std::io::ErrorKind;
 use std::path::PathBuf;
 
 pub fn run(
@@ -76,15 +76,9 @@ pub fn run(
                 println!("{}", Green.paint("Repositories enabled"));
             }
         }
-        Err(error) if error.kind() == ErrorKind::Interrupted => {
-            println!("{}", Red.paint("Aborted."));
-            return Err(error);
-        }
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
-            return Err(std::io::Error::other(format!(
-                "Failed to read input: {error}"
-            )));
+            prompt::report_error(&error);
+            return Err(error);
         }
     }
     Ok(())
