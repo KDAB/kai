@@ -80,7 +80,17 @@ pub fn run(
     for (index, info) in catalog.infos.iter().enumerate() {
         selector = selector.item(index, &info.name, repo::display_url(&info.url));
     }
-    let index = selector.interact()?;
+    let index = match selector.interact() {
+        Ok(index) => index,
+        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+            println!("{}", Red.paint("Aborted."));
+            return Err(error);
+        }
+        Err(error) => {
+            eprintln!("{} {error}", Red.paint("Failed to read input:"));
+            return Err(error);
+        }
+    };
     let info = &catalog.infos[index];
     addrepository::run(
         current_config,
