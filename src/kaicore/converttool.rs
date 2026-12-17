@@ -81,28 +81,21 @@ fn convert_items(
     global: bool,
 ) -> ExitCode {
     // Define which tool do you will use
-    let tool_from_selected = utils::select_tool(
+    let Ok(tool_from_selected) = utils::select_tool(
         "Pick the deployment to convert from:",
         None,
         existing_tools.clone(),
-    );
-    if tool_from_selected.is_err() {
+    ) else {
         return ExitCode::from(1);
-    }
+    };
 
     // Define to which tool you want to convert.
-    let tool_to_selected =
-        utils::select_tool("Pick the deployment to convert to:", existing_tools, None);
-    if tool_to_selected.is_err() {
+    let Ok(tool_to_selected) =
+        utils::select_tool("Pick the deployment to convert to:", existing_tools, None)
+    else {
         return ExitCode::from(1);
-    }
-    let tool_to_selected = tool_to_selected.unwrap();
-    convert_to_new_tool(
-        tool_from_selected.unwrap(),
-        tool_to_selected,
-        project_path,
-        global,
-    )
+    };
+    convert_to_new_tool(tool_from_selected, tool_to_selected, project_path, global)
 }
 
 fn convert_to_new_tool(
