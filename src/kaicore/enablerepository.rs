@@ -7,12 +7,9 @@ use crate::kaicore::prompt;
 use crate::kaicore::prompt::multiselect::MultiSelect;
 use crate::kaicore::repo as repository;
 use nu_ansi_term::Color::{Blue, Green, Red};
-use std::path::PathBuf;
+use std::path::Path;
 
-pub fn run(
-    current_config: &config::KaiConfig,
-    config_path: &Option<PathBuf>,
-) -> std::io::Result<()> {
+pub fn run(current_config: &config::KaiConfig, config_path: Option<&Path>) -> std::io::Result<()> {
     if current_config.repositories().is_empty() {
         eprintln!("{}", Red.paint("No repositories found. Nothing to enable."));
         return Err(std::io::Error::other(

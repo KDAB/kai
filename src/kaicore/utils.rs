@@ -612,7 +612,7 @@ pub fn define_repository_folder(
         repository_folder: Some(repository_path.clone()),
         ..current_config.clone()
     };
-    if let Err(error) = updated_config.save(config_path) {
+    if let Err(error) = updated_config.save(config_path.as_deref()) {
         return Err(std::io::Error::other(error.to_string()));
     } else {
         println!(
