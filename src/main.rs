@@ -490,14 +490,9 @@ fn extract_current_project_path(
             let project_path = utils::input_path(
                 "What is your project path?",
                 Some(&default_path.to_string_lossy()),
-            );
-            if project_path.is_err() {
-                return Err(anyhow::anyhow!(
-                    "Failed to read project path: {}",
-                    project_path.err().unwrap()
-                ));
-            }
-            default_path = project_path.unwrap().into();
+            )
+            .map_err(|e| anyhow::anyhow!("Failed to read project path: {e}"))?;
+            default_path = project_path.into();
         }
         false => {
             // Get value from command line.
