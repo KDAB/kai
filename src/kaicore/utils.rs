@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-use inquire::{Autocomplete, CustomUserError};
+use inquire::{Autocomplete, CustomUserError, InquireError};
 use log::debug;
 use nu_ansi_term::Color::{Blue, Green, Red};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -129,15 +129,27 @@ impl Autocomplete for FilePathCompleter {
 
 /// Prompt for a filesystem path with Tab-completion.
 /// Optionally pre-fill a default value.
-pub fn input_path(prompt: &str, default: Option<&str>) -> anyhow::Result<String> {
+/// Cancelling (Esc, Ctrl-C) returns `ErrorKind::Interrupted`.
+pub fn input_path(prompt: &str, default: Option<&str>) -> io::Result<String> {
     // if spinner running it will pause and resume on drop of the _guard
     let _guard = spinner::pause_active();
     let builder = inquire::Text::new(prompt).with_autocomplete(FilePathCompleter::default());
     let answer = match default {
-        Some(d) => builder.with_default(d).prompt()?,
-        None => builder.prompt()?,
-    };
+        Some(d) => builder.with_default(d).prompt(),
+        None => builder.prompt(),
+    }
+    .map_err(inquire_error_to_io)?;
     Ok(expand_tilde_path(&answer).to_string_lossy().into_owned())
+}
+
+fn inquire_error_to_io(error: InquireError) -> io::Error {
+    match error {
+        InquireError::OperationCanceled | InquireError::OperationInterrupted => {
+            io::ErrorKind::Interrupted.into()
+        }
+        InquireError::IO(error) => error,
+        error => io::Error::other(error),
+    }
 }
 
 pub fn show_banner() {
@@ -591,9 +603,7 @@ pub fn define_repository_folder(
     };
 
     let repository_path: PathBuf =
-        input_path("Define repository folder:", Some(&result.to_string_lossy()))
-            .map_err(std::io::Error::other)?
-            .into();
+        input_path("Define repository folder:", Some(&result.to_string_lossy()))?.into();
 
     ensure_folder_exists(&repository_path)?;
     let repository_path = repository_path.canonicalize()?;
@@ -637,8 +647,7 @@ pub fn ensure_folder_exists(folder_path: &Path) -> std::io::Result<()> {
         "{} does not exist. Do you want to create it?",
         folder_path.display()
     ))
-    .interact()
-    .unwrap_or(false);
+    .interact()?;
     if !should_create {
         return Err(std::io::Error::other(format!(
             "Folder {} does not exist",
@@ -994,6 +1003,29 @@ pub(crate) fn parse_header_information<T: DeserializeOwned + std::fmt::Debug>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelled_input_becomes_interrupted() {
+        for error in [
+            InquireError::OperationCanceled,
+            InquireError::OperationInterrupted,
+        ] {
+            // WHEN
+            let io_error = inquire_error_to_io(error);
+            // THEN
+            assert_eq!(io_error.kind(), io::ErrorKind::Interrupted);
+        }
+    }
+
+    #[test]
+    fn inquire_io_error_keeps_its_kind() {
+        // GIVEN
+        let error = InquireError::IO(io::Error::from(io::ErrorKind::BrokenPipe));
+        // WHEN
+        let io_error = inquire_error_to_io(error);
+        // THEN
+        assert_eq!(io_error.kind(), io::ErrorKind::BrokenPipe);
+    }
 
     // The ordering tests below drive `sort_items`: the group/name comparator of
     // `select_from_list`, lifted into a function of its own so that it can be
