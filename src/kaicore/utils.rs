@@ -297,11 +297,13 @@ pub fn copy_file_with_transform(
 
 pub fn list_installed_deployments(project_path: &Path, global: bool) {
     println!("{}", Green.paint("Installed deployments:"));
+    let mut listed = false;
     for tool in check_current_tool(project_path, global) {
         let tool_path = tool.tool_dir(project_path, global);
         // The manifest lists what kai installed, for each tool sharing the folder.
         match Manifest::load(&tool_path) {
             Ok(Some(manifest)) if !manifest.files.is_empty() => {
+                listed = true;
                 for tool in manifest.tools() {
                     println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
                     for entry in manifest.files.iter().filter(|e| e.tool_type == tool) {
@@ -322,20 +324,42 @@ pub fn list_installed_deployments(project_path: &Path, global: bool) {
             Err(err) => eprintln!("{} {err}", Red.paint("Error reading manifest:")),
         }
         // No manifest: installed by an older kai, list the folder content.
-        println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
-        if tool_path.is_dir() {
-            get_deploy_files_in_directory(&tool_path)
-                .unwrap_or_else(|err| {
-                    eprintln!("{} {}", Red.paint("Error reading tool directory:"), err);
-                    Vec::new()
-                })
-                .iter()
-                .for_each(|file| println!("  - {}", file.display()));
-        }
-        if let Some(path) = managed_instruction_path(project_path, tool, global) {
-            println!("  - {}", path.display());
+        match unmanifested_deployment(project_path, tool, global) {
+            Ok(files) if files.is_empty() => {}
+            Ok(files) => {
+                listed = true;
+                println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+                for file in &files {
+                    println!("  - {}", file.display());
+                }
+            }
+            Err(err) => {
+                listed = true;
+                println!("- {} ({})", Green.paint(tool.description()), tool.as_str());
+                eprintln!("{} {}", Red.paint("Error reading tool directory:"), err);
+            }
         }
     }
+    if !listed {
+        println!("- {}", Green.paint("None"));
+    }
+}
+
+/// Files of `tool` deployed without a manifest (by an older kai): the deploy
+/// files of its folder, then its managed instruction file.
+pub fn unmanifested_deployment(
+    project_path: &Path,
+    tool: tooltype::ToolType,
+    global: bool,
+) -> io::Result<Vec<PathBuf>> {
+    let tool_path = tool.tool_dir(project_path, global);
+    let mut files = if tool_path.is_dir() {
+        get_deploy_files_in_directory(&tool_path)?
+    } else {
+        Vec::new()
+    };
+    files.extend(managed_instruction_path(project_path, tool, global));
+    Ok(files)
 }
 
 fn managed_instruction_path(
@@ -343,21 +367,33 @@ fn managed_instruction_path(
     tool: tooltype::ToolType,
     global: bool,
 ) -> Option<PathBuf> {
+    managed_instructions(project_path, tool, global).map(|(path, _)| path)
+}
+
+/// The instruction file of `tool` and the names of the complete kai blocks it
+/// holds, or `None` when it holds none.
+pub fn managed_instructions(
+    project_path: &Path,
+    tool: tooltype::ToolType,
+    global: bool,
+) -> Option<(PathBuf, Vec<String>)> {
     let path = tool.instruction_file_path(project_path, global)?;
     let content = fs::read_to_string(&path).ok()?;
-    let managed = content.lines().any(|line| {
-        let Some(name) = line
-            .strip_prefix("<!-- kai:start:")
-            .and_then(|s| s.strip_suffix(" -->"))
-        else {
-            return false;
-        };
-        !name.is_empty()
-            && content
-                .lines()
-                .any(|line| line == format!("<!-- kai:end:{name} -->"))
-    });
-    managed.then_some(path)
+    let names: Vec<String> = content
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("<!-- kai:start:")
+                .and_then(|s| s.strip_suffix(" -->"))
+        })
+        .filter(|name| {
+            !name.is_empty()
+                && content
+                    .lines()
+                    .any(|line| line == format!("<!-- kai:end:{name} -->"))
+        })
+        .map(str::to_string)
+        .collect();
+    (!names.is_empty()).then_some((path, names))
 }
 
 pub fn list_repositories(repositories: &[Repo]) {
@@ -1223,6 +1259,40 @@ mod tests {
             fs::write(temp.path().join("AGENTS.md"), content).unwrap();
             assert!(check_current_tool(temp.path(), false).is_empty());
         }
+    }
+
+    #[test]
+    fn unmanifested_deployment_ignores_files_kai_does_not_deploy() {
+        // GIVEN
+        let temp = tempfile::tempdir().unwrap();
+        let tool_path = temp.path().join(".gemini");
+        fs::create_dir_all(&tool_path).unwrap();
+        fs::write(tool_path.join("settings.json"), "{}").unwrap();
+
+        // WHEN
+        let files =
+            unmanifested_deployment(temp.path(), tooltype::ToolType::Gemini, false).unwrap();
+
+        // THEN
+        assert!(files.is_empty());
+    }
+
+    #[test]
+    fn unmanifested_deployment_lists_managed_instruction_file() {
+        // GIVEN
+        let temp = tempfile::tempdir().unwrap();
+        let instruction = temp.path().join("AGENTS.md");
+        fs::write(
+            &instruction,
+            "<!-- kai:start:rules -->\nRules\n<!-- kai:end:rules -->\n",
+        )
+        .unwrap();
+
+        // WHEN
+        let files = unmanifested_deployment(temp.path(), tooltype::ToolType::Codex, false).unwrap();
+
+        // THEN
+        assert_eq!(files, vec![instruction]);
     }
 
     #[test]

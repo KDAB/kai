@@ -125,10 +125,12 @@ fn uninstall_tool(project_path: &Path, tool: ToolType, global: bool) -> io::Resu
 }
 
 /// Fallback for installations made before the manifest existed: remove the folders
-/// kai deploys into, including files kai did not install, once the user confirms it.
+/// kai deploys into, including files kai did not install, once the user confirms it,
+/// and the kai blocks of the tool's instruction file.
 fn remove_whole_tool_folder(project_path: &Path, tool: ToolType, global: bool) -> bool {
     let tool_path = tool.tool_dir(project_path, global);
-    if !tool_path.exists() {
+    let instructions = utils::managed_instructions(project_path, tool, global);
+    if !tool_path.exists() && instructions.is_none() {
         eprintln!(
             "{} {}",
             Red.paint("Tool path does not exist:"),
@@ -136,31 +138,39 @@ fn remove_whole_tool_folder(project_path: &Path, tool: ToolType, global: bool) -
         );
         return false;
     }
-    println!(
-        "{} {}",
-        Yellow.paint("No kai manifest found in"),
-        tool_path.display()
-    );
-    let confirmed = Confirm::new(format!(
-        "Remove the agents, skills and commands folders of {}, including files not installed by kai?",
-        tool_path.display()
-    ))
-    .interact()
-    .unwrap_or(false);
-    if !confirmed {
-        println!("{} {}", Red.paint("Nothing removed for"), tool.as_str());
+    if tool_path.exists() {
+        println!(
+            "{} {}",
+            Yellow.paint("No kai manifest found in"),
+            tool_path.display()
+        );
+        let confirmed = Confirm::new(format!(
+            "Remove the agents, skills and commands folders of {}, including files not installed by kai?",
+            tool_path.display()
+        ))
+        .interact()
+        .unwrap_or(false);
+        if !confirmed {
+            println!("{} {}", Red.paint("Nothing removed for"), tool.as_str());
+            return false;
+        }
+        if let Err(err) = remove_deployed_directories(&tool_path) {
+            eprintln!("{} {err}", Red.paint("Error removing tool directory:"));
+            return false;
+        }
+    }
+    if let Some((target_file, names)) = instructions
+        && let Err(err) = Instructions::remove_from_file(&names, &target_file)
+    {
+        eprintln!(
+            "{} {}: {err}",
+            Red.paint("Error removing instructions from"),
+            target_file.display()
+        );
         return false;
     }
-    match remove_deployed_directories(&tool_path) {
-        Ok(()) => {
-            println!("{} {}", Green.paint("✓ tool removed:"), tool.as_str());
-            true
-        }
-        Err(err) => {
-            eprintln!("{} {err}", Red.paint("Error removing tool directory:"));
-            false
-        }
-    }
+    println!("{} {}", Green.paint("✓ tool removed:"), tool.as_str());
+    true
 }
 
 /// Tools that can be removed. `check_current_tool` reports a shared folder once
@@ -174,10 +184,14 @@ fn removable_tools(project_path: &Path, global: bool) -> Vec<ToolType> {
             .flatten()
             .map(|manifest| manifest.tools())
             .unwrap_or_default();
-        let found = if in_manifest.is_empty() {
-            vec![tool]
-        } else {
+        let found = if !in_manifest.is_empty() {
             in_manifest
+        } else if utils::unmanifested_deployment(project_path, tool, global)
+            .is_ok_and(|files| files.is_empty())
+        {
+            Vec::new()
+        } else {
+            vec![tool]
         };
         for tool in found {
             if !tools.contains(&tool) {
@@ -440,5 +454,55 @@ mod tests {
         remove_deployed_directories(&codex).unwrap();
 
         assert!(!codex.exists());
+    }
+
+    #[test]
+    fn removable_tools_skips_folder_without_deployment() {
+        // GIVEN
+        let temp = tempfile::tempdir().unwrap();
+        write(&temp.path().join(".gemini/settings.json"), "{}");
+
+        // WHEN
+        let tools = removable_tools(temp.path(), false);
+
+        // THEN
+        assert!(tools.is_empty());
+    }
+
+    #[test]
+    fn removable_tools_keeps_tool_with_only_instruction_file() {
+        // GIVEN
+        let temp = tempfile::tempdir().unwrap();
+        write(
+            &temp.path().join("AGENTS.md"),
+            "<!-- kai:start:rules -->\nRules\n<!-- kai:end:rules -->\n",
+        );
+
+        // WHEN
+        let tools = removable_tools(temp.path(), false);
+
+        // THEN
+        assert_eq!(tools, vec![ToolType::Codex]);
+    }
+
+    #[test]
+    fn remove_whole_tool_folder_strips_kai_blocks_from_instruction_file() {
+        // GIVEN
+        let temp = tempfile::tempdir().unwrap();
+        let instruction = temp.path().join("AGENTS.md");
+        write(
+            &instruction,
+            "## Mine\n\n<!-- kai:start:rules -->\nRules\n<!-- kai:end:rules -->\n",
+        );
+
+        // WHEN
+        let removed = remove_whole_tool_folder(temp.path(), ToolType::Codex, false);
+
+        // THEN
+        assert!(removed);
+        let content = fs::read_to_string(&instruction).unwrap();
+        assert!(content.contains("## Mine"));
+        assert!(!content.contains("kai:start"));
+        assert!(removable_tools(temp.path(), false).is_empty());
     }
 }
