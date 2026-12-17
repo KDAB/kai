@@ -4,7 +4,7 @@
 
 use std::process::ExitCode;
 
-use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
+use crate::kaicore::prompt::{self, confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::{repo, tooltype, update, utils};
 use nu_ansi_term::Color::{Blue, Green, Red, Yellow};
 use std::path::Path;
@@ -51,7 +51,9 @@ pub fn run(
         );
         vec![tool_type]
     } else {
-        let selected_tools = update_to_latest_tool(&existing_tools);
+        let Some(selected_tools) = update_to_latest_tool(&existing_tools) else {
+            return ExitCode::from(1);
+        };
         if selected_tools.is_empty() {
             println!(
                 "{}",
@@ -138,7 +140,8 @@ pub fn run(
     }
 }
 
-fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype::ToolType> {
+/// The tools the user picked, or `None` if the prompt failed or was cancelled (already reported).
+fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Option<Vec<tooltype::ToolType>> {
     let mut selector = MultiSelect::new("Which deployment do you want to update:");
     let name_width = existing_tools
         .iter()
@@ -163,11 +166,11 @@ fn update_to_latest_tool(existing_tools: &[tooltype::ToolType]) -> Vec<tooltype:
                     utils::join_info_tool_type(&selected)
                 ))
             );
-            selected
+            Some(selected)
         }
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
-            Vec::new()
+            prompt::report_error(&error);
+            None
         }
     }
 }

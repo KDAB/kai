@@ -8,7 +8,8 @@ use crate::kaicore::repo;
 use crate::kaicore::tooltype::ToolType;
 use std::path::Path;
 pub trait Selectable {
-    fn select(repositories: &[repo::Repo]) -> Option<Self>
+    /// `Ok(None)` when there is nothing to pick from; a prompt error, cancel included, is returned.
+    fn select(repositories: &[repo::Repo]) -> std::io::Result<Option<Self>>
     where
         Self: Sized;
 }

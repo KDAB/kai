@@ -25,6 +25,7 @@ use crate::kaicore::{
     traits::{Displayable, Loadable, SelectableItem},
 };
 
+use crate::kaicore::prompt;
 use crate::kaicore::prompt::spinner;
 
 use crate::kaicore::prompt::{
@@ -521,8 +522,8 @@ pub fn select_tool(
     match selector.interact() {
         Ok(selected) => Ok(selected),
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
-            Err(anyhow::anyhow!("Failed to read input: {}", error))
+            prompt::report_error(&error);
+            Err(error.into())
         }
     }
 }
@@ -574,7 +575,7 @@ pub fn select_multi_tool(
             );
             Ok(selected)
         }
-        Err(error) => Err(anyhow::anyhow!("Failed to read input: {}", error)),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -664,12 +665,11 @@ pub enum InstallType {
     Global,
 }
 
-pub fn define_deployment_location() -> Result<InstallType, anyhow::Error> {
+pub fn define_deployment_location() -> std::io::Result<InstallType> {
     Select::new("Local or global in your HOME folder?")
         .item(InstallType::Local, "Local (project)", "Project folder")
         .item(InstallType::Global, "Global (HOME)", "HOME folder")
         .interact()
-        .map_err(|e| anyhow::anyhow!(e))
 }
 
 pub fn copy_recursively(source: &Path, destination: &Path, type_name: &str) -> std::io::Result<()> {
@@ -878,14 +878,14 @@ pub fn load_enabled_items<T: Loadable>(repositories: &[Repo]) -> Vec<T> {
 }
 
 /// Load the items of `T`'s kind from every enabled repository and let the user
-/// pick the ones to deploy.
-pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
+/// pick the ones to deploy. `Ok(None)` when there is nothing to pick from.
+pub fn select_items<T: Loadable>(repositories: &[Repo]) -> std::io::Result<Option<Vec<T>>> {
     if repositories.is_empty() {
         eprintln!(
             "{}",
             Red.paint("No source repositories found in config. Aborting.")
         );
-        return None;
+        return Ok(None);
     }
 
     let mut items = Vec::<T>::new();
@@ -915,24 +915,17 @@ pub fn select_items<T: Loadable>(repositories: &[Repo]) -> Option<Vec<T>> {
                 T::type_name()
             ))
         );
-        return None;
+        return Ok(None);
     }
 
     debug!("{items:?}");
 
-    match select_from_list(
+    let selected = select_from_list(
         &items,
         &format!("Which {} do you want to deploy:", T::type_name()),
-    ) {
-        Ok(selected) => {
-            display_selected_items(&selected);
-            Some(selected)
-        }
-        Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
-            None
-        }
-    }
+    )?;
+    display_selected_items(&selected);
+    Ok(Some(selected))
 }
 
 fn sort_items<T: SelectableItem>(items: &[T]) -> Vec<T> {
@@ -954,7 +947,7 @@ fn sort_items<T: SelectableItem>(items: &[T]) -> Vec<T> {
     items
 }
 
-fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<T>, String> {
+fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> std::io::Result<Vec<T>> {
     let name_width = items
         .iter()
         .map(|item| item.name().len())
@@ -981,8 +974,7 @@ fn select_from_list<T: SelectableItem>(items: &[T], prompt: &str) -> Result<Vec<
     selector = selector.item(T::empty(), "All of the above", "");
     match selector.interact() {
         Ok(selected) if selected.contains(&T::empty()) => Ok(items),
-        Ok(selected) => Ok(selected),
-        Err(error) => Err(error.to_string()),
+        result => result,
     }
 }
 

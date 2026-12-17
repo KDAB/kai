@@ -70,17 +70,17 @@ fn run_interactive(
                 );
                 match deploy_type {
                     deploytype::DeployType::Agent => {
-                        element_selected.agents = agents::Agents::select(repositories);
+                        element_selected.agents = agents::Agents::select(repositories)?;
                     }
                     deploytype::DeployType::Skill => {
-                        element_selected.skills = skills::Skills::select(repositories);
+                        element_selected.skills = skills::Skills::select(repositories)?;
                     }
                     deploytype::DeployType::Command => {
-                        element_selected.commands = commands::Commands::select(repositories);
+                        element_selected.commands = commands::Commands::select(repositories)?;
                     }
                     deploytype::DeployType::Instruction => {
                         element_selected.instructions =
-                            instructions::Instructions::select(repositories);
+                            instructions::Instructions::select(repositories)?;
                     }
                 }
             }

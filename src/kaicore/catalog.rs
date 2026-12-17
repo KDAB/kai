@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-use crate::kaicore::{addrepository, config, prompt::select::Select, repo};
+use crate::kaicore::{addrepository, config, prompt, prompt::select::Select, repo};
 use anyhow::Context;
 use nu_ansi_term::Color::Red;
 use serde::{Deserialize, Serialize};
@@ -82,12 +82,8 @@ pub fn run(
     }
     let index = match selector.interact() {
         Ok(index) => index,
-        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
-            println!("{}", Red.paint("Aborted."));
-            return Err(error);
-        }
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
+            prompt::report_error(&error);
             return Err(error);
         }
     };

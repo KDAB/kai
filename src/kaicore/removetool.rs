@@ -12,7 +12,7 @@ use std::process::ExitCode;
 use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::instructions::Instructions;
 use crate::kaicore::manifest::{Manifest, ManifestEntry};
-use crate::kaicore::prompt::{confirm::Confirm, multiselect::MultiSelect};
+use crate::kaicore::prompt::{self, confirm::Confirm, multiselect::MultiSelect};
 use crate::kaicore::tooltype::ToolType;
 use crate::kaicore::utils;
 
@@ -254,7 +254,7 @@ pub fn run(project_path: &Path, global: bool) -> ExitCode {
             }
         }
         Err(error) => {
-            eprintln!("{} {error}", Red.paint("Failed to read input:"));
+            prompt::report_error(&error);
             return ExitCode::from(1);
         }
     }
