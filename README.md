@@ -7,10 +7,10 @@ This application enables the deployment of agents, skills, commands, and instruc
 - OpenCode (deploys to `.claude/`, compatible with the Claude CLI layout)
 - OpenAI Codex (see [Codex support](#codex-support) for what is and isn't deployed)
 
-You can use this command:
+To list the supported tools, run:
 
 ```bash
-kai --tools
+kai tools
 ```
 
 ## Requirements
@@ -50,6 +50,9 @@ To install the project in ~/.cargo/bin
 ```bash
 cargo install --path .
 ```
+
+To build libgit2 and OpenSSL from source and link them statically, as the release binaries do,
+add `--features vendored`.
 
 If kai is built manually in source, replace in each command `kai` with `cargo r --`
 
@@ -133,14 +136,14 @@ kai source add <local path>
 
 Kai will directly reference the local repository, so edits in <local path> will be visible to Kai and will be synced.
 
-### Directory Location
+### Repositories folder
 
-Kai requires the path to a source repository directory, which contains:
+Kai clones remote repositories into a folder that it asks for on first use (the current directory
+is proposed). To change it later, run:
 
-- Agents
-- Commands
-- Skills
-- Instructions
+```bash
+kai change-repositories-folder
+```
 
 ### Settings
 
@@ -153,6 +156,13 @@ Stored values:
 - `last_project_path`
 - `source_repositories`
 - `project_history_paths`
+- `repository_folder`
+
+To display them, run:
+
+```bash
+kai settings
+```
 
 
 ### Installation
@@ -187,6 +197,9 @@ Supported options for `install`:
 - `--instruction <NAME>`: Instruction to install (can be specified multiple times).
 - `--tool <TOOL>`: Target tool(s): `claude`, `codex`, `gemini`, `copilot`, `opencode`.
 - `--all`: Install all available elements.
+
+Without a terminal (in CI, for instance), kai cannot ask anything: give a project path or
+`--global`, and configure the repositories folder beforehand, or kai stops with an error.
 
 ## Codex support
 
@@ -250,6 +263,8 @@ kai <project_path> convert --from <tool type> --to <tool type>
 
 This will copy all installed files, whether they come from kai or not, into the appropriate directory structure for the chosen AI tool.
 
+Use `kai --global convert` to convert the deployment in your global directory (`$HOME/`).
+
 ## Update agents/skills/commands
 
 To update existing agents, skills, or/and commands, run:
@@ -268,12 +283,19 @@ no enabled repository provides any more are reported and left as they are. A fol
 deployed by an older kai, without a manifest, is updated as before: every deployed
 file found in an enabled repository is rewritten.
 
-```base
+```bash
 kai <project_path> update -y
-
 ```
 
 It will not ask confirm as last step.
+
+To update only the deployment of one tool:
+
+```bash
+kai <project_path> update --agent <tool type>
+```
+
+Use `kai --global update` to update the deployment in your global directory (`$HOME/`).
 
 ## Remove deployment
 
@@ -341,15 +363,11 @@ the block name for instructions. The file is managed by kai: do not edit it by h
 ## Add repository
 
 ```
-kai source add <url>
+kai source add <url> [name]
 ```
-This command allows to add repository.
+This command allows to add repository. Without `name`, kai asks for one.
 
-You can add local repository
-
-```
-kai source add --local <url>
-```
+`<url>` can also be a local path, see [Local Repositories](#local-repositories).
 
 ## Add repository from a catalog
 
