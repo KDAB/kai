@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-use crate::kaicore::{config, prompt::confirm::Confirm, utils};
+use crate::kaicore::{config, prompt, prompt::confirm::Confirm, utils};
 use nu_ansi_term::Color::Red;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -16,7 +16,11 @@ pub fn run(current_config: &config::KaiConfig, config_path: &Option<PathBuf>) ->
     }
     println!("Changing repositories folder...");
     if let Err(error) = utils::define_repository_folder(current_config, config_path) {
-        eprintln!("{}", Red.paint(error.to_string()));
+        if error.kind() == std::io::ErrorKind::Interrupted {
+            prompt::report_error(&error);
+        } else {
+            eprintln!("{}", Red.paint(error.to_string()));
+        }
         return ExitCode::from(1);
     }
     ExitCode::SUCCESS

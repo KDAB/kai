@@ -119,6 +119,10 @@ fn main() -> ExitCode {
         );
         current_config = match check_existing_repository_path(&current_config, &config_path) {
             Ok(updated_config) => updated_config,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {
+                prompt::report_error(&e);
+                return ExitCode::from(1);
+            }
             Err(e) => {
                 eprintln!(
                     "{}",
@@ -240,6 +244,10 @@ fn check_project_path(
         match extract_current_project_path(args, current_config.last_project_path.clone()) {
             Ok(path) => path,
             Err(error) => {
+                if let Some(prompt_error) = cancelled_prompt(&error) {
+                    prompt::report_error(prompt_error);
+                    return None;
+                }
                 eprintln!(
                     "{} {}",
                     Red.paint("Failed to determine the project path:"),
@@ -298,6 +306,10 @@ fn parse_commandline_and_process(
 ) -> bool {
     let current_config = &match check_existing_repository_path(current_config, config_path) {
         Ok(updated_config) => updated_config,
+        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+            prompt::report_error(&error);
+            return false;
+        }
         Err(error) => {
             eprintln!("{}", Red.paint(error.to_string()));
             return false;
@@ -457,6 +469,9 @@ fn check_existing_repository_path(
             ));
         }
         utils::define_repository_folder(current_config, config_path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::Interrupted {
+                return error;
+            }
             std::io::Error::other(format!("Failed to define repository folder: {error}"))
         })
     } else {
@@ -487,17 +502,16 @@ fn extract_current_project_path(
             if !prompt::is_interactive() {
                 anyhow::bail!("Specify a project path for unattended deployment.");
             }
-            let project_path = utils::input_path(
+            default_path = match utils::input_path(
                 "What is your project path?",
                 Some(&default_path.to_string_lossy()),
-            );
-            if project_path.is_err() {
-                return Err(anyhow::anyhow!(
-                    "Failed to read project path: {}",
-                    project_path.err().unwrap()
-                ));
-            }
-            default_path = project_path.unwrap().into();
+            ) {
+                Ok(path) => path.into(),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                    return Err(error.into());
+                }
+                Err(error) => anyhow::bail!("Failed to read project path: {error}"),
+            };
         }
         false => {
             // Get value from command line.
