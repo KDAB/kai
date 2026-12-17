@@ -48,16 +48,11 @@ pub fn run(current_config: &config::KaiConfig, config_path: Option<&Path>) -> st
                     ))
                 );
             }
-            let selected_repositories: Vec<String> =
-                selected.iter().map(|m| m.url.to_string()).collect();
-            let mut updated_repositories = current_config.repositories().to_vec();
-            updated_repositories.iter_mut().for_each(|repo| {
-                repo.enabled = selected_repositories.contains(&repo.url.to_string());
-            });
-            let updated_config = config::KaiConfig {
-                source_repositories: Some(updated_repositories),
-                ..current_config.clone()
-            };
+
+            let mut updated_config = current_config.clone();
+            for repo in updated_config.source_repositories.iter_mut().flatten() {
+                repo.enabled = selected.iter().any(|s| s.url == repo.url);
+            }
             if let Err(error) = updated_config.save(config_path) {
                 eprintln!(
                     "{} {}",
