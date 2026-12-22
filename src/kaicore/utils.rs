@@ -728,6 +728,10 @@ pub(crate) struct SkillFrontMatter {
     /// `replaces: [old-name, older-name]`.
     #[serde(default, deserialize_with = "deserialize_one_or_many")]
     pub replaces: Vec<String>,
+    /// Names of the instructions this skill needs: `instructions: name` or
+    /// `instructions: [name, other-name]`.
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
+    pub instructions: Vec<String>,
 }
 
 /// Accept a single string as well as a list of strings; a key without value
@@ -747,6 +751,20 @@ where
         Some(OneOrMany::Many(names)) => names,
         None => Vec::new(),
     })
+}
+
+/// `argument` as one argument on a shell command line that is shown to the
+/// user: quoted when a shell would otherwise split or interpret it.
+pub(crate) fn shell_argument(argument: &str) -> String {
+    let plain =
+        |c: char| c.is_alphanumeric() || "-_./:@+,".contains(c) || (cfg!(windows) && c == '\\');
+    if !argument.is_empty() && argument.chars().all(plain) {
+        argument.to_string()
+    } else if cfg!(windows) {
+        format!("\"{}\"", argument.replace('"', "\\\""))
+    } else {
+        format!("'{}'", argument.replace('\'', "'\\''"))
+    }
 }
 
 /// Whether `name` is a single plain path component, so that joining it to a
