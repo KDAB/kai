@@ -109,6 +109,15 @@ pub fn run(
                 .iter()
                 .for_each(|entry| println!("  - {}", entry.display_path()));
         }
+        if !files.replaced.is_empty() {
+            println!(
+                "{}",
+                Yellow.paint("Replaced skills, the old folder will be removed:")
+            );
+            files.replaced.iter().for_each(|replaced| {
+                println!("  - {} -> {}", replaced.old_name, replaced.new_name)
+            });
+        }
         if files.update_skills.is_empty() {
             return;
         }

@@ -221,28 +221,61 @@ impl Manifest {
         }
     }
 
+    /// Record that the skill folder `old` was replaced by the skill folder `new`:
+    /// every tool that listed `old` lists `new` instead.
+    pub fn rename_skill(&mut self, old: &str, new: &str) {
+        let is_skill =
+            |e: &ManifestEntry, name: &str| e.kind == DeployType::Skill && e.name == name;
+        let already_listed: Vec<ToolType> = self
+            .files
+            .iter()
+            .filter(|e| is_skill(e, new))
+            .map(|e| e.tool_type)
+            .collect();
+        self.files.retain_mut(|e| {
+            if !is_skill(e, old) {
+                return true;
+            }
+            if already_listed.contains(&e.tool_type) {
+                return false;
+            }
+            e.name = new.to_string();
+            true
+        });
+    }
+
     /// Load the manifest of `destination_path` (or start a new one), merge
     /// `entries` into it and write it back. Does nothing when `entries` is empty.
     pub fn record(destination_path: &Path, entries: Vec<ManifestEntry>) -> io::Result<()> {
-        Self::apply_on_disk(destination_path, entries, Self::merge)
-    }
-
-    /// Like [`Manifest::record`], for items rewritten by an update: see
-    /// [`Manifest::refresh`].
-    pub fn record_update(destination_path: &Path, entries: Vec<ManifestEntry>) -> io::Result<()> {
-        Self::apply_on_disk(destination_path, entries, Self::refresh)
-    }
-
-    fn apply_on_disk(
-        destination_path: &Path,
-        entries: Vec<ManifestEntry>,
-        apply: fn(&mut Self, Vec<ManifestEntry>),
-    ) -> io::Result<()> {
         if entries.is_empty() {
             return Ok(());
         }
+        Self::apply_on_disk(destination_path, |manifest| manifest.merge(entries))
+    }
+
+    /// Like [`Manifest::record`], for an update: `renamed_skills` lists the
+    /// `(old, new)` folder names of replaced skills, see
+    /// [`Manifest::rename_skill`], and `entries` the items rewritten, see
+    /// [`Manifest::refresh`].
+    pub fn record_update(
+        destination_path: &Path,
+        entries: Vec<ManifestEntry>,
+        renamed_skills: &[(String, String)],
+    ) -> io::Result<()> {
+        if entries.is_empty() && renamed_skills.is_empty() {
+            return Ok(());
+        }
+        Self::apply_on_disk(destination_path, |manifest| {
+            for (old, new) in renamed_skills {
+                manifest.rename_skill(old, new);
+            }
+            manifest.refresh(entries);
+        })
+    }
+
+    fn apply_on_disk(destination_path: &Path, apply: impl FnOnce(&mut Self)) -> io::Result<()> {
         let mut manifest = Self::load(destination_path)?.unwrap_or_else(Self::new);
-        apply(&mut manifest, entries);
+        apply(&mut manifest);
         manifest.save(destination_path)
     }
 
