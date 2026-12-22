@@ -328,6 +328,33 @@ kai. A skill that still exists under its old name is never replaced, even when
 it cannot be loaded, and the old folder stays when its replacement could not be
 installed; the update then fails.
 
+### Skills that need an instruction
+
+Some skills only work together with an instruction: the skill holds the
+procedure, the instruction tells the assistant when to use it. Such a skill names
+its instructions in its front matter:
+
+```yaml
+---
+name: bummer
+description: ...
+instructions: [learn-from-mistakes]
+---
+```
+
+kai does not install these instructions with the skill, because the instruction
+file (`CLAUDE.md`, `AGENTS.md`, ...) is yours. After `kai install` and
+`kai update` it tells you when one is missing, and how to install it:
+
+```text
+Skill 'bummer' needs the instruction 'learn-from-mistakes', which is not installed for Claude CLI.
+Install with: kai --global install --instruction learn-from-mistakes --tool claude
+```
+
+An instruction counts as installed when its block, as kai writes it, is in the
+instruction file of the deployment or, for a project, in the global one. If you
+wrote your own version of the instruction instead, ignore the message.
+
 ## Remove deployment
 
 ```bash

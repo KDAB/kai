@@ -6,9 +6,9 @@ use std::fmt;
 
 use crate::kaicore::agents::Agents;
 use crate::kaicore::commands::Commands;
-use crate::kaicore::instructions::Instructions;
-use crate::kaicore::manifest::Manifest;
-use crate::kaicore::skills::Skills;
+use crate::kaicore::instructions::{Instructions, MissingInstruction};
+use crate::kaicore::manifest::{Manifest, ManifestEntry};
+use crate::kaicore::skills::{Skill, Skills};
 use crate::kaicore::traits::Deployable;
 use crate::kaicore::utils;
 use crate::kaicore::{deploytype::DeployType, tooltype::ToolType};
@@ -139,7 +139,13 @@ impl Context {
         }
     }
 
-    fn copy_files(&self, destination_path: &Path, global: bool) -> std::io::Result<()> {
+    /// Deploy the selected items and record them in the manifest. Returns the
+    /// entries of what was deployed.
+    fn copy_files(
+        &self,
+        destination_path: &Path,
+        global: bool,
+    ) -> std::io::Result<Vec<ManifestEntry>> {
         debug!(
             "Copying files from {} to {}",
             self.project_path.display(),
@@ -208,8 +214,45 @@ impl Context {
                 );
             }
         }
-        Manifest::record(destination_path, entries)?;
-        instructions_error.map_or(Ok(()), Err)
+        Manifest::record(destination_path, entries.clone())?;
+        instructions_error.map_or(Ok(entries), Err)
+    }
+
+    /// The skills this deployment copies for the tool: the selected ones and
+    /// those of the selected agents.
+    fn skills_to_deploy(&self) -> impl Iterator<Item = &Skill> {
+        // Agents, and with them their skills, are not deployed for Codex.
+        let agents = self
+            .element_selected
+            .agents
+            .iter()
+            .filter(|_| self.tool_type != ToolType::Codex)
+            .flat_map(|agents| &agents.list_agents)
+            .filter_map(|agent| agent.skills.as_ref());
+        self.element_selected
+            .skills
+            .iter()
+            .chain(agents)
+            .flat_map(|skills| &skills.list_skills)
+    }
+
+    /// The instructions that the skills deployed as `entries` need and that
+    /// are not installed, neither for this deployment nor, for a project,
+    /// globally below `home`.
+    fn missing_instructions(
+        &self,
+        entries: &[ManifestEntry],
+        global: bool,
+        home: Option<&Path>,
+    ) -> Vec<MissingInstruction> {
+        Instructions::missing_for(
+            self.skills_to_deploy()
+                .filter(|skill| skill.is_deployed_in(entries)),
+            self.tool_type,
+            &self.project_path,
+            global,
+            home,
+        )
     }
 
     #[cfg(test)]
@@ -235,7 +278,13 @@ impl Context {
                 return Ok(false);
             }
             let destination_path = self.tool_type.tool_dir(&self.project_path, global);
-            self.copy_files(&destination_path, global)?;
+            let entries = self.copy_files(&destination_path, global)?;
+            Instructions::warn_about_missing(
+                &self.missing_instructions(&entries, global, dirs::home_dir().as_deref()),
+                self.tool_type,
+                &self.project_path,
+                global,
+            );
             Ok(true)
         } else {
             Err(std::io::Error::other("Context is not valid for deploying."))
@@ -317,6 +366,7 @@ mod tests {
                         category: String::new(),
                         repo_name: String::new(),
                         replaces: Vec::new(),
+                        instructions: Vec::new(),
                     }],
                 }),
                 instructions: None,
@@ -364,6 +414,7 @@ mod tests {
                         category: String::new(),
                         repo_name: String::new(),
                         replaces: Vec::new(),
+                        instructions: Vec::new(),
                     }],
                 }),
                 instructions: Some(Instructions {
@@ -455,5 +506,93 @@ mod tests {
         let content = std::fs::read_to_string(claude_md).unwrap();
         assert!(content.contains("<!-- kai:start:global-rules -->"));
         assert!(content.contains("## Global Rules"));
+    }
+    #[test]
+    fn deployment_reports_the_instructions_its_skills_need() {
+        use crate::kaicore::agents::Agent;
+        use crate::kaicore::instructions::MissingInstruction;
+
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let skill = |name: &str, instruction: &str| {
+            let skill_folder_path = temp.path().join("source/skills").join(name);
+            std::fs::create_dir_all(&skill_folder_path).unwrap();
+            std::fs::write(skill_folder_path.join("SKILL.md"), "skill").unwrap();
+            Skill {
+                name: name.to_string(),
+                sub_folder_name: name.to_string(),
+                skill_folder_path,
+                instructions: vec![instruction.to_string()],
+                ..Skill::new()
+            }
+        };
+        let missing = |skill: &str, instruction: &str| MissingInstruction {
+            skill: skill.to_string(),
+            instruction: instruction.to_string(),
+        };
+        let agent_path = temp.path().join("source/agents/reviewer.agent.md");
+        std::fs::create_dir_all(agent_path.parent().unwrap()).unwrap();
+        std::fs::write(&agent_path, "agent").unwrap();
+        let mut context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: Some(Agents {
+                    list_agents: vec![Agent {
+                        path: agent_path,
+                        skills: Some(Skills {
+                            list_skills: vec![skill("helper", "agent-rules")],
+                        }),
+                        ..Agent::new()
+                    }],
+                }),
+                skills: Some(Skills {
+                    list_skills: vec![skill("bummer", "learn-from-mistakes")],
+                }),
+                ..Items::new()
+            },
+            tool_type: ToolType::Claude,
+        };
+        let missing_after_deploying = |context: &Context| {
+            let destination = context.tool_type.tool_dir(&context.project_path, false);
+            let entries = context.copy_files(&destination, false).unwrap();
+            context.missing_instructions(&entries, false, None)
+        };
+
+        assert_eq!(
+            missing_after_deploying(&context),
+            vec![
+                missing("bummer", "learn-from-mistakes"),
+                missing("helper", "agent-rules")
+            ]
+        );
+
+        // Codex gets no agents, so not their skills either.
+        context.tool_type = ToolType::Codex;
+        assert_eq!(
+            missing_after_deploying(&context),
+            vec![missing("bummer", "learn-from-mistakes")]
+        );
+
+        // A skill that could not be copied is not deployed: a file is in its way.
+        context.tool_type = ToolType::Copilot;
+        std::fs::create_dir_all(project_path.join(".github/skills")).unwrap();
+        std::fs::write(project_path.join(".github/skills/bummer"), "in the way").unwrap();
+        assert_eq!(
+            missing_after_deploying(&context),
+            vec![missing("helper", "agent-rules")]
+        );
+
+        // An instruction installed in the same run is not missing.
+        context.tool_type = ToolType::Codex;
+        context.element_selected.agents = None;
+        context.element_selected.instructions = Some(Instructions {
+            list_instructions: vec![Instruction {
+                name: "learn-from-mistakes".to_string(),
+                content: "Rules".to_string(),
+                ..Default::default()
+            }],
+        });
+        assert!(missing_after_deploying(&context).is_empty());
+        assert!(project_path.join(".codex/skills/bummer/SKILL.md").exists());
     }
 }

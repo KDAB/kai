@@ -6,10 +6,11 @@ use crate::kaicore::deploytype::DeployType;
 use crate::kaicore::frontmatter;
 use crate::kaicore::manifest::ManifestEntry;
 use crate::kaicore::repo;
+use crate::kaicore::skills::Skill;
 use crate::kaicore::tooltype::ToolType;
 use crate::kaicore::traits::{Deployable, Displayable, Loadable, Selectable, SelectableItem};
 use crate::kaicore::utils;
-use nu_ansi_term::Color::{Green, Red};
+use nu_ansi_term::Color::{Green, Red, Yellow};
 use serde::Deserialize;
 use std::fs;
 use std::io;
@@ -24,6 +25,13 @@ pub(crate) struct InstructionFrontMatter {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Instructions {
     pub list_instructions: Vec<Instruction>,
+}
+
+/// A deployed skill and an instruction it needs that is not installed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingInstruction {
+    pub skill: String,
+    pub instruction: String,
 }
 
 impl Deployable for Instructions {
@@ -148,6 +156,114 @@ impl Instructions {
             );
         }
         Ok(())
+    }
+
+    /// Names of the instructions installed for `tool` in this deployment: the
+    /// complete kai blocks in the file kai deploys to and, for a project, in
+    /// the global one below `home` too. `None` when kai cannot deploy
+    /// instructions for the tool here.
+    fn installed_for(
+        tool: ToolType,
+        project_path: &Path,
+        global: bool,
+        home: Option<&Path>,
+    ) -> Option<Vec<String>> {
+        tool.instruction_file_path(project_path, global)?;
+        let blocks_in = |path: &Path, global: bool| {
+            utils::managed_instructions(path, tool, global)
+                .map(|(_, names)| names)
+                .unwrap_or_default()
+        };
+        let mut names = blocks_in(project_path, global);
+        if let Some(home) = home.filter(|_| !global) {
+            names.extend(blocks_in(home, true));
+        }
+        Some(names)
+    }
+
+    /// The instructions that `skills`, deployed for `tool`, need
+    /// (`instructions` in their front matter) and that are installed neither
+    /// where kai deploys instructions for this deployment nor, for a project,
+    /// globally below `home`.
+    pub fn missing_for<'a>(
+        skills: impl IntoIterator<Item = &'a Skill>,
+        tool: ToolType,
+        project_path: &Path,
+        global: bool,
+        home: Option<&Path>,
+    ) -> Vec<MissingInstruction> {
+        let Some(installed) = Self::installed_for(tool, project_path, global, home) else {
+            return Vec::new();
+        };
+        let mut missing = Vec::new();
+        for skill in skills {
+            for name in &skill.instructions {
+                let item = MissingInstruction {
+                    skill: skill.name.clone(),
+                    instruction: name.clone(),
+                };
+                if !installed.contains(name) && !missing.contains(&item) {
+                    missing.push(item);
+                }
+            }
+        }
+        missing
+    }
+
+    /// Tell the user which instructions the skills just deployed for `tool`
+    /// still need, and how to install them. Nothing is installed here: the
+    /// instruction file is the user's.
+    pub fn warn_about_missing(
+        missing: &[MissingInstruction],
+        tool: ToolType,
+        project_path: &Path,
+        global: bool,
+    ) {
+        if missing.is_empty() {
+            return;
+        }
+        for item in missing {
+            println!(
+                "{}",
+                Yellow.paint(format!(
+                    "Skill '{}' needs the instruction '{}', which is not installed for {}.",
+                    item.skill,
+                    item.instruction,
+                    tool.description()
+                ))
+            );
+        }
+        println!(
+            "Install with: {}",
+            Self::install_command(missing, tool, project_path, global)
+        );
+    }
+
+    fn install_command(
+        missing: &[MissingInstruction],
+        tool: ToolType,
+        project_path: &Path,
+        global: bool,
+    ) -> String {
+        let mut names: Vec<&str> = Vec::new();
+        for item in missing {
+            if !names.contains(&item.instruction.as_str()) {
+                names.push(&item.instruction);
+            }
+        }
+        let location = if global {
+            "--global".to_string()
+        } else {
+            utils::shell_argument(&project_path.display().to_string())
+        };
+        let instructions: String = names
+            .iter()
+            .map(|name| format!(" --instruction {}", utils::shell_argument(name)))
+            .collect();
+        format!(
+            "kai {location} install{instructions} --tool {}",
+            tool.as_str()
+        )
     }
 
     /// Remove the managed blocks named `names` from `target_file`. The file is
@@ -296,6 +412,146 @@ impl Loadable for Instruction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn skill_needing(name: &str, instructions: &[&str]) -> Skill {
+        Skill {
+            name: name.to_string(),
+            instructions: instructions.iter().map(|i| i.to_string()).collect(),
+            ..Skill::new()
+        }
+    }
+
+    fn missing(skill: &str, instruction: &str) -> MissingInstruction {
+        MissingInstruction {
+            skill: skill.to_string(),
+            instruction: instruction.to_string(),
+        }
+    }
+
+    /// Write an instruction file that holds the managed block of `name`.
+    fn write_file_with_block(file: &Path, name: &str) {
+        let instruction = Instruction {
+            name: name.to_string(),
+            content: "Rules".to_string(),
+            ..Default::default()
+        };
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, instruction.apply_to_content("# My notes\n")).unwrap();
+    }
+
+    #[test]
+    fn missing_for_reports_the_instructions_without_a_managed_block() {
+        let temp = tempfile::tempdir().unwrap();
+        write_file_with_block(&temp.path().join("CLAUDE.md"), "installed");
+        let skills = [
+            skill_needing("bummer", &["installed", "absent"]),
+            skill_needing("plain", &[]),
+            skill_needing("other", &["absent"]),
+            // The same skill can be selected and belong to an agent.
+            skill_needing("bummer", &["installed", "absent"]),
+        ];
+
+        assert_eq!(
+            Instructions::missing_for(&skills, ToolType::Claude, temp.path(), false, None),
+            vec![missing("bummer", "absent"), missing("other", "absent")]
+        );
+    }
+
+    #[test]
+    fn missing_for_ignores_a_block_without_its_end() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(
+            temp.path().join("CLAUDE.md"),
+            "<!-- kai:start:learn-from-mistakes -->\nleft over\n",
+        )
+        .unwrap();
+        let skills = [skill_needing("bummer", &["learn-from-mistakes"])];
+
+        assert_eq!(
+            Instructions::missing_for(&skills, ToolType::Claude, temp.path(), false, None),
+            vec![missing("bummer", "learn-from-mistakes")]
+        );
+    }
+
+    #[test]
+    fn missing_for_counts_the_global_file_for_a_project_only() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("project");
+        let home = temp.path().join("home");
+        // OpenCode has no environment variable that moves its global folder.
+        let tool = ToolType::OpenCode;
+        let skills = [skill_needing("bummer", &["learn-from-mistakes"])];
+        let missing_in = |path: &Path, global: bool, home: Option<&Path>| {
+            Instructions::missing_for(&skills, tool, path, global, home)
+        };
+
+        // No instruction file exists yet.
+        assert_eq!(missing_in(&project, false, Some(&home)).len(), 1);
+
+        write_file_with_block(&home.join(".claude/CLAUDE.md"), "learn-from-mistakes");
+        assert!(missing_in(&project, false, Some(&home)).is_empty());
+        assert!(missing_in(&home, true, Some(&home)).is_empty());
+        assert_eq!(missing_in(&project, false, None).len(), 1);
+
+        // A block in a project does not count for the global deployment.
+        std::fs::remove_file(home.join(".claude/CLAUDE.md")).unwrap();
+        write_file_with_block(&home.join("CLAUDE.md"), "learn-from-mistakes");
+        assert_eq!(missing_in(&home, true, Some(&home)).len(), 1);
+    }
+
+    #[test]
+    fn missing_for_reports_nothing_where_instructions_cannot_be_deployed() {
+        let temp = tempfile::tempdir().unwrap();
+        let skills = [skill_needing("bummer", &["learn-from-mistakes"])];
+
+        // Copilot has no global instruction file.
+        assert!(
+            Instructions::missing_for(&skills, ToolType::Copilot, temp.path(), true, None)
+                .is_empty()
+        );
+        assert_eq!(
+            Instructions::missing_for(&skills, ToolType::Copilot, temp.path(), false, None),
+            vec![missing("bummer", "learn-from-mistakes")]
+        );
+    }
+
+    #[test]
+    fn install_command_names_each_instruction_once() {
+        let items = [
+            missing("bummer", "learn-from-mistakes"),
+            missing("other", "learn-from-mistakes"),
+            missing("writing-qt", "qt-code"),
+        ];
+
+        assert_eq!(
+            Instructions::install_command(&items, ToolType::Claude, Path::new("home"), true),
+            "kai --global install --instruction learn-from-mistakes --instruction qt-code --tool claude"
+        );
+        assert_eq!(
+            Instructions::install_command(
+                &items[..1],
+                ToolType::Codex,
+                Path::new("project"),
+                false
+            ),
+            "kai project install --instruction learn-from-mistakes --tool codex"
+        );
+    }
+
+    #[test]
+    fn install_command_quotes_what_a_shell_would_split() {
+        let items = [missing("bummer", "my rules")];
+        let command =
+            Instructions::install_command(&items, ToolType::Claude, Path::new("My Project"), false);
+
+        let quote = if cfg!(windows) { '"' } else { '\'' };
+        assert_eq!(
+            command,
+            format!(
+                "kai {quote}My Project{quote} install --instruction {quote}my rules{quote} --tool claude"
+            )
+        );
+    }
 
     #[test]
     fn test_default_instruction_value() {
