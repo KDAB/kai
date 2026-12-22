@@ -109,7 +109,7 @@ impl Repo {
         // Find the default branch name if it is "main" or "master".
         let main_branch_name = branches
             .filter_map(|b| b.ok())
-            .find_map(|(branch, _)| match branch.name().ok().flatten() {
+            .find_map(|(branch, _)| match branch.name().ok() {
                 Some("main") => Some("main"),
                 Some("master") => Some("master"),
                 _ => None,
