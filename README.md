@@ -297,6 +297,37 @@ kai <project_path> update --agent <tool type>
 
 Use `kai --global update` to update the deployment in your global directory (`$HOME/`).
 
+### Renamed skills
+
+A repository that renames a skill can say so in the front matter of the new
+`SKILL.md`, with the folder name of the skill it replaces:
+
+```yaml
+---
+name: writing-qt
+description: Qt coding rules
+replaces: [review-qt]
+---
+```
+
+`replaces` takes one folder name or a list of them. When an update finds an
+installed skill that no enabled repository provides any more, and another skill
+names it in `replaces`, it installs that skill, removes the folder of the old
+one and lists the new one in the manifest for every tool that had the old one.
+The update shows this before it asks for confirmation:
+
+```
+Replaced skills, the old folder will be removed:
+  - review-qt -> writing-qt
+```
+
+A folder deployed by an older kai, without a manifest, is handled the same way:
+there, every folder in `skills/` that holds a `SKILL.md`, that no enabled
+repository provides and that another skill replaces is taken as installed by
+kai. A skill that still exists under its old name is never replaced, even when
+it cannot be loaded, and the old folder stays when its replacement could not be
+installed; the update then fails.
+
 ## Remove deployment
 
 ```bash

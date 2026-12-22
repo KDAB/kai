@@ -6,7 +6,7 @@ use log::debug;
 use nu_ansi_term::Color::{Blue, Green, Red, Yellow};
 use std::fs;
 use std::io;
-use std::path::{Component, Path};
+use std::path::Path;
 use std::process::ExitCode;
 
 use crate::kaicore::deploytype::DeployType;
@@ -66,10 +66,7 @@ fn uninstall_tool(project_path: &Path, tool: ToolType, global: bool) -> io::Resu
         }
         // The manifest may come from a checked-out project: never follow a name
         // out of the deploy folder.
-        if !matches!(
-            Path::new(&entry.name).components().collect::<Vec<_>>()[..],
-            [Component::Normal(_)]
-        ) {
+        if !utils::is_plain_name(&entry.name) {
             println!(
                 "{} {}",
                 Yellow.paint("Ignoring invalid manifest entry:"),
