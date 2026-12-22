@@ -6,7 +6,7 @@ use crate::kaicore::traits::Deployable;
 use crate::kaicore::{
     agents::Agent,
     deploytype::DeployType,
-    instructions::{Instruction, Instructions},
+    instructions::{Instruction, Instructions, MissingInstruction},
     manifest::{Manifest, ManifestEntry},
     repo,
     skills::{Skill, Skills},
@@ -275,6 +275,30 @@ impl Update {
         Ok(context)
     }
 
+    /// The instructions that the skills updated as `entries` need and that
+    /// are not installed, neither for this deployment nor, for a project,
+    /// globally below `home`.
+    fn missing_instructions(
+        &self,
+        tool: tooltype::ToolType,
+        files: &UpdateContext,
+        entries: &[ManifestEntry],
+        global: bool,
+        home: Option<&Path>,
+    ) -> Vec<MissingInstruction> {
+        Instructions::missing_for(
+            files
+                .update_skills
+                .iter()
+                .flat_map(|skills| &skills.list_skills)
+                .filter(|skill| skill.is_deployed_in(entries)),
+            tool,
+            &self.project_path,
+            global,
+            home,
+        )
+    }
+
     pub fn update_tools(
         &self,
         files_to_update: &HashMap<tooltype::ToolType, UpdateContext>,
@@ -392,6 +416,18 @@ impl Update {
                     }
                 }
             }
+            Instructions::warn_about_missing(
+                &self.missing_instructions(
+                    *tool,
+                    files,
+                    &entries,
+                    global,
+                    dirs::home_dir().as_deref(),
+                ),
+                *tool,
+                &self.project_path,
+                global,
+            );
             if let Err(err) = Manifest::record_update(&tool_path, entries, &renamed_skills) {
                 eprintln!("{} {err}", Red.paint("Error updating manifest:"));
                 success = false;
@@ -408,6 +444,7 @@ impl Update {
 mod tests {
     use super::{ReplacedSkill, Update, UpdateContext, UpdateFile};
     use crate::kaicore::deploytype::DeployType;
+    use crate::kaicore::instructions::MissingInstruction;
     use crate::kaicore::manifest::{Manifest, ManifestEntry};
     use crate::kaicore::repo::Repo;
     use crate::kaicore::skills::{Skill, Skills};
@@ -451,6 +488,7 @@ mod tests {
                         category: String::new(),
                         repo_name: String::new(),
                         replaces: Vec::new(),
+                        instructions: Vec::new(),
                     }],
                 }],
                 ..Default::default()
@@ -649,6 +687,41 @@ mod tests {
             .collect();
         skills.sort_by_key(|(name, tool)| (name.clone(), tool.as_str()));
         skills
+    }
+
+    #[test]
+    fn update_reports_the_instructions_an_updated_skill_needs() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        write(
+            &temp.path().join("source/skills/bummer/SKILL.md"),
+            "---\nname: bummer\ndescription: Lessons\ninstructions: [learn-from-mistakes]\n---\nv2\n",
+        );
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/bummer/SKILL.md"), "v1");
+        Manifest::record(&tool_path, vec![skill_entry("bummer", ToolType::Claude)]).unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        let updated = [skill_entry("bummer", ToolType::Claude)];
+        let missing = |entries: &[ManifestEntry]| {
+            update.missing_instructions(ToolType::Claude, context, entries, false, None)
+        };
+        assert_eq!(
+            missing(&updated),
+            vec![MissingInstruction {
+                skill: "bummer".to_string(),
+                instruction: "learn-from-mistakes".to_string(),
+            }]
+        );
+        // A skill whose copy failed has no entry and is not reported.
+        assert!(missing(&[]).is_empty());
+
+        write(
+            &update.project_path.join("CLAUDE.md"),
+            "<!-- kai:start:learn-from-mistakes -->\nRules\n<!-- kai:end:learn-from-mistakes -->\n",
+        );
+        assert!(missing(&updated).is_empty());
     }
 
     #[test]
