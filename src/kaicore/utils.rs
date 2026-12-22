@@ -724,6 +724,38 @@ pub(crate) struct SkillFrontMatter {
     pub name: String,
     pub description: String,
     pub category: Option<String>,
+    /// Folder names of the skills this one replaces: `replaces: old-name` or
+    /// `replaces: [old-name, older-name]`.
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
+    pub replaces: Vec<String>,
+}
+
+/// Accept a single string as well as a list of strings; a key without value
+/// gives an empty list.
+fn deserialize_one_or_many<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        One(String),
+        Many(Vec<String>),
+    }
+    Ok(match Option::<OneOrMany>::deserialize(deserializer)? {
+        Some(OneOrMany::One(name)) => vec![name],
+        Some(OneOrMany::Many(names)) => names,
+        None => Vec::new(),
+    })
+}
+
+/// Whether `name` is a single plain path component, so that joining it to a
+/// deploy folder cannot lead out of that folder.
+pub(crate) fn is_plain_name(name: &str) -> bool {
+    matches!(
+        Path::new(name).components().collect::<Vec<_>>()[..],
+        [std::path::Component::Normal(_)]
+    )
 }
 
 /// Parsed agent/skill frontmatter metadata.
