@@ -218,26 +218,23 @@ treats deployment types accordingly for the Codex target:
   markers for idempotent merging and updates.
 - **Commands** are **not** deployed. Codex has no equivalent of Claude's custom
   slash commands, so command deployment is skipped for the Codex target.
-- **Agents** are **not** deployed to `.codex/`. Codex does not load agent
-  definition files from any directory — there is no `.codex/agents/*.toml`
-  loader. Writing such files has no effect (they never appear in the TUI), so
-  kai does not create them.
+- **Agents** are installed in `.codex/agents/` for a project or
+  `~/.codex/agents/` globally. For example, `reviewer.agent.md` becomes
+  `reviewer.agent.toml`. kai turns the name into a lowercase slug, copies
+  the description and uses the Markdown body as `developer_instructions`.
+  It deploys the agent's skills alongside it. `kai update` refreshes the
+  TOML file from the original Markdown.
+  Without a manifest, kai matches existing TOML files by filename. For
+  example, an update can replace a hand-written `reviewer.toml` when an
+  enabled repository provides `agents/reviewer.md`. Check the proposed
+  paths before confirming the update.
 
-### Getting your agents into Codex
-
-Because Codex cannot read standalone agent files, bring agents in through
-Codex's built-in **`/import`** command instead:
-
-1. Deploy your agents to the **Claude** target with kai (this writes
-   `~/.claude/agents/` or `<project>/.claude/agents/`).
-2. Start Codex and run `/import`.
-3. In the "Import from Claude Code" menu, select **Agents** (you can also import
-   Instructions `CLAUDE.md → AGENTS.md`, Settings, MCP servers, and Slash
-   commands at the same time).
-
-Codex converts the imported agents into its own internal format. Your existing
-Claude Code setup is not modified by the import. Re-run `/import` after updating
-the Claude deployment to pick up changes.
+To install the strict reviewer for your user account, run
+`kai --global install --agent code-review-strict --tool codex`.
+Start a new Codex session and ask it to delegate a review to
+`code-review-strict`. The agent picker shows active threads. See the
+[Codex subagent documentation](https://developers.openai.com/codex/subagents/)
+for details on custom roles.
 
 ## How to show debug information
 
