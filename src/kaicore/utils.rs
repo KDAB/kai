@@ -477,7 +477,21 @@ pub fn copy_item_files(
         .filter_map(|(path, repo_name)| {
             debug!("Copying {}: {}", kind.as_str(), path.display());
             let file_name = path.file_name()?;
-            copy_file(path, &dest_folder.join(file_name), kind.as_str()).ok()?;
+            let mut dest = dest_folder.join(file_name);
+            if tool_type == tooltype::ToolType::Codex && kind == DeployType::Agent {
+                dest.set_extension("toml");
+                if let Err(err) = copy_codex_agent(path, &dest) {
+                    eprintln!(
+                        "{} {}: {err}",
+                        Red.paint("Error deploying Codex agent"),
+                        path.display()
+                    );
+                    return None;
+                }
+            } else {
+                copy_file(path, &dest, kind.as_str()).ok()?;
+            }
+            let file_name = dest.file_name()?;
             Some(ManifestEntry::new(
                 file_name.to_string_lossy().into_owned(),
                 repo_name.to_string(),
@@ -524,9 +538,7 @@ pub fn select_tool(
             tooltype::ToolType::OpenCode => {
                 "deploys to .claude/ — works with both OpenCode & Claude CLI"
             }
-            tooltype::ToolType::Codex => {
-                "skills only — import agents/commands into Codex with /import"
-            }
+            tooltype::ToolType::Codex => "agents, skills and instructions only",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -567,9 +579,7 @@ pub fn select_multi_tool(
             tooltype::ToolType::OpenCode => {
                 "deploys to .claude/ — works with both OpenCode & Claude CLI"
             }
-            tooltype::ToolType::Codex => {
-                "skills only — import agents/commands into Codex with /import"
-            }
+            tooltype::ToolType::Codex => "agents, skills and instructions only",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -783,6 +793,33 @@ pub(crate) struct AgentFrontMatter {
     pub description: String,
     #[serde(default)]
     pub skills: Option<Vec<String>>,
+}
+
+pub(crate) fn copy_codex_agent(source: &Path, destination: &Path) -> io::Result<()> {
+    #[derive(Serialize)]
+    struct CodexAgent<'a> {
+        name: String,
+        description: &'a str,
+        developer_instructions: &'a str,
+    }
+
+    let document = frontmatter::parse::<AgentFrontMatter>(&fs::read_to_string(source)?)
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
+    let role = CodexAgent {
+        name: slugify(&document.metadata.name),
+        description: document.metadata.description.trim(),
+        developer_instructions: document.content.trim(),
+    };
+    if role.name.is_empty() || role.description.is_empty() || role.developer_instructions.is_empty()
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Codex agents require a name, description and instructions",
+        ));
+    }
+    let toml = toml::to_string(&role).map_err(io::Error::other)?;
+    remove_destination_symlink(destination)?;
+    fs::write(destination, toml)
 }
 
 /// Frontmatter written back for Gemini: field order matches the declaration order.

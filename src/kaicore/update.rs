@@ -17,7 +17,19 @@ use nu_ansi_term::Color::{Green, Red};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// A file rewritten from `repo`, at the same relative path in the tool folder.
+/// Codex installs Markdown agents as TOML, but the manifest tracks the deployed name.
+fn codex_agent_source(tool: tooltype::ToolType, deployed: &Path) -> Option<PathBuf> {
+    if tool == tooltype::ToolType::Codex
+        && deployed.parent() == Some(Path::new(DeployType::Agent.path_str()))
+        && deployed.extension().is_some_and(|ext| ext == "toml")
+    {
+        Some(deployed.with_extension("md"))
+    } else {
+        None
+    }
+}
+
+/// A file to update, named by its path relative to the tool folder.
 #[derive(Debug, Clone)]
 pub struct UpdateFile {
     pub path: PathBuf,
@@ -106,7 +118,7 @@ impl Update {
             // kai has none and is scanned instead.
             let context = match Manifest::load(&tool_path) {
                 Ok(Some(manifest)) => Ok(self.context_from_manifest(&manifest)),
-                Ok(None) => self.context_from_folder(&tool_path),
+                Ok(None) => self.context_from_folder(&tool_path, *tool),
                 Err(err) => Err(err),
             };
             match context {
@@ -152,11 +164,13 @@ impl Update {
             let found = match entry.kind {
                 DeployType::Agent | DeployType::Command => {
                     let path = Path::new(entry.kind.path_str()).join(&entry.name);
+                    let source =
+                        codex_agent_source(entry.tool_type, &path).unwrap_or_else(|| path.clone());
                     self.repositories_for(entry)
-                        .find(|repo| repo.path.join(&path).is_file())
+                        .find(|repo| repo.path.join(&source).is_file())
                         .map(|repo| {
                             if entry.kind == DeployType::Agent
-                                && let Ok(agent) = Agent::load_agent(&repo.path.join(&path), repo)
+                                && let Ok(agent) = Agent::load_agent(&repo.path.join(source), repo)
                                 && let Some(skills) = agent.skills
                             {
                                 context.update_skills.push(skills);
@@ -218,7 +232,11 @@ impl Update {
     /// Update context of a folder without manifest: every deployed file found in
     /// an enabled repository, and the replacement of every deployed skill folder
     /// that no enabled repository provides any more.
-    fn context_from_folder(&self, tool_path: &Path) -> std::io::Result<UpdateContext> {
+    fn context_from_folder(
+        &self,
+        tool_path: &Path,
+        tool: tooltype::ToolType,
+    ) -> std::io::Result<UpdateContext> {
         let mut context = UpdateContext::default();
         let files = utils::get_deploy_files_in_directory(tool_path)?;
         let enabled = || self.repositories.iter().filter(|r| r.enabled);
@@ -249,8 +267,10 @@ impl Update {
         }
 
         for file in files {
+            let source = codex_agent_source(tool, &file);
+            let source = source.as_deref().unwrap_or(&file);
             for repo in enabled() {
-                let original_path = repo.path.join(&file);
+                let original_path = repo.path.join(source);
                 // Check if the file is an agent and collect associated skills.
                 if file.starts_with(DeployType::Agent.path_str())
                     && let Ok(agent) = Agent::load_agent(&original_path, repo)
@@ -377,15 +397,20 @@ impl Update {
                     file.path.display(),
                     file.repo.path.display()
                 );
-                let original_path = file.repo.path.join(&file.path);
                 let dest = tool_path.join(&file.path);
-                let transform: Option<&dyn Fn(&str) -> String> =
-                    if utils::is_gemini_agent(tool, &file.path) {
-                        Some(&utils::transform_frontmatter_for_gemini)
-                    } else {
-                        None
-                    };
-                match utils::copy_file_with_transform(&original_path, &dest, "file", transform) {
+                let result = if let Some(source) = codex_agent_source(*tool, &file.path) {
+                    utils::copy_codex_agent(&file.repo.path.join(source), &dest)
+                } else {
+                    let original_path = file.repo.path.join(&file.path);
+                    let transform: Option<&dyn Fn(&str) -> String> =
+                        if utils::is_gemini_agent(tool, &file.path) {
+                            Some(&utils::transform_frontmatter_for_gemini)
+                        } else {
+                            None
+                        };
+                    utils::copy_file_with_transform(&original_path, &dest, "file", transform)
+                };
+                match result {
                     Ok(_) => {
                         debug!("File {} updated successfully", file.path.display());
                         entries.extend(ManifestEntry::from_deployed_file(
@@ -576,6 +601,77 @@ mod tests {
     fn write(path: &Path, content: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, content).unwrap();
+    }
+
+    fn codex_update(root: &Path) -> Update {
+        let repo = root.join("source");
+        write(
+            &repo.join("agents/check.md"),
+            "---\nname: check\ndescription: Check\nskills: [helper]\n---\nUpdated",
+        );
+        write(
+            &repo.join("skills/helper/SKILL.md"),
+            "---\nname: helper\ndescription: Helper\n---\nHelp",
+        );
+        write(&root.join(".codex/agents/check.toml"), "old");
+        Update {
+            project_path: root.into(),
+            tool_type: vec![ToolType::Codex],
+            repositories: vec![Repo::local_link(&repo)],
+        }
+    }
+
+    #[test]
+    fn codex_manifest_update_refreshes_agent_and_dependencies() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = codex_update(temp.path());
+        let tool = temp.path().join(".codex");
+        Manifest::record(
+            &tool,
+            vec![ManifestEntry::new(
+                "check.toml".into(),
+                "local".into(),
+                ToolType::Codex,
+                DeployType::Agent,
+            )],
+        )
+        .unwrap();
+        assert!(update.update_tools(&update.list_files_in_tool(false).files, false));
+        let text = std::fs::read_to_string(tool.join("agents/check.toml")).unwrap();
+        let role: toml::Table = toml::from_str(&text).unwrap();
+        assert_eq!(role["developer_instructions"].as_str(), Some("Updated"));
+        assert!(tool.join("skills/helper/SKILL.md").is_file());
+    }
+
+    #[test]
+    fn codex_legacy_update_adopts_the_toml_filename() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = codex_update(temp.path());
+        assert!(update.update_tools(&update.list_files_in_tool(false).files, false));
+        let manifest = Manifest::load(&temp.path().join(".codex"))
+            .unwrap()
+            .unwrap();
+        assert!(
+            manifest
+                .files
+                .iter()
+                .any(|entry| entry.display_path() == "agents/check.toml")
+        );
+    }
+
+    #[test]
+    fn codex_rejects_empty_instructions_before_overwriting_agent() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = codex_update(temp.path());
+        write(
+            &temp.path().join("source/agents/check.md"),
+            "---\nname: check\ndescription: Check\n---\n",
+        );
+        assert!(!update.update_tools(&update.list_files_in_tool(false).files, false));
+        assert_eq!(
+            std::fs::read_to_string(temp.path().join(".codex/agents/check.toml")).unwrap(),
+            "old"
+        );
     }
 
     #[test]
