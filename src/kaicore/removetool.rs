@@ -505,4 +505,35 @@ mod tests {
         assert!(!content.contains("kai:start"));
         assert!(removable_tools(temp.path(), false).is_empty());
     }
+
+    #[test]
+    fn vibe_uninstall_removes_only_its_own_blocks_from_shared_agents_md() {
+        // Codex and Vibe share the project-root AGENTS.md: removing the Vibe
+        // deployment must leave the Codex blocks untouched.
+        let temp = tempfile::tempdir().unwrap();
+        let vibe_path = temp.path().join(".vibe");
+        let agents_md = temp.path().join("AGENTS.md");
+        write(&vibe_path.join("skills/example/SKILL.md"), "skill");
+        write(
+            &agents_md,
+            "<!-- kai:start:codex-rules -->\nCodex rules\n<!-- kai:end:codex-rules -->\n<!-- kai:start:vibe-rules -->\nVibe rules\n<!-- kai:end:vibe-rules -->\n",
+        );
+        Manifest::record(
+            &vibe_path,
+            vec![
+                entry("example", DeployType::Skill, ToolType::Vibe),
+                entry("vibe-rules", DeployType::Instruction, ToolType::Vibe),
+            ],
+        )
+        .unwrap();
+
+        assert!(uninstall_tool(temp.path(), ToolType::Vibe, false).unwrap());
+
+        assert!(!vibe_path.join("skills").exists());
+        let content = fs::read_to_string(&agents_md).unwrap();
+        assert!(content.contains("<!-- kai:start:codex-rules -->"));
+        assert!(content.contains("Codex rules"));
+        assert!(!content.contains("vibe-rules"));
+        assert!(!Manifest::path(&vibe_path).exists());
+    }
 }

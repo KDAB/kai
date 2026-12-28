@@ -119,7 +119,7 @@ pub enum Commands {
         instructions: Vec<String>,
         #[arg(
             long = "tool",
-            help = "Specify target tool(s) to deploy to (claude, codex, gemini, copilot, opencode). Can be specified multiple times.",
+            help = "Specify target tool(s) to deploy to (claude, codex, gemini, copilot, opencode, vibe). Can be specified multiple times.",
             value_enum,
             ignore_case = true
         )]

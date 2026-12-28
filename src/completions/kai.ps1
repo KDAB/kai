@@ -35,6 +35,7 @@ Register-ArgumentCompleter -Native -CommandName kai, kai.exe -ScriptBlock {
         'copilot'  = 'GitHub Copilot'
         'opencode' = 'OpenCode (Claude Code-compatible)'
         'codex'    = 'OpenAI Codex'
+        'vibe'     = 'Mistral Vibe CLI'
     }
     $helpOptions = [ordered]@{ '-h' = 'Print help'; '--help' = 'Print help' }
 

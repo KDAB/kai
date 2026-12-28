@@ -13,6 +13,7 @@ _kai_tools() {
         'copilot:GitHub Copilot'
         'opencode:OpenCode (Claude Code-compatible)'
         'codex:OpenAI Codex'
+        'vibe:Mistral Vibe CLI'
     )
     _describe -t tools 'tool' tools
 }
