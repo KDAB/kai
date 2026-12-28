@@ -16,6 +16,7 @@ pub enum ToolType {
     Copilot,
     OpenCode,
     Codex,
+    Vibe,
 }
 
 impl FromStr for ToolType {
@@ -57,6 +58,7 @@ impl ToolType {
         match self {
             ToolType::Claude => path("CLAUDE_CONFIG_DIR"),
             ToolType::Codex => path("CODEX_HOME"),
+            ToolType::Vibe => path("VIBE_HOME"),
             ToolType::Copilot => path("COPILOT_HOME"),
             // GEMINI_CLI_HOME replaces the home folder, not the `.gemini` folder itself.
             ToolType::Gemini => path("GEMINI_CLI_HOME").map(|home| home.join(".gemini")),
@@ -78,13 +80,14 @@ impl ToolType {
             }
             ToolType::OpenCode => ".claude",
             ToolType::Codex => ".codex",
+            ToolType::Vibe => ".vibe",
         }
     }
 
     pub fn instruction_file_path(&self, project_path: &Path, global: bool) -> Option<PathBuf> {
         let file_name = match self {
             ToolType::Claude | ToolType::OpenCode => "CLAUDE.md",
-            ToolType::Codex => "AGENTS.md",
+            ToolType::Codex | ToolType::Vibe => "AGENTS.md",
             ToolType::Gemini => "GEMINI.md",
             ToolType::Copilot if global => return None,
             ToolType::Copilot => {
@@ -105,6 +108,7 @@ impl ToolType {
             ToolType::Copilot => "copilot",
             ToolType::OpenCode => "opencode",
             ToolType::Codex => "codex",
+            ToolType::Vibe => "vibe",
         }
     }
 
@@ -115,6 +119,7 @@ impl ToolType {
             ToolType::Copilot => "GitHub Copilot",
             ToolType::OpenCode => "OpenCode (Claude Code-compatible)",
             ToolType::Codex => "OpenAI Codex CLI",
+            ToolType::Vibe => "Mistral Vibe CLI",
         }
     }
 
@@ -125,7 +130,49 @@ impl ToolType {
             ToolType::Copilot,
             ToolType::OpenCode,
             ToolType::Codex,
+            ToolType::Vibe,
         ]
+    }
+
+    /// Why kai skips agent deployment for this tool, or `None` when agents are
+    /// deployed as-is into `agents/`.
+    pub fn agents_skip_reason(&self) -> Option<&'static str> {
+        match self {
+            ToolType::Codex => Some(
+                "Codex does not load deployed agent files; deploy agents to Claude and import them in Codex with /import.",
+            ),
+            // Vibe reads TOML subagent definitions from .vibe/agents/; kai agents
+            // are Markdown with frontmatter and are not converted (yet).
+            ToolType::Vibe => Some(
+                "Mistral Vibe reads TOML subagent definitions from .vibe/agents/, which kai does not generate; skipping agents.",
+            ),
+            _ => None,
+        }
+    }
+
+    /// Why kai skips command deployment for this tool, or `None` when commands
+    /// are deployed as-is into `commands/`.
+    pub fn commands_skip_reason(&self) -> Option<&'static str> {
+        match self {
+            ToolType::Codex => {
+                Some("Codex does not support deployed slash commands; skipping commands.")
+            }
+            // Vibe has no slash-command files: its skills double as slash commands.
+            ToolType::Vibe => Some(
+                "Mistral Vibe has no slash-command files — its skills double as slash commands; skipping commands.",
+            ),
+            _ => None,
+        }
+    }
+
+    /// Whether this tool loads standalone agent files deployed into `agents/`.
+    pub fn supports_agents(&self) -> bool {
+        self.agents_skip_reason().is_none()
+    }
+
+    /// Whether this tool loads custom slash-command files deployed into `commands/`.
+    pub fn supports_commands(&self) -> bool {
+        self.commands_skip_reason().is_none()
     }
 }
 
@@ -168,6 +215,17 @@ mod tests {
             Some(project.join("AGENTS.md"))
         );
 
+        // Vibe follows the Codex pattern: the user doc lives in the tool dir,
+        // project instructions in the repo-root AGENTS.md.
+        assert_eq!(
+            ToolType::Vibe.instruction_file_path(home, true),
+            Some(home.join(".vibe/AGENTS.md"))
+        );
+        assert_eq!(
+            ToolType::Vibe.instruction_file_path(project, false),
+            Some(project.join("AGENTS.md"))
+        );
+
         assert_eq!(
             ToolType::OpenCode.instruction_file_path(home, true),
             Some(home.join(".claude/CLAUDE.md"))
@@ -199,6 +257,7 @@ mod tests {
         let var = |name: &str| match name {
             "CLAUDE_CONFIG_DIR" => Some(OsString::from("/cfg/claude")),
             "CODEX_HOME" => Some(OsString::from("/cfg/codex")),
+            "VIBE_HOME" => Some(OsString::from("/cfg/vibe")),
             "COPILOT_HOME" => Some(OsString::from("")),
             "GEMINI_CLI_HOME" => Some(OsString::from("/cfg/gemini")),
             _ => None,
@@ -206,6 +265,7 @@ mod tests {
         let dir = |tool: ToolType| tool.env_tool_dir(var);
         assert_eq!(dir(ToolType::Claude), Some("/cfg/claude".into()));
         assert_eq!(dir(ToolType::Codex), Some("/cfg/codex".into()));
+        assert_eq!(dir(ToolType::Vibe), Some("/cfg/vibe".into()));
         assert_eq!(dir(ToolType::Copilot), None);
         assert_eq!(dir(ToolType::Gemini), Some("/cfg/gemini/.gemini".into()));
         assert_eq!(dir(ToolType::OpenCode), None);
@@ -221,6 +281,8 @@ mod tests {
         assert_eq!(ToolType::OpenCode.tool_path(true), ".claude");
         assert_eq!(ToolType::Codex.tool_path(false), ".codex");
         assert_eq!(ToolType::Codex.tool_path(true), ".codex");
+        assert_eq!(ToolType::Vibe.tool_path(false), ".vibe");
+        assert_eq!(ToolType::Vibe.tool_path(true), ".vibe");
     }
 
     #[test]
@@ -230,6 +292,7 @@ mod tests {
         assert_eq!(ToolType::Copilot.as_str(), "copilot");
         assert_eq!(ToolType::OpenCode.as_str(), "opencode");
         assert_eq!(ToolType::Codex.as_str(), "codex");
+        assert_eq!(ToolType::Vibe.as_str(), "vibe");
     }
 
     #[test]
@@ -260,7 +323,29 @@ mod tests {
         assert_eq!("copilot".parse::<ToolType>().unwrap(), ToolType::Copilot);
         assert_eq!("opencode".parse::<ToolType>().unwrap(), ToolType::OpenCode);
         assert_eq!("codex".parse::<ToolType>().unwrap(), ToolType::Codex);
+        assert_eq!("vibe".parse::<ToolType>().unwrap(), ToolType::Vibe);
         assert_eq!("CoPiLoT".parse::<ToolType>().unwrap(), ToolType::Copilot);
         assert!("unknown".parse::<ToolType>().is_err());
+    }
+
+    #[test]
+    fn test_tool_type_capabilities() {
+        for tool in [
+            ToolType::Claude,
+            ToolType::Gemini,
+            ToolType::Copilot,
+            ToolType::OpenCode,
+        ] {
+            assert!(tool.supports_agents(), "{tool:?} must deploy agents");
+            assert!(tool.supports_commands(), "{tool:?} must deploy commands");
+            assert_eq!(tool.agents_skip_reason(), None);
+            assert_eq!(tool.commands_skip_reason(), None);
+        }
+        for tool in [ToolType::Codex, ToolType::Vibe] {
+            assert!(!tool.supports_agents(), "{tool:?} must skip agents");
+            assert!(!tool.supports_commands(), "{tool:?} must skip commands");
+            assert!(tool.agents_skip_reason().is_some());
+            assert!(tool.commands_skip_reason().is_some());
+        }
     }
 }

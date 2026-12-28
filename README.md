@@ -6,6 +6,7 @@ This application enables the deployment of agents, skills, commands, and instruc
 - Copilot
 - OpenCode (deploys to `.claude/`, compatible with the Claude CLI layout)
 - OpenAI Codex (see [Codex support](#codex-support) for what is and isn't deployed)
+- Mistral Vibe (see [Mistral Vibe support](#mistral-vibe-support) for what is and isn't deployed)
 
 To list the supported tools, run:
 
@@ -60,7 +61,7 @@ If kai is built manually in source, replace in each command `kai` with `cargo r 
 
 kai provides shell completions for bash, zsh and PowerShell: pressing <kbd>Tab</kbd> completes
 the subcommands (`convert`, `source`, `install`, …), their options, and the tool names
-(`claude`, `gemini`, `copilot`, `opencode`, `codex`) expected by `--from`, `--to` and `--agent`.
+(`claude`, `gemini`, `copilot`, `opencode`, `codex`, `vibe`) expected by `--from`, `--to` and `--agent`.
 
 `kai completions <shell>` prints the completion script on the standard output. The script is not
 installed anywhere: your shell evaluates it at startup, so it is always in sync with the installed
@@ -195,7 +196,7 @@ Supported options for `install`:
 - `--skill <NAME>`: Skill to install (can be specified multiple times).
 - `--command <NAME>`: Command to install (can be specified multiple times).
 - `--instruction <NAME>`: Instruction to install (can be specified multiple times).
-- `--tool <TOOL>`: Target tool(s): `claude`, `codex`, `gemini`, `copilot`, `opencode`.
+- `--tool <TOOL>`: Target tool(s): `claude`, `codex`, `gemini`, `copilot`, `opencode`, `vibe`.
 - `--all`: Install all available elements.
 
 Without a terminal (in CI, for instance), kai cannot ask anything: give a project path or
@@ -238,6 +239,31 @@ Codex's built-in **`/import`** command instead:
 Codex converts the imported agents into its own internal format. Your existing
 Claude Code setup is not modified by the import. Re-run `/import` after updating
 the Claude deployment to pick up changes.
+
+## Mistral Vibe support
+
+[Mistral Vibe](https://github.com/mistralai/mistral-vibe) uses its own on-disk
+layout (`.vibe/`, overridable with the `VIBE_HOME` environment variable), so kai
+treats deployment types accordingly for the Vibe target:
+
+- **Skills** are deployed natively to `.vibe/skills/<name>/` (globally
+  `~/.vibe/skills/`, or `$VIBE_HOME/skills/`). Vibe discovers them automatically
+  and exposes them through its `skill` tool; skills with `user-invocable: true`
+  (the default) also appear as slash commands. Bundled skill files (for example
+  a skill's `scripts/` folder) are copied alongside `SKILL.md`, as for the other
+  targets.
+- **Instructions** are deployed into `AGENTS.md`, enclosed in
+  `<!-- kai:start:<name> -->` markers for idempotent merging and updates:
+  `<project>/AGENTS.md` for a project deployment (Vibe loads every `AGENTS.md`
+  from the project root up the trust chain) and `~/.vibe/AGENTS.md` (or
+  `$VIBE_HOME/AGENTS.md`) globally. The project-level file is shared with the
+  Codex target; each tool's blocks are merged, updated and removed independently.
+- **Commands** are **not** deployed. Vibe has no slash-command files — its skills
+  double as slash commands — so command deployment is skipped for the Vibe target.
+- **Agents** are **not** deployed to `.vibe/`. Vibe reads TOML subagent
+  definitions from `.vibe/agents/*.toml`, while kai agents are Markdown with
+  frontmatter; kai does not convert between the two (yet), so agent deployment
+  is skipped for the Vibe target.
 
 ## How to show debug information
 

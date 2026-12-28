@@ -106,36 +106,30 @@ impl Context {
     }
 
     fn has_deployable_items_for_tool(&self, global: bool) -> bool {
-        if self.tool_type == ToolType::Codex {
-            return self.element_selected.skills.is_some()
-                || self.element_selected.instructions.is_some();
-        }
-        if self.tool_type == ToolType::Copilot && global {
-            return self.element_selected.agents.is_some()
-                || self.element_selected.commands.is_some()
-                || self.element_selected.skills.is_some();
-        }
-        true
+        let items = &self.element_selected;
+        // Instructions are deployable only where the tool has an instruction
+        // file (Copilot has none in global mode).
+        let instructions_deployable = items.instructions.is_some()
+            && self
+                .tool_type
+                .instruction_file_path(&self.project_path, global)
+                .is_some();
+        (items.agents.is_some() && self.tool_type.supports_agents())
+            || (items.commands.is_some() && self.tool_type.supports_commands())
+            || items.skills.is_some()
+            || instructions_deployable
     }
 
-    fn warn_about_unsupported_codex_items(&self) {
-        if self.tool_type != ToolType::Codex {
-            return;
+    fn warn_about_unsupported_items(&self) {
+        if self.element_selected.agents.is_some()
+            && let Some(reason) = self.tool_type.agents_skip_reason()
+        {
+            println!("{}", Yellow.paint(reason));
         }
-
-        if self.element_selected.agents.is_some() {
-            println!(
-                "{}",
-                Yellow.paint(
-                    "Codex does not load deployed agent files; deploy agents to Claude and import them in Codex with /import."
-                )
-            );
-        }
-        if self.element_selected.commands.is_some() {
-            println!(
-                "{}",
-                Yellow.paint("Codex does not support deployed slash commands; skipping commands.")
-            );
+        if self.element_selected.commands.is_some()
+            && let Some(reason) = self.tool_type.commands_skip_reason()
+        {
+            println!("{}", Yellow.paint(reason));
         }
     }
 
@@ -154,11 +148,10 @@ impl Context {
         }
         let mut entries = Vec::new();
 
-        // Codex CLI does not load agent definition files; custom agents are brought
-        // in via its `/import` command from a Claude Code setup. Skip agent
-        // deployment for Codex and deploy agents to the Claude target instead.
+        // Tools without agent support (Codex, Vibe) skip agent deployment; the
+        // user-facing explanation lives in ToolType::agents_skip_reason.
         if let Some(agents) = self.element_selected.agents.as_ref()
-            && self.tool_type != ToolType::Codex
+            && self.tool_type.supports_agents()
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Agent)
         {
@@ -167,9 +160,9 @@ impl Context {
                 utils::adapt_agents_for_gemini(&dest_file);
             }
         }
-        // Codex CLI does not support custom slash commands — skip command deployment.
+        // Tools without command support (Codex, Vibe) skip command deployment.
         if let Some(commands) = self.element_selected.commands.as_ref()
-            && self.tool_type != ToolType::Codex
+            && self.tool_type.supports_commands()
             && let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Command)
         {
@@ -223,7 +216,7 @@ impl Context {
 
     pub fn try_deploy_elements_from_tool(&self, global: bool) -> std::io::Result<bool> {
         if self.is_valid() {
-            self.warn_about_unsupported_codex_items();
+            self.warn_about_unsupported_items();
             if !self.has_deployable_items_for_tool(global) {
                 println!(
                     "{}",
@@ -248,6 +241,7 @@ mod tests {
     use super::{Context, Items};
     use crate::kaicore::{
         agents::Agents,
+        commands::Commands,
         instructions::{Instruction, Instructions},
         skills::{Skill, Skills},
         tooltype::ToolType,
@@ -453,5 +447,142 @@ mod tests {
         let content = std::fs::read_to_string(claude_md).unwrap();
         assert!(content.contains("<!-- kai:start:global-rules -->"));
         assert!(content.contains("## Global Rules"));
+    }
+
+    #[test]
+    fn vibe_agents_and_commands_only_do_not_create_empty_deployment_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        std::fs::create_dir_all(&project_path).unwrap();
+        let context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: Some(Agents::new()),
+                commands: Some(Commands::new()),
+                skills: None,
+                instructions: None,
+            },
+            tool_type: ToolType::Vibe,
+        };
+
+        assert!(!context.deploy_elements_from_tool(false));
+        assert!(!project_path.join(".vibe").exists());
+    }
+
+    #[test]
+    fn vibe_mixed_selection_still_deploys_skills() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let skill_path = temp.path().join("source/skills/example");
+        std::fs::create_dir_all(&skill_path).unwrap();
+        std::fs::write(skill_path.join("SKILL.md"), "---\nname: example\n---\n").unwrap();
+
+        let context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: Some(Agents::new()),
+                commands: Some(Commands::new()),
+                skills: Some(Skills {
+                    list_skills: vec![Skill {
+                        name: "example".to_string(),
+                        sub_folder_name: "example".to_string(),
+                        description: "Example".to_string(),
+                        skill_folder_path: skill_path,
+                        category: String::new(),
+                        repo_name: String::new(),
+                    }],
+                }),
+                instructions: None,
+            },
+            tool_type: ToolType::Vibe,
+        };
+
+        assert!(context.deploy_elements_from_tool(false));
+        assert!(project_path.join(".vibe/skills/example/SKILL.md").exists());
+        assert!(!project_path.join(".vibe/agents").exists());
+        assert!(!project_path.join(".vibe/commands").exists());
+
+        let manifest = crate::kaicore::manifest::Manifest::load(&project_path.join(".vibe"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(manifest.files.len(), 1);
+        assert_eq!(
+            manifest.files[0].kind,
+            crate::kaicore::deploytype::DeployType::Skill
+        );
+        assert_eq!(manifest.files[0].tool_type, ToolType::Vibe);
+    }
+
+    #[test]
+    fn vibe_instructions_deploy_to_agents_md() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        std::fs::create_dir_all(&project_path).unwrap();
+
+        let context = Context {
+            project_path: project_path.clone(),
+            element_selected: Items {
+                agents: None,
+                commands: None,
+                skills: None,
+                instructions: Some(Instructions {
+                    list_instructions: vec![Instruction {
+                        name: "test-rules".to_string(),
+                        description: "Test rules".to_string(),
+                        content: "## Test Rules\nFollow them.".to_string(),
+                        path: PathBuf::new(),
+                        repo_name: String::new(),
+                    }],
+                }),
+            },
+            tool_type: ToolType::Vibe,
+        };
+
+        assert!(context.deploy_elements_from_tool(false));
+        let agents_md = project_path.join("AGENTS.md");
+        assert!(agents_md.exists());
+        let content = std::fs::read_to_string(&agents_md).unwrap();
+        assert!(content.contains("<!-- kai:start:test-rules -->"));
+        assert!(content.contains("## Test Rules"));
+
+        // The manifest recording the instruction lives in the Vibe tool dir.
+        let manifest = crate::kaicore::manifest::Manifest::load(&project_path.join(".vibe"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(manifest.files.len(), 1);
+        assert_eq!(
+            manifest.files[0].kind,
+            crate::kaicore::deploytype::DeployType::Instruction
+        );
+        assert_eq!(manifest.files[0].tool_type, ToolType::Vibe);
+    }
+
+    #[test]
+    fn copilot_global_instructions_only_is_not_deployable() {
+        let temp = tempfile::tempdir().unwrap();
+        let home_path = temp.path().join("home");
+        std::fs::create_dir_all(&home_path).unwrap();
+
+        let context = Context {
+            project_path: home_path.clone(),
+            element_selected: Items {
+                agents: None,
+                commands: None,
+                skills: None,
+                instructions: Some(Instructions {
+                    list_instructions: vec![Instruction {
+                        name: "rules".to_string(),
+                        content: "Rules".to_string(),
+                        ..Default::default()
+                    }],
+                }),
+            },
+            tool_type: ToolType::Copilot,
+        };
+
+        // Copilot has no instruction file in global mode: nothing is deployable
+        // and no tool folder is created.
+        assert!(!context.deploy_elements_from_tool(true));
+        assert!(!home_path.join(".copilot").exists());
     }
 }

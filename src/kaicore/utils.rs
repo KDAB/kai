@@ -489,18 +489,44 @@ pub fn copy_item_files(
 }
 
 pub fn check_current_tool(project_path: &Path, global: bool) -> Vec<tooltype::ToolType> {
+    // Pass 1: tools with an existing tool directory. A directory shared by
+    // several tools (`.claude` for Claude and OpenCode) is reported once, for
+    // the first tool in `all()` order.
     let mut existing_tools = Vec::new();
     let mut seen_paths: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
     for tool in tooltype::ToolType::all() {
         let destination_path = tool.tool_dir(project_path, global);
-        if (destination_path.exists()
-            || managed_instruction_path(project_path, *tool, global).is_some())
-            && seen_paths.insert(destination_path)
-        {
-            // Path newly seen — first tool in all() that matches it
+        if destination_path.exists() && seen_paths.insert(destination_path) {
             existing_tools.push(*tool);
-            // If the path was already seen (e.g., .claude shared by Claude and OpenCode),
-            // skip to avoid duplicate entries for the same directory.
+        }
+    }
+    // The instruction files of the detected tools are theirs: a tool without a
+    // directory must not be detected through a file an existing deployment
+    // already uses (the project-root `AGENTS.md` is shared by Codex and Vibe).
+    let claimed_instruction_files: std::collections::HashSet<PathBuf> = existing_tools
+        .iter()
+        .filter_map(|tool| tool.instruction_file_path(project_path, global))
+        .collect();
+    // Pass 2: legacy instruction-only deployments, which have no tool directory
+    // (installations made before the manifest existed). An instruction file
+    // shared by several tools (Codex and Vibe both use the project-root
+    // `AGENTS.md`) is reported once, for the first tool in `all()` order.
+    let mut seen_instruction_files: std::collections::HashSet<PathBuf> =
+        std::collections::HashSet::new();
+    for tool in tooltype::ToolType::all() {
+        if existing_tools.contains(tool) {
+            continue;
+        }
+        if tool
+            .instruction_file_path(project_path, global)
+            .is_some_and(|path| claimed_instruction_files.contains(&path))
+        {
+            continue;
+        }
+        if let Some(path) = managed_instruction_path(project_path, *tool, global)
+            && seen_instruction_files.insert(path)
+        {
+            existing_tools.push(*tool);
         }
     }
     existing_tools
@@ -527,6 +553,7 @@ pub fn select_tool(
             tooltype::ToolType::Codex => {
                 "skills only — import agents/commands into Codex with /import"
             }
+            tooltype::ToolType::Vibe => "skills & instructions only — no agents/commands deployed",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -570,6 +597,7 @@ pub fn select_multi_tool(
             tooltype::ToolType::Codex => {
                 "skills only — import agents/commands into Codex with /import"
             }
+            tooltype::ToolType::Vibe => "skills & instructions only — no agents/commands deployed",
             _ => "",
         };
         selector = selector.item(tool, tool.description(), hint);
@@ -1241,6 +1269,7 @@ mod tests {
             ToolType::Gemini,
             ToolType::Copilot,
             ToolType::OpenCode,
+            ToolType::Vibe,
         ] {
             let temp = tempfile::tempdir().unwrap();
             let context = Context {
@@ -1270,6 +1299,53 @@ mod tests {
             );
             list_installed_deployments(temp.path(), false);
         }
+    }
+
+    #[test]
+    fn shared_agents_md_is_attributed_to_the_tool_that_deployed_it() {
+        // Codex and Vibe both write project instructions to the repo-root
+        // AGENTS.md: detection must attribute the file to the tool whose
+        // directory exists, not to both.
+        use crate::kaicore::{
+            deploy::{Context, Items},
+            instructions::{Instruction, Instructions},
+            tooltype::ToolType,
+        };
+        for tool in [ToolType::Codex, ToolType::Vibe] {
+            let temp = tempfile::tempdir().unwrap();
+            let context = Context {
+                project_path: temp.path().to_path_buf(),
+                tool_type: tool,
+                element_selected: Items {
+                    instructions: Some(Instructions {
+                        list_instructions: vec![Instruction {
+                            name: "rules".into(),
+                            content: "## Rules\nDo this.".into(),
+                            ..Default::default()
+                        }],
+                    }),
+                    ..Default::default()
+                },
+            };
+            assert!(context.deploy_elements_from_tool(false));
+            assert_eq!(check_current_tool(temp.path(), false), vec![tool]);
+        }
+    }
+
+    #[test]
+    fn legacy_shared_agents_md_is_attributed_to_a_single_tool() {
+        // A lone AGENTS.md with kai blocks and no tool directory (a pre-manifest
+        // installation) is claimed by the first tool in `all()` order using it.
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(
+            temp.path().join("AGENTS.md"),
+            "<!-- kai:start:rules -->\nRules\n<!-- kai:end:rules -->\n",
+        )
+        .unwrap();
+        assert_eq!(
+            check_current_tool(temp.path(), false),
+            vec![tooltype::ToolType::Codex]
+        );
     }
 
     #[test]

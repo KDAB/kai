@@ -518,4 +518,61 @@ mod tests {
         assert!(!listing.files.contains_key(&ToolType::Gemini));
         assert_eq!(listing.failed_tools, vec![ToolType::Gemini]);
     }
+
+    #[test]
+    fn update_follows_the_manifest_for_vibe() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let tool_path = project_path.join(".vibe");
+        let repo_path = temp.path().join("source");
+        write(
+            &repo_path.join("skills/example/SKILL.md"),
+            "---\nname: example\ndescription: Example\n---\n",
+        );
+        write(&repo_path.join("skills/example/new.md"), "added in v2");
+        write(
+            &repo_path.join("instructions/rules.md"),
+            "---\nname: rules\ndescription: Rules\n---\nRules v2\n",
+        );
+
+        write(&tool_path.join("skills/example/SKILL.md"), "v1");
+        write(
+            &project_path.join("AGENTS.md"),
+            "<!-- kai:start:rules -->\nRules v1\n<!-- kai:end:rules -->\n",
+        );
+        let entry = |name: &str, kind, tool_type| {
+            ManifestEntry::new(name.to_string(), "kdab".to_string(), tool_type, kind)
+        };
+        Manifest::record(
+            &tool_path,
+            vec![
+                entry("example", DeployType::Skill, ToolType::Vibe),
+                entry("rules", DeployType::Instruction, ToolType::Vibe),
+            ],
+        )
+        .unwrap();
+
+        let mut repo = Repo::local_link(&repo_path);
+        repo.name = "kdab".to_string();
+        let update = Update {
+            project_path: project_path.clone(),
+            tool_type: vec![ToolType::Vibe],
+            repositories: vec![repo],
+        };
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Vibe];
+        assert_eq!(context.update_skills.len(), 1);
+        assert_eq!(context.update_instructions.list_instructions.len(), 1);
+        assert!(context.missing.is_empty());
+
+        assert!(update.update_tools(&listing.files, false));
+
+        let read = |path: &str| std::fs::read_to_string(project_path.join(path)).unwrap();
+        assert_eq!(read(".vibe/skills/example/new.md"), "added in v2");
+        assert!(read("AGENTS.md").contains("Rules v2"));
+
+        let manifest = Manifest::load(&tool_path).unwrap().unwrap();
+        assert_eq!(manifest.tools(), vec![ToolType::Vibe]);
+    }
 }

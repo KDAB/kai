@@ -19,7 +19,7 @@ _kai()
 
     local commands="convert update remove list source settings change-repositories-folder tools install catalog help"
     local source_commands="add remove list enable update help"
-    local tools="claude gemini copilot opencode codex"
+    local tools="claude gemini copilot opencode codex vibe"
 
     # Find the subcommand (and the source subcommand) already typed.
     local cmd="" subcmd="" i
