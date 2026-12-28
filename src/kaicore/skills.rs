@@ -68,6 +68,7 @@ impl Skills {
             skill_folder_path: skill_path.to_path_buf(),
             repo_name,
             replaces: metadata.replaces,
+            instructions: metadata.instructions,
         })
     }
 }
@@ -84,6 +85,10 @@ pub struct Skill {
     /// matter). An update installs this skill in place of an installed one
     /// that no repository provides any more.
     pub replaces: Vec<String>,
+    /// Names of the instructions this skill needs (`instructions` in the
+    /// front matter). They are not installed with the skill: kai warns when
+    /// one is missing.
+    pub instructions: Vec<String>,
 }
 
 impl Displayable for Skill {
@@ -129,6 +134,16 @@ impl Loadable for Skill {
 impl Skill {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Whether `entries`, the result of a deployment, hold this skill: a skill
+    /// whose copy failed has no entry.
+    pub fn is_deployed_in(&self, entries: &[ManifestEntry]) -> bool {
+        entries.iter().any(|entry| {
+            entry.kind == DeployType::Skill
+                && entry.name == self.sub_folder_name
+                && entry.repository_name == self.repo_name
+        })
     }
 }
 
@@ -240,6 +255,7 @@ mod tests {
             category: String::new(),
             repo_name: String::new(),
             replaces: Vec::new(),
+            instructions: Vec::new(),
         };
         skill.deploy(&destination, &destination, ToolType::Claude);
 
@@ -346,6 +362,30 @@ mod tests {
             )
             .unwrap_or_else(|err| panic!("{frontmatter:?} must load: {err}"));
             assert_eq!(skill.replaces, expected, "for {frontmatter:?}");
+        }
+    }
+
+    #[test]
+    fn test_load_skill_reads_the_needed_instructions() {
+        for (frontmatter, expected) in [
+            (
+                "instructions: [learn-from-mistakes, qt-code]\n",
+                vec!["learn-from-mistakes", "qt-code"],
+            ),
+            (
+                "instructions: learn-from-mistakes\n",
+                vec!["learn-from-mistakes"],
+            ),
+            ("instructions:\n", vec![]),
+            ("", vec![]),
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let skill = load_skill_with_frontmatter(
+                &temp,
+                &format!("name: example\ndescription: An example\n{frontmatter}"),
+            )
+            .unwrap_or_else(|err| panic!("{frontmatter:?} must load: {err}"));
+            assert_eq!(skill.instructions, expected, "for {frontmatter:?}");
         }
     }
 
