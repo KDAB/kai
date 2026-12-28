@@ -32,6 +32,49 @@ pub struct UpdateContext {
     /// Installed items no enabled repository provides any more. They are left
     /// untouched.
     pub missing: Vec<ManifestEntry>,
+    /// Installed skills no enabled repository provides any more, but which
+    /// another skill declares to replace. The replacing skill is listed in
+    /// `update_skills`; the old folder is removed once it is deployed.
+    pub replaced: Vec<ReplacedSkill>,
+}
+
+/// An installed skill and the skill that replaces it, by folder name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplacedSkill {
+    pub old_name: String,
+    pub new_name: String,
+    /// Repository the replacing skill comes from: another repository can
+    /// provide a skill folder of the same name.
+    pub repository_name: String,
+}
+
+impl ReplacedSkill {
+    fn new(old_name: String, replacement: &Skill) -> Self {
+        ReplacedSkill {
+            old_name,
+            new_name: replacement.sub_folder_name.clone(),
+            repository_name: replacement.repo_name.clone(),
+        }
+    }
+}
+
+/// Whether one of `repositories` has a skill folder `name`, loadable or not.
+fn provides_skill_folder<'a>(
+    name: impl AsRef<Path>,
+    mut repositories: impl Iterator<Item = &'a repo::Repo>,
+) -> bool {
+    let folder = Path::new(DeployType::Skill.path_str()).join(name);
+    repositories.any(|repo| repo.path.join(&folder).exists())
+}
+
+/// The skill that names the folder `old_name` in its `replaces` front matter key.
+fn replacement_for<'a>(
+    old_name: &str,
+    repositories: impl Iterator<Item = &'a repo::Repo>,
+) -> Option<Skill> {
+    repositories
+        .flat_map(utils::load_items::<Skill>)
+        .find(|skill| skill.replaces.iter().any(|name| name == old_name))
 }
 
 #[derive(Debug, Clone, Default)]
@@ -135,6 +178,17 @@ impl Update {
                         )
                         .ok()
                     })
+                    .or_else(|| {
+                        // A skill that is still there but cannot be loaded is kept.
+                        if provides_skill_folder(&entry.name, self.repositories_for(entry)) {
+                            return None;
+                        }
+                        let skill = replacement_for(&entry.name, self.repositories_for(entry))?;
+                        context
+                            .replaced
+                            .push(ReplacedSkill::new(entry.name.clone(), &skill));
+                        Some(skill)
+                    })
                     .map(|skill| {
                         context.update_skills.push(Skills {
                             list_skills: vec![skill],
@@ -162,11 +216,40 @@ impl Update {
     }
 
     /// Update context of a folder without manifest: every deployed file found in
-    /// an enabled repository.
+    /// an enabled repository, and the replacement of every deployed skill folder
+    /// that no enabled repository provides any more.
     fn context_from_folder(&self, tool_path: &Path) -> std::io::Result<UpdateContext> {
         let mut context = UpdateContext::default();
-        for file in utils::get_deploy_files_in_directory(tool_path)? {
-            for repo in self.repositories.iter().filter(|r| r.enabled) {
+        let files = utils::get_deploy_files_in_directory(tool_path)?;
+        let enabled = || self.repositories.iter().filter(|r| r.enabled);
+
+        // Only a folder holding a skill file, `skills/<folder>/SKILL.md`, is a
+        // deployed skill: any other folder is the user's.
+        let skill_folders = files.iter().filter_map(|file| {
+            let mut components = file.components().map(|component| component.as_os_str());
+            let in_skills = components.next()? == DeployType::Skill.path_str();
+            let folder = components.next()?;
+            let is_skill_file =
+                components.next()? == Skills::skill_file_name() && components.next().is_none();
+            (in_skills && is_skill_file).then_some(folder)
+        });
+        for folder in skill_folders {
+            if provides_skill_folder(folder, enabled()) {
+                continue;
+            }
+            let old_name = folder.to_string_lossy();
+            if let Some(skill) = replacement_for(&old_name, enabled()) {
+                context
+                    .replaced
+                    .push(ReplacedSkill::new(old_name.into_owned(), &skill));
+                context.update_skills.push(Skills {
+                    list_skills: vec![skill],
+                });
+            }
+        }
+
+        for file in files {
+            for repo in enabled() {
                 let original_path = repo.path.join(&file);
                 // Check if the file is an agent and collect associated skills.
                 if file.starts_with(DeployType::Agent.path_str())
@@ -223,6 +306,46 @@ impl Update {
                 });
             }
 
+            // A replaced skill goes only once the skill replacing it is in place.
+            let mut renamed_skills = Vec::new();
+            for replaced in &files.replaced {
+                let deployed = entries.iter().any(|e| {
+                    e.kind == DeployType::Skill
+                        && e.name == replaced.new_name
+                        && e.repository_name == replaced.repository_name
+                });
+                if !deployed {
+                    eprintln!(
+                        "{} {}: {} was not installed",
+                        Red.paint("Keeping replaced skill"),
+                        replaced.old_name,
+                        replaced.new_name
+                    );
+                    success = false;
+                    continue;
+                }
+                if !utils::is_plain_name(&replaced.old_name) {
+                    continue;
+                }
+                let old_path = tool_path
+                    .join(DeployType::Skill.path_str())
+                    .join(&replaced.old_name);
+                match std::fs::remove_dir_all(&old_path) {
+                    Ok(()) => debug!("Removed replaced skill {}", old_path.display()),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(err) => {
+                        eprintln!(
+                            "{} {}: {err}",
+                            Red.paint("Error removing replaced skill"),
+                            old_path.display()
+                        );
+                        success = false;
+                        continue;
+                    }
+                }
+                renamed_skills.push((replaced.old_name.clone(), replaced.new_name.clone()));
+            }
+
             for file in &files.update_files {
                 debug!(
                     "File to update in tool {}: {} from {}",
@@ -269,7 +392,7 @@ impl Update {
                     }
                 }
             }
-            if let Err(err) = Manifest::record_update(&tool_path, entries) {
+            if let Err(err) = Manifest::record_update(&tool_path, entries, &renamed_skills) {
                 eprintln!("{} {err}", Red.paint("Error updating manifest:"));
                 success = false;
             }
@@ -283,7 +406,7 @@ impl Update {
 
 #[cfg(test)]
 mod tests {
-    use super::{Update, UpdateContext, UpdateFile};
+    use super::{ReplacedSkill, Update, UpdateContext, UpdateFile};
     use crate::kaicore::deploytype::DeployType;
     use crate::kaicore::manifest::{Manifest, ManifestEntry};
     use crate::kaicore::repo::Repo;
@@ -327,6 +450,7 @@ mod tests {
                         skill_folder_path: skill_path,
                         category: String::new(),
                         repo_name: String::new(),
+                        replaces: Vec::new(),
                     }],
                 }],
                 ..Default::default()
@@ -485,6 +609,320 @@ mod tests {
         let manifest = Manifest::load(&tool_path).unwrap().unwrap();
         assert_eq!(manifest.files.len(), 5);
         assert_eq!(manifest.tools(), vec![ToolType::Claude, ToolType::OpenCode]);
+    }
+
+    /// An update of the Claude folder of `project_path` from a repository named
+    /// `kdab`, whose only skill, `writing-qt`, replaces `review-qt`.
+    fn update_from_repo_with_replacing_skill(temp: &tempfile::TempDir) -> Update {
+        let repo_path = temp.path().join("source");
+        write(
+            &repo_path.join("skills/writing-qt/SKILL.md"),
+            "---\nname: writing-qt\ndescription: Qt rules\nreplaces: [review-qt]\n---\nv2\n",
+        );
+        write(&repo_path.join("skills/writing-qt/notes.md"), "notes");
+        let mut repo = Repo::local_link(&repo_path);
+        repo.name = "kdab".to_string();
+        Update {
+            project_path: temp.path().join("project"),
+            tool_type: vec![ToolType::Claude],
+            repositories: vec![repo],
+        }
+    }
+
+    fn skill_entry(name: &str, tool_type: ToolType) -> ManifestEntry {
+        ManifestEntry::new(
+            name.to_string(),
+            "kdab".to_string(),
+            tool_type,
+            DeployType::Skill,
+        )
+    }
+
+    /// The skills listed in the manifest of `tool_path`, sorted.
+    fn recorded_skills(tool_path: &Path) -> Vec<(String, ToolType)> {
+        let manifest = Manifest::load(tool_path).unwrap().unwrap();
+        let mut skills: Vec<_> = manifest
+            .files
+            .into_iter()
+            .filter(|e| e.kind == DeployType::Skill)
+            .map(|e| (e.name, e.tool_type))
+            .collect();
+        skills.sort_by_key(|(name, tool)| (name.clone(), tool.as_str()));
+        skills
+    }
+
+    #[test]
+    fn update_installs_the_replacement_of_a_replaced_skill() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        write(&tool_path.join("skills/review-qt/old-notes.md"), "v1");
+        write(&tool_path.join("skills/mine/SKILL.md"), "user skill");
+        Manifest::record(
+            &tool_path,
+            vec![
+                skill_entry("review-qt", ToolType::Claude),
+                skill_entry("review-qt", ToolType::OpenCode),
+            ],
+        )
+        .unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        assert_eq!(
+            context.replaced,
+            vec![ReplacedSkill {
+                old_name: "review-qt".to_string(),
+                new_name: "writing-qt".to_string(),
+                repository_name: "kdab".to_string(),
+            }]
+        );
+        assert!(context.missing.is_empty());
+        assert_eq!(context.update_skills.len(), 1);
+
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/writing-qt/SKILL.md").exists());
+        assert!(tool_path.join("skills/writing-qt/notes.md").exists());
+        assert!(!tool_path.join("skills/review-qt").exists());
+        assert!(tool_path.join("skills/mine/SKILL.md").exists());
+        // Both tools sharing the folder now list the replacement.
+        assert_eq!(
+            recorded_skills(&tool_path),
+            vec![
+                ("writing-qt".to_string(), ToolType::Claude),
+                ("writing-qt".to_string(), ToolType::OpenCode),
+            ]
+        );
+    }
+
+    #[test]
+    fn update_drops_a_replaced_skill_when_its_replacement_is_installed_too() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        write(&tool_path.join("skills/writing-qt/SKILL.md"), "v1");
+        Manifest::record(
+            &tool_path,
+            vec![
+                skill_entry("review-qt", ToolType::Claude),
+                skill_entry("writing-qt", ToolType::Claude),
+            ],
+        )
+        .unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(!tool_path.join("skills/review-qt").exists());
+        assert_eq!(
+            recorded_skills(&tool_path),
+            vec![("writing-qt".to_string(), ToolType::Claude)]
+        );
+    }
+
+    #[test]
+    fn update_keeps_a_missing_skill_that_no_skill_replaces() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/review-cpp/SKILL.md"), "v1");
+        Manifest::record(
+            &tool_path,
+            vec![skill_entry("review-cpp", ToolType::Claude)],
+        )
+        .unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        assert!(context.replaced.is_empty());
+        assert!(context.update_skills.is_empty());
+        assert_eq!(context.missing.len(), 1);
+
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/review-cpp/SKILL.md").exists());
+        assert!(!tool_path.join("skills/writing-qt").exists());
+        assert_eq!(
+            recorded_skills(&tool_path),
+            vec![("review-cpp".to_string(), ToolType::Claude)]
+        );
+    }
+
+    #[test]
+    fn update_leaves_a_replaced_name_that_is_not_in_the_manifest() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        // The user's own skill, which only shares the name of a replaced one.
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "user skill");
+        write(&tool_path.join("skills/review-cpp/SKILL.md"), "v1");
+        Manifest::record(
+            &tool_path,
+            vec![skill_entry("review-cpp", ToolType::Claude)],
+        )
+        .unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        assert!(listing.files[&ToolType::Claude].replaced.is_empty());
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/review-qt/SKILL.md").exists());
+        assert!(!tool_path.join("skills/writing-qt").exists());
+    }
+
+    #[test]
+    fn update_without_manifest_installs_the_replacement_of_a_replaced_skill() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        // Neither provided nor replaced by the repository, and not a skill folder.
+        write(&tool_path.join("skills/mine/SKILL.md"), "user skill");
+        write(&tool_path.join("skills/review-qt.txt"), "user file");
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        assert_eq!(
+            context.replaced,
+            vec![ReplacedSkill {
+                old_name: "review-qt".to_string(),
+                new_name: "writing-qt".to_string(),
+                repository_name: "kdab".to_string(),
+            }]
+        );
+
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/writing-qt/SKILL.md").exists());
+        assert!(!tool_path.join("skills/review-qt").exists());
+        assert!(tool_path.join("skills/mine/SKILL.md").exists());
+        assert!(tool_path.join("skills/review-qt.txt").exists());
+        assert_eq!(
+            recorded_skills(&tool_path),
+            vec![("writing-qt".to_string(), ToolType::Claude)]
+        );
+    }
+
+    #[test]
+    fn update_without_manifest_leaves_a_folder_that_holds_no_skill() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        // Named like a replaced skill, but neither folder holds a skill file.
+        write(&tool_path.join("skills/review-qt/notes.txt"), "user file");
+        write(
+            &tool_path.join("skills/review-qt/sub/SKILL.md"),
+            "user file",
+        );
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        assert!(context.replaced.is_empty());
+        assert!(context.update_skills.is_empty());
+        assert!(update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/review-qt/notes.txt").exists());
+        assert!(tool_path.join("skills/review-qt/sub/SKILL.md").exists());
+        assert!(!tool_path.join("skills/writing-qt").exists());
+    }
+
+    #[test]
+    fn update_keeps_a_skill_that_is_still_provided_but_cannot_be_loaded() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(
+            &temp.path().join("source/skills/review-qt/SKILL.md"),
+            "no front matter",
+        );
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        Manifest::record(&tool_path, vec![skill_entry("review-qt", ToolType::Claude)]).unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        let context = &listing.files[&ToolType::Claude];
+        assert!(context.replaced.is_empty());
+        assert!(context.update_skills.is_empty());
+        assert_eq!(context.missing.len(), 1);
+        assert!(update.update_tools(&listing.files, false));
+
+        assert_eq!(
+            std::fs::read_to_string(tool_path.join("skills/review-qt/SKILL.md")).unwrap(),
+            "v1"
+        );
+        assert!(!tool_path.join("skills/writing-qt").exists());
+    }
+
+    #[test]
+    fn update_fails_and_keeps_the_replaced_skill_when_its_replacement_is_not_installed() {
+        let temp = tempfile::tempdir().unwrap();
+        let update = update_from_repo_with_replacing_skill(&temp);
+        let tool_path = update.project_path.join(".claude");
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        // A file where the folder of the replacement belongs: its copy fails.
+        write(&tool_path.join("skills/writing-qt"), "in the way");
+        Manifest::record(&tool_path, vec![skill_entry("review-qt", ToolType::Claude)]).unwrap();
+
+        let listing = update.list_files_in_tool(false);
+        assert_eq!(listing.files[&ToolType::Claude].replaced.len(), 1);
+
+        assert!(!update.update_tools(&listing.files, false));
+
+        assert!(tool_path.join("skills/review-qt/SKILL.md").exists());
+        assert_eq!(
+            recorded_skills(&tool_path),
+            vec![("review-qt".to_string(), ToolType::Claude)]
+        );
+    }
+
+    #[test]
+    fn update_keeps_the_replaced_skill_when_only_a_same_named_skill_is_installed() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_path = temp.path().join("project");
+        let tool_path = project_path.join(".claude");
+        write(&tool_path.join("skills/review-qt/SKILL.md"), "v1");
+        Manifest::record(&tool_path, vec![skill_entry("review-qt", ToolType::Claude)]).unwrap();
+        // Another repository provides a skill folder with the name of the
+        // replacement; the replacement itself cannot be copied.
+        let other_path = temp.path().join("other/skills/writing-qt");
+        write(&other_path.join("SKILL.md"), "from the other repository");
+        let skill = |repo_name: &str, skill_folder_path: PathBuf| Skill {
+            name: "writing-qt".to_string(),
+            sub_folder_name: "writing-qt".to_string(),
+            skill_folder_path,
+            repo_name: repo_name.to_string(),
+            ..Skill::new()
+        };
+        let update = Update {
+            project_path,
+            tool_type: vec![ToolType::Claude],
+            repositories: Vec::new(),
+        };
+        let mut files_to_update = HashMap::new();
+        files_to_update.insert(
+            ToolType::Claude,
+            UpdateContext {
+                update_skills: vec![Skills {
+                    list_skills: vec![
+                        skill("kdab", temp.path().join("kdab/skills/writing-qt")),
+                        skill("other", other_path),
+                    ],
+                }],
+                replaced: vec![ReplacedSkill {
+                    old_name: "review-qt".to_string(),
+                    new_name: "writing-qt".to_string(),
+                    repository_name: "kdab".to_string(),
+                }],
+                ..Default::default()
+            },
+        );
+
+        assert!(!update.update_tools(&files_to_update, false));
+
+        assert!(tool_path.join("skills/review-qt/SKILL.md").exists());
+        assert!(recorded_skills(&tool_path).contains(&("review-qt".to_string(), ToolType::Claude)));
     }
 
     #[test]

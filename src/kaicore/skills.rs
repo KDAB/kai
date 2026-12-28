@@ -34,7 +34,8 @@ impl Selectable for Skills {
     }
 }
 impl Skills {
-    fn default_skill_file_name() -> &'static str {
+    /// Name of the file that makes a folder a skill.
+    pub(crate) fn skill_file_name() -> &'static str {
         "SKILL.md"
     }
 
@@ -54,7 +55,7 @@ impl Skills {
         repo_name: String,
     ) -> std::io::Result<Skill> {
         let mut skill_md_path = skill_path.to_path_buf();
-        skill_md_path.push(Skills::default_skill_file_name());
+        skill_md_path.push(Skills::skill_file_name());
 
         let metadata = utils::parse_header_information::<utils::SkillFrontMatter>(&skill_md_path)?;
         Ok(Skill {
@@ -66,6 +67,7 @@ impl Skills {
             sub_folder_name: sub_folder_name.to_string_lossy().to_string(),
             skill_folder_path: skill_path.to_path_buf(),
             repo_name,
+            replaces: metadata.replaces,
         })
     }
 }
@@ -78,6 +80,10 @@ pub struct Skill {
     pub skill_folder_path: PathBuf,
     pub category: String,
     pub repo_name: String,
+    /// Folder names of the skills this one replaces (`replaces` in the front
+    /// matter). An update installs this skill in place of an installed one
+    /// that no repository provides any more.
+    pub replaces: Vec<String>,
 }
 
 impl Displayable for Skill {
@@ -200,7 +206,7 @@ mod tests {
 
     #[test]
     fn test_default_skills_file_name() {
-        assert_eq!(Skills::default_skill_file_name(), "SKILL.md");
+        assert_eq!(Skills::skill_file_name(), "SKILL.md");
     }
 
     #[test]
@@ -233,6 +239,7 @@ mod tests {
             skill_folder_path: skill_path,
             category: String::new(),
             repo_name: String::new(),
+            replaces: Vec::new(),
         };
         skill.deploy(&destination, &destination, ToolType::Claude);
 
@@ -318,6 +325,28 @@ mod tests {
         assert_eq!(skill.name, "example");
         assert_eq!(skill.description, "An example");
         assert_eq!(skill.category, "Review");
+    }
+
+    #[test]
+    fn test_load_skill_reads_the_replaced_skills() {
+        for (frontmatter, expected) in [
+            (
+                "replaces: [review-qt, qt-review]\n",
+                vec!["review-qt", "qt-review"],
+            ),
+            ("replaces:\n  - review-qt\n", vec!["review-qt"]),
+            ("replaces: review-qt\n", vec!["review-qt"]),
+            ("replaces:\n", vec![]),
+            ("", vec![]),
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let skill = load_skill_with_frontmatter(
+                &temp,
+                &format!("name: example\ndescription: An example\n{frontmatter}"),
+            )
+            .unwrap_or_else(|err| panic!("{frontmatter:?} must load: {err}"));
+            assert_eq!(skill.replaces, expected, "for {frontmatter:?}");
+        }
     }
 
     #[test]

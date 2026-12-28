@@ -316,6 +316,7 @@ mod tests {
                         skill_folder_path: skill_path,
                         category: String::new(),
                         repo_name: String::new(),
+                        replaces: Vec::new(),
                     }],
                 }),
                 instructions: None,
@@ -362,6 +363,7 @@ mod tests {
                         skill_folder_path: skill_path,
                         category: String::new(),
                         repo_name: String::new(),
+                        replaces: Vec::new(),
                     }],
                 }),
                 instructions: Some(Instructions {
