@@ -16,7 +16,7 @@ serde-saphyr = { version = "3.0.0", default-features = false, features = ["seria
 walkdir = "3.1.0"
 dirs = "7.0.0"
 url = { version = "2.5.8", features = ["serde"] }
-git2 = { version = "0.21.0", features = ["https", "ssh"] }
+git2 = { version = "0.22.0", features = ["https", "ssh"] }
 anyhow = "1.0.102"
 ratatui = { version = "0.30.2", default-features = false, features = [
     "crossterm",
