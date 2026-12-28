@@ -107,7 +107,8 @@ impl Context {
 
     fn has_deployable_items_for_tool(&self, global: bool) -> bool {
         if self.tool_type == ToolType::Codex {
-            return self.element_selected.skills.is_some()
+            return self.element_selected.agents.is_some()
+                || self.element_selected.skills.is_some()
                 || self.element_selected.instructions.is_some();
         }
         if self.tool_type == ToolType::Copilot && global {
@@ -123,14 +124,6 @@ impl Context {
             return;
         }
 
-        if self.element_selected.agents.is_some() {
-            println!(
-                "{}",
-                Yellow.paint(
-                    "Codex does not load deployed agent files; deploy agents to Claude and import them in Codex with /import."
-                )
-            );
-        }
         if self.element_selected.commands.is_some() {
             println!(
                 "{}",
@@ -160,17 +153,27 @@ impl Context {
         }
         let mut entries = Vec::new();
 
-        // Codex CLI does not load agent definition files; custom agents are brought
-        // in via its `/import` command from a Claude Code setup. Skip agent
-        // deployment for Codex and deploy agents to the Claude target instead.
-        if let Some(agents) = self.element_selected.agents.as_ref()
-            && self.tool_type != ToolType::Codex
-            && let Some(dest_file) =
+        // Record successful entries even when another item fails to deploy.
+        let mut deployment_error = None;
+        if let Some(agents) = self.element_selected.agents.as_ref() {
+            if let Some(dest_file) =
                 utils::deploy_destination_folder(destination_path, DeployType::Agent)
-        {
-            entries.extend(agents.deploy(&dest_file, destination_path, self.tool_type));
-            if self.tool_type == ToolType::Gemini {
-                utils::adapt_agents_for_gemini(&dest_file);
+            {
+                entries.extend(agents.deploy(&dest_file, destination_path, self.tool_type));
+                if self.tool_type == ToolType::Gemini {
+                    utils::adapt_agents_for_gemini(&dest_file);
+                }
+            }
+            if self.tool_type == ToolType::Codex {
+                let installed = entries
+                    .iter()
+                    .filter(|e| e.kind == DeployType::Agent)
+                    .count();
+                if installed != agents.list_agents.len() {
+                    deployment_error = Some(std::io::Error::other(
+                        "Failed to deploy one or more Codex agents",
+                    ));
+                }
             }
         }
         // Codex CLI does not support custom slash commands — skip command deployment.
@@ -187,9 +190,6 @@ impl Context {
         {
             entries.extend(skills.deploy(&dest_file, destination_path, self.tool_type));
         }
-        // An instruction failure must still reach the caller, but only after the
-        // items already copied have been recorded in the manifest.
-        let mut instructions_error = None;
         if let Some(instructions) = &self.element_selected.instructions {
             if let Some(target_file) = self
                 .tool_type
@@ -198,7 +198,7 @@ impl Context {
                 match instructions.deploy_to_file(&target_file) {
                     Ok(()) => entries.extend(instructions.manifest_entries(self.tool_type)),
                     Err(err) => {
-                        instructions_error = Some(std::io::Error::new(
+                        deployment_error = Some(std::io::Error::new(
                             err.kind(),
                             format!("{}: {err}", target_file.display()),
                         ));
@@ -215,18 +215,16 @@ impl Context {
             }
         }
         Manifest::record(destination_path, entries.clone())?;
-        instructions_error.map_or(Ok(entries), Err)
+        deployment_error.map_or(Ok(entries), Err)
     }
 
     /// The skills this deployment copies for the tool: the selected ones and
     /// those of the selected agents.
     fn skills_to_deploy(&self) -> impl Iterator<Item = &Skill> {
-        // Agents, and with them their skills, are not deployed for Codex.
         let agents = self
             .element_selected
             .agents
             .iter()
-            .filter(|_| self.tool_type != ToolType::Codex)
             .flat_map(|agents| &agents.list_agents)
             .filter_map(|agent| agent.skills.as_ref());
         self.element_selected
@@ -324,28 +322,89 @@ mod tests {
         assert!(items.instructions.is_none());
     }
 
-    #[test]
-    fn codex_agents_only_does_not_create_empty_deployment_folder() {
-        let temp = tempfile::tempdir().unwrap();
-        let project_path = temp.path().join("project");
-        std::fs::create_dir_all(&project_path).unwrap();
-        let context = Context {
-            project_path: project_path.clone(),
+    fn codex_agent_context(root: &std::path::Path) -> Context {
+        let source = root.join("source");
+        std::fs::create_dir_all(source.join("agents")).unwrap();
+        std::fs::write(
+            source.join("agents/reviewer.agent.md"),
+            "---\nname: Code Reviewer\ndescription: Check code\n---\nRead \"this\".\n---\nReport findings.\n",
+        ).unwrap();
+        let repo = crate::kaicore::repo::Repo::local_link(&source);
+        Context {
+            project_path: root.join("project"),
             element_selected: Items {
-                agents: Some(Agents::new()),
-                commands: None,
-                skills: None,
-                instructions: None,
+                agents: Some(Agents::load_from_repositories(&[repo])),
+                ..Items::new()
             },
             tool_type: ToolType::Codex,
-        };
-
-        assert!(!context.deploy_elements_from_tool(false));
-        assert!(!project_path.join(".codex").exists());
+        }
     }
 
     #[test]
-    fn codex_mixed_selection_still_deploys_skills() {
+    fn codex_reports_an_unwritable_agent_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let context = codex_agent_context(temp.path());
+        let target = context.project_path.join(".codex");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::write(target.join("agents"), "in the way").unwrap();
+        assert!(context.try_deploy_elements_from_tool(false).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires a Codex CLI that lists agent roles in debug prompt-input"]
+    fn codex_discovers_deployed_role() {
+        let temp = tempfile::tempdir().unwrap();
+        let context = codex_agent_context(temp.path());
+        let prompt = || {
+            let output = std::process::Command::new("codex")
+                .args(["debug", "prompt-input", "hello"])
+                .current_dir(temp.path())
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .env("HOME", temp.path())
+                .env("CODEX_HOME", context.project_path.join(".codex"))
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            String::from_utf8(output.stdout).unwrap()
+        };
+        std::fs::create_dir_all(context.project_path.join(".codex")).unwrap();
+        assert!(!prompt().contains("code-reviewer"));
+        context.try_deploy_elements_from_tool(false).unwrap();
+        let installed = prompt();
+        assert!(installed.contains("code-reviewer") && installed.contains("Check code"));
+    }
+
+    #[test]
+    fn codex_agent_install_records_the_converted_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let context = codex_agent_context(temp.path());
+        assert!(context.try_deploy_elements_from_tool(false).unwrap());
+        let target = context.project_path.join(".codex");
+        let text = std::fs::read_to_string(target.join("agents/reviewer.agent.toml")).unwrap();
+        let role: toml::Table = toml::from_str(&text).unwrap();
+        assert_eq!(role["name"].as_str(), Some("code-reviewer"));
+        assert_eq!(role["description"].as_str(), Some("Check code"));
+        assert_eq!(
+            role["developer_instructions"].as_str(),
+            Some("Read \"this\".\n---\nReport findings.")
+        );
+        assert!(!target.join("agents/reviewer.agent.md").exists());
+        let manifest = crate::kaicore::manifest::Manifest::load(&target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            manifest.files[0].display_path(),
+            "agents/reviewer.agent.toml"
+        );
+    }
+
+    #[test]
+    fn codex_skips_commands_but_deploys_selected_skills() {
         let temp = tempfile::tempdir().unwrap();
         let project_path = temp.path().join("project");
         let skill_path = temp.path().join("source/skills/example");
@@ -355,8 +414,8 @@ mod tests {
         let context = Context {
             project_path: project_path.clone(),
             element_selected: Items {
-                agents: Some(Agents::new()),
-                commands: None,
+                agents: None,
+                commands: Some(crate::kaicore::commands::Commands::new()),
                 skills: Some(Skills {
                     list_skills: vec![Skill {
                         name: "example".to_string(),
@@ -376,7 +435,7 @@ mod tests {
 
         assert!(context.deploy_elements_from_tool(false));
         assert!(project_path.join(".codex/skills/example/SKILL.md").exists());
-        assert!(!project_path.join(".codex/agents").exists());
+        assert!(!project_path.join(".codex/commands").exists());
 
         let manifest = crate::kaicore::manifest::Manifest::load(&project_path.join(".codex"))
             .unwrap()
@@ -532,7 +591,11 @@ mod tests {
         };
         let agent_path = temp.path().join("source/agents/reviewer.agent.md");
         std::fs::create_dir_all(agent_path.parent().unwrap()).unwrap();
-        std::fs::write(&agent_path, "agent").unwrap();
+        std::fs::write(
+            &agent_path,
+            "---\nname: reviewer\ndescription: Review\n---\nCheck code",
+        )
+        .unwrap();
         let mut context = Context {
             project_path: project_path.clone(),
             element_selected: Items {
@@ -566,12 +629,8 @@ mod tests {
             ]
         );
 
-        // Codex gets no agents, so not their skills either.
         context.tool_type = ToolType::Codex;
-        assert_eq!(
-            missing_after_deploying(&context),
-            vec![missing("bummer", "learn-from-mistakes")]
-        );
+        assert!(missing_after_deploying(&context).contains(&missing("helper", "agent-rules")));
 
         // A skill that could not be copied is not deployed: a file is in its way.
         context.tool_type = ToolType::Copilot;
